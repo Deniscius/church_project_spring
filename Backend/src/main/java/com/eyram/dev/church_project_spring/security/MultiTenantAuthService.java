@@ -34,6 +34,7 @@ public class MultiTenantAuthService {
     private static final String INVALID_LOCAL_ACCOUNT_MESSAGE =
             "Le compte doit être associé à une seule paroisse active. Contactez un administrateur.";
 
+    private final AuthenticationStampService stamps;
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
     private final UserRepository userRepository;
@@ -49,6 +50,7 @@ public class MultiTenantAuthService {
         log.info("Authentication attempt for user: {}", maskIdentifier(username));
 
         try {
+            stamps.invalidate(request.username());
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(username, request.password())
             );

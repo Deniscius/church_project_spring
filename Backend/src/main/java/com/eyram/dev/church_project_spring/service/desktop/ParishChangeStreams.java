@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequiredArgsConstructor
 public class ParishChangeStreams implements org.springframework.context.SmartLifecycle {
   private final DesktopRevisionService revisions;
+  private final com.eyram.dev.church_project_spring.security.AuthenticationStampService stamps;
   private final Map<SseEmitter, Subscription> subscriptions = new ConcurrentHashMap<>();
   private volatile boolean running;
 
@@ -95,6 +96,10 @@ public class ParishChangeStreams implements org.springframework.context.SmartLif
         context.setAuthentication(entry.getValue().authentication);
         SecurityContextHolder.setContext(context);
         var subscription = entry.getValue();
+        if (subscription.authentication.getPrincipal() instanceof com.eyram.dev.church_project_spring.security.UserDetailsImpl user
+                && stamps.currentVersion(user.getPublicId()) != user.getTokenVersion()) {
+          throw new org.springframework.security.authentication.CredentialsExpiredException("Session révoquée");
+        }
         String revision = revisions.revision(subscription.parish);
         if (!revision.equals(subscription.revision)) {
           entry.getKey().send(SseEmitter.event().name("revision").data(revision));

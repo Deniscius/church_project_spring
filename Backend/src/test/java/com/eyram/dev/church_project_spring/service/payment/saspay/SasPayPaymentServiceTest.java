@@ -17,6 +17,7 @@ class SasPayPaymentServiceTest {
   @Mock SasPayClient client;
   @Mock TransactionTemplate transactions;
   @Mock com.eyram.dev.church_project_spring.service.accounting.ParishLedgerService ledger;
+  @Mock com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService auditService;
   @InjectMocks SasPayPaymentService service;
   final ObjectMapper json = new ObjectMapper();
   SasPayCheckoutStore.Checkout session =
@@ -114,6 +115,7 @@ class SasPayPaymentServiceTest {
         mock(com.eyram.dev.church_project_spring.repositories.DetailsPaiementRepository.class);
     var local =
         new SasPayPaymentService(
+                mock(com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService.class),
             client,
             store,
             new com.eyram.dev.church_project_spring.config.SasPayProperties(),

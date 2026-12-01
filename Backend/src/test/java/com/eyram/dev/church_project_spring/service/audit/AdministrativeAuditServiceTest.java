@@ -26,6 +26,7 @@ class AdministrativeAuditServiceTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+        org.slf4j.MDC.clear();
     }
 
     @Test
@@ -86,4 +87,22 @@ class AdministrativeAuditServiceTest {
         assertEquals("SYSTEM", captor.getValue().getActorUsername());
         assertEquals("Système", captor.getValue().getActorName());
     }
+    @Test void anonymousHttpActionCapturesRequestCorrelation() {
+        UUID request=UUID.randomUUID();
+        org.slf4j.MDC.put("requestId",request.toString());
+        service.record("DEMAND_CREATED","DEMAND",UUID.randomUUID(),null,"status only");
+        var captor=ArgumentCaptor.forClass(AdministrativeAuditEvent.class);
+        verify(repository).save(captor.capture());
+        assertEquals(request,captor.getValue().getRequestId());
+        assertEquals("ANONYMOUS",captor.getValue().getActorUsername());
+        assertEquals("SUCCESS",captor.getValue().getOutcome());
+    }
+    @Test void deniedEventIsDistinguishedFromSuccessfulBusinessAction() {
+        service.record("ACCESS_DENIED","HTTP",UUID.randomUUID(),null,"httpStatus=403");
+        var captor=ArgumentCaptor.forClass(AdministrativeAuditEvent.class);
+        verify(repository).save(captor.capture());
+        assertEquals("DENIED",captor.getValue().getOutcome());
+        assertEquals("ANONYMOUS",captor.getValue().getActorUsername());
+    }
+
 }

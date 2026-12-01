@@ -220,6 +220,7 @@ public class FactureServiceImpl implements FactureService {
 
 
     @Override
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public FactureResponse getByCodeSuivie(String codeSuivie) {
         String code = BusinessCodeGenerator.normalizeDemandeTrackingCode(codeSuivie);
         Facture facture = factureRepository.findByDemandeCodeSuivieAndStatusDelFalse(code)

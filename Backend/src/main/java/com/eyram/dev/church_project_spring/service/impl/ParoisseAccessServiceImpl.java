@@ -14,6 +14,10 @@ import com.eyram.dev.church_project_spring.utils.exception.AlreadyExistException
 import com.eyram.dev.church_project_spring.utils.exception.BusinessRuleException;
 import com.eyram.dev.church_project_spring.utils.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import com.eyram.dev.church_project_spring.config.CacheConfig;
+import com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService;
+import static com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,12 +30,14 @@ import java.util.UUID;
 @Transactional
 public class ParoisseAccessServiceImpl implements ParoisseAccessService {
 
+    private final AdministrativeAuditService auditService;
     private final ParoisseAccessRepository paroisseAccessRepository;
     private final UserRepository userRepository;
     private final ParoisseRepository paroisseRepository;
     private final ParoisseAccessMapper paroisseAccessMapper;
 
     @Override
+    @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
     public ParoisseAccessResponse create(ParoisseAccessRequest request) {
         validateRequest(request);
 
@@ -50,10 +56,13 @@ public class ParoisseAccessServiceImpl implements ParoisseAccessService {
         paroisseAccess.setStatusDel(false);
 
         ParoisseAccess savedParoisseAccess = paroisseAccessRepository.save(paroisseAccess);
+        auditService.record(PARISH_ACCESS_GRANTED, "PARISH_ACCESS", savedParoisseAccess.getPublicId(),
+                paroisse.getPublicId(), "user=" + user.getPublicId() + "; role=" + request.roleParoisse() + "; active=" + request.active());
         return paroisseAccessMapper.modelToDto(savedParoisseAccess);
     }
 
     @Override
+    @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
     public ParoisseAccessResponse update(UUID publicId, ParoisseAccessRequest request) {
         if (publicId == null) {
             throw new BusinessRuleException("L'identifiant de l'accès est obligatoire");
@@ -77,11 +86,17 @@ public class ParoisseAccessServiceImpl implements ParoisseAccessService {
         ensureSingleActiveParoisse(user, existingParoisseAccess, request.active());
         ensureActiveUserKeepsAccess(existingParoisseAccess, user, request.active());
 
+        String before = "user=" + existingParoisseAccess.getUser().getPublicId()
+                + "; parish=" + existingParoisseAccess.getParoisse().getPublicId()
+                + "; role=" + existingParoisseAccess.getRoleParoisse() + "; active=" + existingParoisseAccess.getActive();
         paroisseAccessMapper.updateEntityFromDto(request, existingParoisseAccess);
         existingParoisseAccess.setUser(user);
         existingParoisseAccess.setParoisse(paroisse);
 
         ParoisseAccess updatedParoisseAccess = paroisseAccessRepository.save(existingParoisseAccess);
+        auditService.record(PARISH_ACCESS_UPDATED, "PARISH_ACCESS", publicId, paroisse.getPublicId(),
+                "before: " + before + "; after: user=" + user.getPublicId()
+                        + "; parish=" + paroisse.getPublicId() + "; role=" + request.roleParoisse() + "; active=" + request.active());
         return paroisseAccessMapper.modelToDto(updatedParoisseAccess);
     }
 
@@ -137,6 +152,7 @@ public class ParoisseAccessServiceImpl implements ParoisseAccessService {
     }
 
     @Override
+    @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
     public void deleteByPublicId(UUID publicId) {
         if (publicId == null) {
             throw new BusinessRuleException("L'identifiant de l'accès est obligatoire");
@@ -154,6 +170,8 @@ public class ParoisseAccessServiceImpl implements ParoisseAccessService {
         paroisseAccess.setActive(false);
         paroisseAccess.setStatusDel(true);
         paroisseAccessRepository.save(paroisseAccess);
+        auditService.record(PARISH_ACCESS_REVOKED, "PARISH_ACCESS", publicId,
+                paroisseAccess.getParoisse().getPublicId(), "user=" + paroisseAccess.getUser().getPublicId());
     }
 
     @Override

@@ -44,6 +44,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "app.admin-seed.enabled=false",
+                "app.rate-limit.auth-sensitive-per-minute=100",
                 "app.tenant-catalog.backfill-on-startup=false",
                 "app.demande.unpaid-auto-cancel-enabled=false",
                 "app.demande.unpaid-reminder-enabled=false",
@@ -55,6 +56,81 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 )
 @EnabledIfEnvironmentVariable(named = "CI_POSTGRES_SMOKE", matches = "true")
 class ApplicationStartupSmokeTest {
+
+    @org.springframework.boot.test.context.TestConfiguration
+    static class RuntimeRoleTransactions {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        com.eyram.dev.church_project_spring.config.TenantJpaDialect restrictedHttpDialect() {
+            return new com.eyram.dev.church_project_spring.config.TenantJpaDialect() {
+                @Override public Object beginTransaction(jakarta.persistence.EntityManager em,
+                        org.springframework.transaction.TransactionDefinition definition) throws java.sql.SQLException {
+                    Object data=super.beginTransaction(em,definition);
+                    if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()!=null) {
+                        em.unwrap(org.hibernate.Session.class).doWork(connection->{
+                            try(var statement=connection.createStatement()){statement.execute("SET LOCAL ROLE ci_http_runtime");}
+                        });
+                    }
+                    return data;
+                }
+            };
+        }
+    }
+
+    @Autowired private com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService auditService;
+
+    @Autowired private com.eyram.dev.church_project_spring.service.audit.SecurityAuditRecorder securityAudit;
+    @Test void deniedAuditSurvivesBusinessRollback() {
+        var request=java.util.UUID.randomUUID();
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status->{
+            securityAudit.denied(403,"POST","/demandes/{id}",request);
+            status.setRollbackOnly(); return null;
+        });
+        assertThat(jdbc.queryForObject("SELECT outcome FROM administrative_audit_event WHERE target_public_id=?",
+                String.class,request)).isEqualTo("DENIED");
+    }
+
+    @Test
+    void auditEventRollsBackWithBusinessTransaction() {
+        var target = java.util.UUID.randomUUID();
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status -> {
+            auditService.record("USER_UPDATED", "USER", target, null, "role change");
+            // Flush is required to test the SQL write, rather than only the persistence context.
+            entityManager.flush();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event WHERE target_public_id=?",
+                    Long.class, target)).isEqualTo(1L);
+            status.setRollbackOnly();
+            return null;
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event WHERE target_public_id=?",
+                Long.class, target)).isZero();
+    }
+
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void databaseRejectsAuditUpdateDeleteAndTruncate() {
+        for (String sql : java.util.List.of(
+                "UPDATE administrative_audit_event SET details='changed'",
+                "DELETE FROM administrative_audit_event",
+                "TRUNCATE administrative_audit_event")) {
+            var failure = org.junit.jupiter.api.Assertions.assertThrows(
+                    org.springframework.dao.DataAccessException.class,
+                    () -> new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                            .execute(status -> {
+                                // INSERT remains allowed; both it and the denied mutation roll back.
+                                jdbc.update("""
+                                        INSERT INTO administrative_audit_event
+                                        (public_id,action,target_type,target_public_id,actor_username,actor_name)
+                                        VALUES (?, 'TEST', 'USER', ?, 'SYSTEM', 'Test')
+                                        """, java.util.UUID.randomUUID(), java.util.UUID.randomUUID());
+                                jdbc.execute(sql);
+                                return null;
+                            }));
+            assertThat(((java.sql.SQLException) failure.getMostSpecificCause()).getSQLState())
+                    .isEqualTo("42501");
+        }
+    }
 
     private static final String USERNAME = "ci-platform-admin";
     private static final String PASSWORD = "CiStrongPassword-2026!";
@@ -335,6 +411,15 @@ class ApplicationStartupSmokeTest {
 
     @BeforeEach
     void ensurePlatformUserExists() {
+        jdbc.execute("""
+                DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='ci_http_runtime') THEN
+                    CREATE ROLE ci_http_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE;
+                END IF; END $$
+                """);
+        jdbc.execute("GRANT USAGE ON SCHEMA public TO ci_http_runtime");
+        jdbc.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO ci_http_runtime");
+        jdbc.execute("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ci_http_runtime");
+        jdbc.execute("REVOKE UPDATE,DELETE,TRUNCATE ON administrative_audit_event FROM ci_http_runtime");
         if (!userRepository.existsByUsernameIgnoreCaseAndStatusDelFalse(USERNAME)) {
             User user = new User();
             user.setNom("Administrateur");
@@ -1207,6 +1292,62 @@ class ApplicationStartupSmokeTest {
             sasPayProperties.setApiBaseUrl(previousUrl);
             server.stop(0);
         }
+    }
+
+    @Test void csrfGuardRefusalIsAlsoDurablyAudited() {
+        var login=restTemplate.postForEntity("/auth/login",Map.of("username",USERNAME,"password",PASSWORD),String.class);
+        assertThat(login.getStatusCode().value()).isEqualTo(200);
+        var headers=new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        var denied=restTemplate.postForEntity("/auth/login",new HttpEntity<>(Map.of("username",USERNAME,"password",PASSWORD),headers),String.class);
+        assertThat(denied.getStatusCode().value()).isEqualTo(403);
+        var request=java.util.UUID.fromString(denied.getHeaders().getFirst("X-Request-ID"));
+        assertThat(jdbc.queryForObject("SELECT outcome FROM administrative_audit_event WHERE target_public_id=? AND action='ACCESS_DENIED'",String.class,request)).isEqualTo("DENIED");
+    }
+
+    @Test void securityRevocationIsImmediateEvenWithWarmAuthenticationCache() {
+        var user=new User();
+        user.setNom("Security"); user.setPrenom("Test");
+        user.setUsername("ci-revoke-"+java.util.UUID.randomUUID());
+        user.setPassword(passwordEncoder.encode(PASSWORD));
+        user.setRole(UserRole.COMPTABLE); user.setIsGlobal(true); user.setIsActive(true);
+        user=userRepository.save(user);
+        var login=restTemplate.postForEntity("/auth/login",Map.of("username",user.getUsername(),"password",PASSWORD),String.class);
+        assertThat(login.getStatusCode().value()).isEqualTo(200);
+        var headers=new HttpHeaders();
+        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(200);
+        jdbc.update("UPDATE users SET is_active=false WHERE id=?",user.getId());
+        assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(401);
+        jdbc.update("UPDATE users SET is_active=true WHERE id=?",user.getId());
+        var fresh=restTemplate.postForEntity("/auth/login",Map.of("username",user.getUsername(),"password",PASSWORD),String.class);
+        assertThat(fresh.getStatusCode().value()).isEqualTo(200);
+        headers.set(HttpHeaders.COOKIE,fresh.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test void globalAuditSupportsPaginationAndProtectedCsv() throws Exception {
+        String action="TEST_PAGE_"+java.util.UUID.randomUUID();
+        for(int i=0;i<3;i++) auditService.record(action,"USER",java.util.UUID.randomUUID(),null,"test");
+        var login=restTemplate.postForEntity("/auth/login",Map.of("username",USERNAME,"password",PASSWORD),String.class);
+        assertThat(login.getStatusCode().value()).isEqualTo(200);
+        var headers=new HttpHeaders();
+        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        var first=restTemplate.exchange("/administrative-audit/search?size=2&action="+action,HttpMethod.GET,new HttpEntity<>(headers),String.class);
+        assertThat(first.getStatusCode().value()).isEqualTo(200);
+        var body=objectMapper.readTree(first.getBody());
+        assertThat(body.path("content").size()).isEqualTo(2);
+        assertThat(body.path("totalElements").asInt()).isEqualTo(3);
+        assertThat(body.path("last").asBoolean()).isFalse();
+        var second=restTemplate.exchange("/administrative-audit/search?size=2&page=1&action="+action,HttpMethod.GET,new HttpEntity<>(headers),String.class);
+        assertThat(objectMapper.readTree(second.getBody()).path("content").size()).isEqualTo(1);
+        var csv=restTemplate.exchange("/administrative-audit/export?action="+action,HttpMethod.GET,new HttpEntity<>(headers),String.class);
+        assertThat(csv.getStatusCode().value()).isEqualTo(200);
+        assertThat(csv.getBody()).startsWith("eventId,date,action").contains(action);
+        assertThat(csv.getHeaders().getCacheControl()).contains("no-store");
+        assertThat(csv.getHeaders().getFirst("X-Export-Has-More")).isEqualTo("false");
+        assertThat(restTemplate.getForEntity("/administrative-audit/export",String.class).getStatusCode().value()).isEqualTo(401);
     }
 
     @Test

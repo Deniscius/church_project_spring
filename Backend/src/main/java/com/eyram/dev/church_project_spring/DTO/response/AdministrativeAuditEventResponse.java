@@ -13,6 +13,9 @@ public record AdministrativeAuditEventResponse(
         String actorUsername,
         String actorName,
         String details,
-        LocalDateTime occurredAt
+        LocalDateTime occurredAt,
+        UUID requestId,
+        String outcome,
+        java.util.Map<String,Object> changes
 ) {
 }

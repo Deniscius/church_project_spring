@@ -18,11 +18,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private final AuthenticationStampService stamps;
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
 
     public JwtResponse login(LoginRequest request) {
         try {
+            stamps.invalidate(request.username());
             Authentication authentication =
                     authenticationManager.authenticate(
                             new UsernamePasswordAuthenticationToken(

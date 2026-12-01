@@ -37,6 +37,7 @@ import com.eyram.dev.church_project_spring.utils.exception.BusinessRuleException
 import com.eyram.dev.church_project_spring.utils.exception.ResourceNotFoundException;
 import com.eyram.dev.church_project_spring.utils.exception.TrackingIdNotFoundException;
 import lombok.RequiredArgsConstructor;
+import com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -90,6 +91,7 @@ public class DemandeServiceImpl implements DemandeService {
     private static final Pattern PERSON_NAME_PATTERN =
             Pattern.compile("^[\\p{L}]+(?:[\\s'\\-]+[\\p{L}]+)*$");
 
+    private final AdministrativeAuditService auditService;
     private final DemandeRepository demandeRepository;
     private final ParoisseRepository paroisseRepository;
     private final TypeDemandeRepository typeDemandeRepository;
@@ -112,6 +114,7 @@ public class DemandeServiceImpl implements DemandeService {
     private final ParishResponseCache responseCache;
 
     @Override
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public DemandeResponse create(DemandeRequest request) {
 
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(request.paroissePublicId())
@@ -202,6 +205,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         factureRepository.save(facture);
 
+        auditDemand("DEMAND_CREATED", savedDemande);
         return buildDemandeResponse(savedDemande);
     }
 
@@ -344,6 +348,7 @@ public class DemandeServiceImpl implements DemandeService {
             factureRepository.save(facture);
         }
 
+        auditDemand("DEMAND_UPDATED", updatedDemande);
         return buildDemandeResponse(updatedDemande);
     }
 
@@ -356,10 +361,13 @@ public class DemandeServiceImpl implements DemandeService {
         tenantAccessService.checkParoisseAccess(demande.getParoisse());
 
         demande.setIntention(intention);
-        return buildDemandeResponse(demandeRepository.save(demande));
+        Demande saved = demandeRepository.save(demande);
+        auditDemand("DEMAND_INTENTION_UPDATED", saved);
+        return buildDemandeResponse(saved);
     }
 
     @Override
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public DemandeResponse updateTypePaiementByCodeSuivie(String codeSuivie, UUID typePaiementPublicId) {
         if (codeSuivie == null || codeSuivie.isBlank()) {
             throw new BusinessRuleException("Le code de suivi est obligatoire");
@@ -398,7 +406,9 @@ public class DemandeServiceImpl implements DemandeService {
             demande.setStatutPaiement(StatutPaiementEnum.NON_PAYE);
         }
 
-        return buildDemandeResponse(demandeRepository.save(demande));
+        Demande saved = demandeRepository.save(demande);
+        auditDemand("DEMAND_PAYMENT_MODE_CHANGED", saved);
+        return buildDemandeResponse(saved);
     }
 
     @Override
@@ -444,7 +454,9 @@ public class DemandeServiceImpl implements DemandeService {
         );
         demande.setValidateBy(validator.getFullName());
 
-        return buildDemandeResponse(demandeRepository.save(demande));
+        Demande saved = demandeRepository.save(demande);
+        auditDemand("DEMAND_VALIDATION_UPDATED", saved);
+        return buildDemandeResponse(saved);
     }
 
     @Override
@@ -460,6 +472,7 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public DemandeResponse getByCodeSuivie(String codeSuivie) {
         String code = BusinessCodeGenerator.normalizeDemandeTrackingCode(codeSuivie);
         Demande demande = demandeRepository.findByCodeSuivieWithAssociations(code)
@@ -472,6 +485,7 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public TrackingByPhoneResponse findTrackingCodesByPhone(String telephone) {
         Set<String> variants = phoneLookupVariants(telephone);
         if (variants.isEmpty()) {
@@ -878,6 +892,12 @@ public class DemandeServiceImpl implements DemandeService {
         log.info("Rappel impayé mis en attente d’envoi pour la demande {}", demande.getCodeSuivie());
     }
 
+    private void auditDemand(String action, Demande demande) {
+        auditService.record(action,"DEMAND",demande.getPublicId(),demande.getParoisse().getPublicId(),
+                "statut=" + demande.getStatutDemande() + "; validation=" + demande.getStatutValidation()
+                        + "; paiement=" + demande.getStatutPaiement() + "; montant=" + demande.getMontant());
+    }
+
     private void cancelDemande(Demande demande, String deletedByNom) {
         softDeleteRelatedEntities(demande);
         demande.setStatusDel(true);
@@ -885,6 +905,9 @@ public class DemandeServiceImpl implements DemandeService {
         demande.setDeletedAt(LocalDateTime.now(clock));
         demande.setDeletedByNom(deletedByNom);
         demandeRepository.save(demande);
+        auditService.record(AdministrativeAuditService.DEMAND_CANCELLED,
+                "DEMAND", demande.getPublicId(), demande.getParoisse().getPublicId(),
+                "Suppression logique ; statut=ANNULEE");
     }
 
     @Override

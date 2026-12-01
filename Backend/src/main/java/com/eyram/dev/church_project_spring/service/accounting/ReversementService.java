@@ -15,6 +15,8 @@ import com.eyram.dev.church_project_spring.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.utils.exception.BusinessRuleException;
 import com.eyram.dev.church_project_spring.utils.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService;
+import static com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -27,6 +29,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReversementService {
 
+    private final AdministrativeAuditService auditService;
     private final DemandeReversementRepository demandeReversementRepository;
     private final CompteParoisseRepository compteParoisseRepository;
     private final ParoisseRepository paroisseRepository;
@@ -71,6 +74,8 @@ public class ReversementService {
         demande = demandeReversementRepository.save(demande);
 
         parishLedgerService.holdForPayout(paroisse, request.montant(), "REV:" + demande.getPublicId());
+        auditService.record(PAYOUT_REQUESTED, "PAYOUT", demande.getPublicId(), paroisse.getPublicId(),
+                "montant=" + demande.getMontant());
         reversementMailNotifier.notifyComptablesNouvelleDemande(demande);
         return toResponse(demande);
     }
@@ -112,6 +117,8 @@ public class ReversementService {
         demande.setTraitePar(traitePar);
         demande.setTraiteAt(LocalDateTime.now());
         demande = demandeReversementRepository.save(demande);
+        auditService.record(PAYOUT_PAID, "PAYOUT", demande.getPublicId(),
+                demande.getParoisse().getPublicId(), "montant=" + demande.getMontant());
         reversementMailNotifier.notifyParoisseDecision(demande);
         return toResponse(demande);
     }
@@ -134,6 +141,8 @@ public class ReversementService {
         demande.setTraitePar(traitePar);
         demande.setTraiteAt(LocalDateTime.now());
         demande = demandeReversementRepository.save(demande);
+        auditService.record(PAYOUT_REJECTED, "PAYOUT", demande.getPublicId(),
+                demande.getParoisse().getPublicId(), "montant=" + demande.getMontant());
         reversementMailNotifier.notifyParoisseDecision(demande);
         return toResponse(demande);
     }

@@ -120,11 +120,13 @@ public class ChoraleServiceImpl implements ChoraleService {
 
     @Override
     @Transactional(readOnly = true)
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public ChoraleClaimResponse resolveInvitation(String token) {
         return claim(activeInvitation(token).getChorale());
     }
 
     @Override
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public ChoraleClaimResponse consumeInvitation(String token) {
         requireTokenFormat(token);
         ChoraleInvitation invitation = invitationRepository.findForUpdateByTokenHash(hash(token))

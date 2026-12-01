@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EntityScan(basePackageClasses = Paroisse.class)
 @EnableJpaAuditing
 @EnableScheduling
-@EnableTransactionManagement(order = Ordered.HIGHEST_PRECEDENCE)
+@EnableTransactionManagement(order = Ordered.HIGHEST_PRECEDENCE + 1)
 @EnableConfigurationProperties({
         AdminSeedProperties.class,
         JwtProperties.class,

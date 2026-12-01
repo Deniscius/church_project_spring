@@ -25,8 +25,10 @@ import java.util.*;
 
 @lombok.extern.slf4j.Slf4j
 @Service
+@com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
 @RequiredArgsConstructor
 public class SasPayPaymentService {
+    private final com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService auditService;
     private final SasPayClient client;
     private final SasPayCheckoutStore store;
     private final SasPayProperties properties;
@@ -169,6 +171,8 @@ public class SasPayPaymentService {
                                 detail.setMontantNet(invoice.getMontant());
                                 detail.setStatutPaiement(StatutPaiementEnum.EN_ATTENTE);
                                 payments.save(detail);
+                        auditService.record("ONLINE_CHECKOUT_CREATED", "PAYMENT", detail.getPublicId(),
+                                invoice.getDemande().getParoisse().getPublicId(), "montant=" + invoice.getMontant() + "; provider=SASPAY");
                                 sync(invoice, StatutPaiementEnum.EN_ATTENTE, null);
                             }
                             return session;
@@ -294,6 +298,8 @@ public class SasPayPaymentService {
                                     && detail.getStatutPaiement() != StatutPaiementEnum.PAYE) {
                                 detail.setStatutPaiement(StatutPaiementEnum.ECHOUE);
                                 payments.save(detail);
+                        auditService.record("ONLINE_PAYMENT_FAILED", "PAYMENT", detail.getPublicId(),
+                                invoice.getDemande().getParoisse().getPublicId(), "montant=" + invoice.getMontant() + "; provider=SASPAY");
                                 sync(invoice, StatutPaiementEnum.ECHOUE, null);
                             }
                         }
@@ -359,6 +365,8 @@ public class SasPayPaymentService {
                         detail.setStatutPaiement(StatutPaiementEnum.PAYE);
                         detail.setDateDetailsPaiement(LocalDateTime.now());
                         payments.save(detail);
+                        auditService.record("ONLINE_PAYMENT_CONFIRMED", "PAYMENT", detail.getPublicId(),
+                                d.getParoisse().getPublicId(), "montant=" + invoice.getMontant() + "; provider=SASPAY");
                         sync(invoice, StatutPaiementEnum.PAYE, LocalDateTime.now());
                         ledger.creditMesse(
                                 d.getParoisse(),

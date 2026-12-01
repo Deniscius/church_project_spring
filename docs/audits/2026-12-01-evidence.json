@@ -1,0 +1,1450 @@
+{
+  "date": "2026-12-01",
+  "commit": "cf9cfc5e0627a88e8e253cbeeac68da42be21209",
+  "scope": "Read-only production catalogs and aggregate consistency checks; no personal records",
+  "results": {
+    "audit_tables": {
+      "data": {
+        "rows": [
+          {
+            "table_name": "administrative_audit_event",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "chorale",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "compte_paroisse",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "demande",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "5"
+          },
+          {
+            "table_name": "demande_date",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "7"
+          },
+          {
+            "table_name": "demande_reversement",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "desktop_demand_change",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "3"
+          },
+          {
+            "table_name": "desktop_global_clock",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "desktop_operation",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "2"
+          },
+          {
+            "table_name": "desktop_sync_clock",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "135"
+          },
+          {
+            "table_name": "desktop_tracking_reference",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "details_paiement",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "doyenne",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "13"
+          },
+          {
+            "table_name": "ecriture_comptable",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "facture",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "5"
+          },
+          {
+            "table_name": "flyway_schema_history",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "37"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "18"
+          },
+          {
+            "table_name": "forfait_tarif_jour_autorise",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "63"
+          },
+          {
+            "table_name": "horaire",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "33"
+          },
+          {
+            "table_name": "mail_outbox",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "parish_storage_placement",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "135"
+          },
+          {
+            "table_name": "paroisse",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "135"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "paroisse_access",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "1"
+          },
+          {
+            "table_name": "paroisse_inscription",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "paroisse_inscription_membre",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "password_reset_token",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "phone_verification",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "plan_saas",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "3"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "7"
+          },
+          {
+            "table_name": "saspay_webhook_event",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "0"
+          },
+          {
+            "table_name": "type_demande",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "12"
+          },
+          {
+            "table_name": "type_demande_jour_autorise",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "84"
+          },
+          {
+            "table_name": "type_paiement",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "4"
+          },
+          {
+            "table_name": "users",
+            "rls": false,
+            "force_rls": false,
+            "estimated_rows": "2"
+          }
+        ],
+        "totalRowCount": 36,
+        "truncated": false
+      }
+    },
+    "audit_indexes": {
+      "data": {
+        "rows": [
+          {
+            "table_name": "administrative_audit_event",
+            "index_name": "administrative_audit_event_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX administrative_audit_event_pkey ON public.administrative_audit_event USING btree (id)"
+          },
+          {
+            "table_name": "administrative_audit_event",
+            "index_name": "administrative_audit_event_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX administrative_audit_event_public_id_key ON public.administrative_audit_event USING btree (public_id)"
+          },
+          {
+            "table_name": "administrative_audit_event",
+            "index_name": "idx_admin_audit_occurred_at",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_admin_audit_occurred_at ON public.administrative_audit_event USING btree (occurred_at DESC)"
+          },
+          {
+            "table_name": "administrative_audit_event",
+            "index_name": "idx_admin_audit_paroisse",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_admin_audit_paroisse ON public.administrative_audit_event USING btree (paroisse_public_id, occurred_at DESC) WHERE (paroisse_public_id IS NOT NULL)"
+          },
+          {
+            "table_name": "administrative_audit_event",
+            "index_name": "idx_admin_audit_target",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_admin_audit_target ON public.administrative_audit_event USING btree (target_type, target_public_id, occurred_at DESC)"
+          },
+          {
+            "table_name": "chorale",
+            "index_name": "chorale_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX chorale_pkey ON public.chorale USING btree (id)"
+          },
+          {
+            "table_name": "chorale",
+            "index_name": "chorale_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX chorale_public_id_key ON public.chorale USING btree (public_id)"
+          },
+          {
+            "table_name": "chorale",
+            "index_name": "idx_chorale_paroisse",
+            "valid": true,
+            "unique_index": false,
+            "scans": "3",
+            "definition": "CREATE INDEX idx_chorale_paroisse ON public.chorale USING btree (paroisse_id, is_active) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "chorale",
+            "index_name": "uq_chorale_nom_paroisse_active",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uq_chorale_nom_paroisse_active ON public.chorale USING btree (paroisse_id, lower((nom)::text)) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "index_name": "chorale_invitation_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX chorale_invitation_pkey ON public.chorale_invitation USING btree (id)"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "index_name": "chorale_invitation_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX chorale_invitation_public_id_key ON public.chorale_invitation USING btree (public_id)"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "index_name": "chorale_invitation_token_hash_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX chorale_invitation_token_hash_key ON public.chorale_invitation USING btree (token_hash)"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "index_name": "idx_chorale_invitation_lookup",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_chorale_invitation_lookup ON public.chorale_invitation USING btree (token_hash, expires_at) WHERE ((status_del = false) AND (used_at IS NULL))"
+          },
+          {
+            "table_name": "compte_paroisse",
+            "index_name": "compte_paroisse_paroisse_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "206",
+            "definition": "CREATE UNIQUE INDEX compte_paroisse_paroisse_id_key ON public.compte_paroisse USING btree (paroisse_id)"
+          },
+          {
+            "table_name": "compte_paroisse",
+            "index_name": "compte_paroisse_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX compte_paroisse_pkey ON public.compte_paroisse USING btree (id)"
+          },
+          {
+            "table_name": "compte_paroisse",
+            "index_name": "compte_paroisse_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX compte_paroisse_public_id_key ON public.compte_paroisse USING btree (public_id)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "demande_code_suivie_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "4",
+            "definition": "CREATE UNIQUE INDEX demande_code_suivie_key ON public.demande USING btree (code_suivie)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "demande_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "199",
+            "definition": "CREATE UNIQUE INDEX demande_pkey ON public.demande USING btree (id)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "demande_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "215",
+            "definition": "CREATE UNIQUE INDEX demande_public_id_key ON public.demande USING btree (public_id)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "idx_demande_paroisse_created_at",
+            "valid": true,
+            "unique_index": false,
+            "scans": "203",
+            "definition": "CREATE INDEX idx_demande_paroisse_created_at ON public.demande USING btree (paroisse_id, created_at DESC) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "idx_demande_paroisse_paiement_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1179",
+            "definition": "CREATE INDEX idx_demande_paroisse_paiement_statusdel ON public.demande USING btree (paroisse_id, statut_paiement, status_del)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "idx_demande_paroisse_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_demande_paroisse_statusdel ON public.demande USING btree (paroisse_id, status_del)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "idx_demande_paroisse_statut_created",
+            "valid": true,
+            "unique_index": false,
+            "scans": "934",
+            "definition": "CREATE INDEX idx_demande_paroisse_statut_created ON public.demande USING btree (paroisse_id, statut_demande, created_at DESC) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "demande",
+            "index_name": "idx_demande_paroisse_statut_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_demande_paroisse_statut_statusdel ON public.demande USING btree (paroisse_id, statut_demande, status_del)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "demande_date_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "8",
+            "definition": "CREATE UNIQUE INDEX demande_date_pkey ON public.demande_date USING btree (id)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "demande_date_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX demande_date_public_id_key ON public.demande_date USING btree (public_id)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "idx_demande_date_celebration_ordre_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1207",
+            "definition": "CREATE INDEX idx_demande_date_celebration_ordre_statusdel ON public.demande_date USING btree (date_celebration, ordre, status_del) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "idx_demande_date_celebration_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_demande_date_celebration_statusdel ON public.demande_date USING btree (date_celebration, status_del)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "idx_demande_date_celebre_pending",
+            "valid": true,
+            "unique_index": false,
+            "scans": "4473",
+            "definition": "CREATE INDEX idx_demande_date_celebre_pending ON public.demande_date USING btree (date_celebration, celebre) WHERE ((status_del = false) AND (celebre = false))"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "idx_demande_date_demande_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "371",
+            "definition": "CREATE INDEX idx_demande_date_demande_statusdel ON public.demande_date USING btree (demande_id, status_del)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "idx_demande_date_horaire",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_demande_date_horaire ON public.demande_date USING btree (horaire_id) WHERE ((status_del = false) AND (horaire_id IS NOT NULL))"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "uk_demande_date_demande_date",
+            "valid": true,
+            "unique_index": true,
+            "scans": "32",
+            "definition": "CREATE UNIQUE INDEX uk_demande_date_demande_date ON public.demande_date USING btree (demande_id, date_celebration)"
+          },
+          {
+            "table_name": "demande_date",
+            "index_name": "uk_demande_date_demande_ordre",
+            "valid": true,
+            "unique_index": true,
+            "scans": "30",
+            "definition": "CREATE UNIQUE INDEX uk_demande_date_demande_ordre ON public.demande_date USING btree (demande_id, ordre)"
+          },
+          {
+            "table_name": "demande_reversement",
+            "index_name": "demande_reversement_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX demande_reversement_pkey ON public.demande_reversement USING btree (id)"
+          },
+          {
+            "table_name": "demande_reversement",
+            "index_name": "demande_reversement_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX demande_reversement_public_id_key ON public.demande_reversement USING btree (public_id)"
+          },
+          {
+            "table_name": "demande_reversement",
+            "index_name": "idx_reversement_statut",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_reversement_statut ON public.demande_reversement USING btree (statut) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "desktop_demand_change",
+            "index_name": "desktop_demand_change_cursor",
+            "valid": true,
+            "unique_index": true,
+            "scans": "66",
+            "definition": "CREATE UNIQUE INDEX desktop_demand_change_cursor ON public.desktop_demand_change USING btree (parish_id, revision)"
+          },
+          {
+            "table_name": "desktop_demand_change",
+            "index_name": "desktop_demand_change_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "12",
+            "definition": "CREATE UNIQUE INDEX desktop_demand_change_pkey ON public.desktop_demand_change USING btree (parish_id, demand_public_id)"
+          },
+          {
+            "table_name": "desktop_global_clock",
+            "index_name": "desktop_global_clock_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "691",
+            "definition": "CREATE UNIQUE INDEX desktop_global_clock_pkey ON public.desktop_global_clock USING btree (id)"
+          },
+          {
+            "table_name": "desktop_operation",
+            "index_name": "desktop_operation_parish_operation_unique",
+            "valid": true,
+            "unique_index": true,
+            "scans": "6",
+            "definition": "CREATE UNIQUE INDEX desktop_operation_parish_operation_unique ON public.desktop_operation USING btree (parish_id, operation_id)"
+          },
+          {
+            "table_name": "desktop_operation",
+            "index_name": "desktop_operation_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "4",
+            "definition": "CREATE UNIQUE INDEX desktop_operation_pkey ON public.desktop_operation USING btree (owner_id, operation_id)"
+          },
+          {
+            "table_name": "desktop_operation",
+            "index_name": "idx_desktop_operation_parish_created",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_desktop_operation_parish_created ON public.desktop_operation USING btree (parish_id, created_at)"
+          },
+          {
+            "table_name": "desktop_sync_clock",
+            "index_name": "desktop_sync_clock_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "14",
+            "definition": "CREATE UNIQUE INDEX desktop_sync_clock_pkey ON public.desktop_sync_clock USING btree (parish_id)"
+          },
+          {
+            "table_name": "desktop_tracking_reference",
+            "index_name": "desktop_tracking_reference_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "83",
+            "definition": "CREATE UNIQUE INDEX desktop_tracking_reference_pkey ON public.desktop_tracking_reference USING btree (reference)"
+          },
+          {
+            "table_name": "desktop_tracking_reference",
+            "index_name": "idx_desktop_tracking_demande",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_desktop_tracking_demande ON public.desktop_tracking_reference USING btree (demande_public_id)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "details_paiement_facture_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "239",
+            "definition": "CREATE UNIQUE INDEX details_paiement_facture_id_key ON public.details_paiement USING btree (facture_id)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "details_paiement_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX details_paiement_pkey ON public.details_paiement USING btree (id)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "details_paiement_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX details_paiement_public_id_key ON public.details_paiement USING btree (public_id)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "idx_details_paiement_facture_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "206",
+            "definition": "CREATE INDEX idx_details_paiement_facture_statusdel ON public.details_paiement USING btree (facture_id, status_del)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "idx_details_paiement_id_transaction",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_details_paiement_id_transaction ON public.details_paiement USING btree (id_transaction) WHERE ((status_del = false) AND (id_transaction IS NOT NULL))"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "idx_details_paiement_statut_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_details_paiement_statut_statusdel ON public.details_paiement USING btree (statut_paiement, status_del) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "details_paiement",
+            "index_name": "uq_details_paiement_id_transaction",
+            "valid": true,
+            "unique_index": true,
+            "scans": "1",
+            "definition": "CREATE UNIQUE INDEX uq_details_paiement_id_transaction ON public.details_paiement USING btree (id_transaction) WHERE (id_transaction IS NOT NULL)"
+          },
+          {
+            "table_name": "doyenne",
+            "index_name": "doyenne_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "4451",
+            "definition": "CREATE UNIQUE INDEX doyenne_pkey ON public.doyenne USING btree (id)"
+          },
+          {
+            "table_name": "doyenne",
+            "index_name": "doyenne_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "13",
+            "definition": "CREATE UNIQUE INDEX doyenne_public_id_key ON public.doyenne USING btree (public_id)"
+          },
+          {
+            "table_name": "doyenne",
+            "index_name": "uk_doyenne_active_nom",
+            "valid": true,
+            "unique_index": true,
+            "scans": "13",
+            "definition": "CREATE UNIQUE INDEX uk_doyenne_active_nom ON public.doyenne USING btree (lower(btrim((nom)::text))) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "ecriture_comptable",
+            "index_name": "ecriture_comptable_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX ecriture_comptable_pkey ON public.ecriture_comptable USING btree (id)"
+          },
+          {
+            "table_name": "ecriture_comptable",
+            "index_name": "ecriture_comptable_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX ecriture_comptable_public_id_key ON public.ecriture_comptable USING btree (public_id)"
+          },
+          {
+            "table_name": "ecriture_comptable",
+            "index_name": "idx_ecriture_paroisse",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_ecriture_paroisse ON public.ecriture_comptable USING btree (paroisse_id, created_at DESC) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "facture",
+            "index_name": "facture_demande_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "253",
+            "definition": "CREATE UNIQUE INDEX facture_demande_id_key ON public.facture USING btree (demande_id)"
+          },
+          {
+            "table_name": "facture",
+            "index_name": "facture_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "138",
+            "definition": "CREATE UNIQUE INDEX facture_pkey ON public.facture USING btree (id)"
+          },
+          {
+            "table_name": "facture",
+            "index_name": "facture_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "66",
+            "definition": "CREATE UNIQUE INDEX facture_public_id_key ON public.facture USING btree (public_id)"
+          },
+          {
+            "table_name": "facture",
+            "index_name": "facture_ref_facture_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "5",
+            "definition": "CREATE UNIQUE INDEX facture_ref_facture_key ON public.facture USING btree (ref_facture)"
+          },
+          {
+            "table_name": "facture",
+            "index_name": "idx_facture_demande_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "599",
+            "definition": "CREATE INDEX idx_facture_demande_statusdel ON public.facture USING btree (demande_id, status_del)"
+          },
+          {
+            "table_name": "flyway_schema_history",
+            "index_name": "flyway_schema_history_pk",
+            "valid": true,
+            "unique_index": true,
+            "scans": "1",
+            "definition": "CREATE UNIQUE INDEX flyway_schema_history_pk ON public.flyway_schema_history USING btree (installed_rank)"
+          },
+          {
+            "table_name": "flyway_schema_history",
+            "index_name": "flyway_schema_history_s_idx",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX flyway_schema_history_s_idx ON public.flyway_schema_history USING btree (success)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "index_name": "forfait_tarif_code_forfait_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "6",
+            "definition": "CREATE UNIQUE INDEX forfait_tarif_code_forfait_key ON public.forfait_tarif USING btree (code_forfait)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "index_name": "forfait_tarif_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "1034",
+            "definition": "CREATE UNIQUE INDEX forfait_tarif_pkey ON public.forfait_tarif USING btree (id)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "index_name": "forfait_tarif_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "15",
+            "definition": "CREATE UNIQUE INDEX forfait_tarif_public_id_key ON public.forfait_tarif USING btree (public_id)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "index_name": "uk_forfait_tarif_nom_type_demande",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_forfait_tarif_nom_type_demande ON public.forfait_tarif USING btree (nom_forfait, type_demande_id)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "index_name": "uk_forfait_tarif_type_nature_active",
+            "valid": true,
+            "unique_index": true,
+            "scans": "547",
+            "definition": "CREATE UNIQUE INDEX uk_forfait_tarif_type_nature_active ON public.forfait_tarif USING btree (type_demande_id, nature_forfait) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "forfait_tarif_jour_autorise",
+            "index_name": "forfait_tarif_jour_autorise_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX forfait_tarif_jour_autorise_pkey ON public.forfait_tarif_jour_autorise USING btree (forfait_tarif_id, jour_semaine)"
+          },
+          {
+            "table_name": "forfait_tarif_jour_autorise",
+            "index_name": "idx_forfait_tarif_jour_autorise_forfait",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1550",
+            "definition": "CREATE INDEX idx_forfait_tarif_jour_autorise_forfait ON public.forfait_tarif_jour_autorise USING btree (forfait_tarif_id)"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "horaire_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX horaire_pkey ON public.horaire USING btree (id)"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "horaire_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX horaire_public_id_key ON public.horaire USING btree (public_id)"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "idx_horaire_paroisse_active_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_horaire_paroisse_active_statusdel ON public.horaire USING btree (paroisse_id, is_active, status_del)"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "idx_horaire_paroisse_date_override",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_horaire_paroisse_date_override ON public.horaire USING btree (paroisse_id, date_specifique, programme_jour_override) WHERE ((status_del = false) AND (is_active = true) AND (date_specifique IS NOT NULL))"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "idx_horaire_paroisse_date_specifique",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_horaire_paroisse_date_specifique ON public.horaire USING btree (paroisse_id, date_specifique) WHERE ((status_del = false) AND (date_specifique IS NOT NULL))"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "idx_horaire_paroisse_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1",
+            "definition": "CREATE INDEX idx_horaire_paroisse_statusdel ON public.horaire USING btree (paroisse_id, status_del)"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "uk_horaire_paroisse_date_heure",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_horaire_paroisse_date_heure ON public.horaire USING btree (paroisse_id, date_specifique, heure_celebration) WHERE ((status_del = false) AND (date_specifique IS NOT NULL))"
+          },
+          {
+            "table_name": "horaire",
+            "index_name": "uk_horaire_unique_sur_paroisse_date",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_horaire_unique_sur_paroisse_date ON public.horaire USING btree (paroisse_id, date_specifique) WHERE ((status_del = false) AND (unique_sur_paroisse = true) AND (date_specifique IS NOT NULL))"
+          },
+          {
+            "table_name": "mail_outbox",
+            "index_name": "mail_outbox_lease",
+            "valid": true,
+            "unique_index": false,
+            "scans": "108",
+            "definition": "CREATE INDEX mail_outbox_lease ON public.mail_outbox USING btree (lease_until) WHERE ((state)::text = 'SENDING'::text)"
+          },
+          {
+            "table_name": "mail_outbox",
+            "index_name": "mail_outbox_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX mail_outbox_pkey ON public.mail_outbox USING btree (id)"
+          },
+          {
+            "table_name": "mail_outbox",
+            "index_name": "mail_outbox_ready",
+            "valid": true,
+            "unique_index": false,
+            "scans": "108",
+            "definition": "CREATE INDEX mail_outbox_ready ON public.mail_outbox USING btree (available_at) WHERE ((state)::text = 'PENDING'::text)"
+          },
+          {
+            "table_name": "parish_storage_placement",
+            "index_name": "parish_storage_placement_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX parish_storage_placement_pkey ON public.parish_storage_placement USING btree (parish_id)"
+          },
+          {
+            "table_name": "paroisse",
+            "index_name": "idx_paroisse_active_subscription_expires",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_paroisse_active_subscription_expires ON public.paroisse USING btree (subscription_expires_at) WHERE ((status_del = false) AND (is_active = true))"
+          },
+          {
+            "table_name": "paroisse",
+            "index_name": "idx_paroisse_statut_tenant",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_paroisse_statut_tenant ON public.paroisse USING btree (statut_tenant) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "paroisse",
+            "index_name": "paroisse_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "2493",
+            "definition": "CREATE UNIQUE INDEX paroisse_pkey ON public.paroisse USING btree (id)"
+          },
+          {
+            "table_name": "paroisse",
+            "index_name": "paroisse_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "134",
+            "definition": "CREATE UNIQUE INDEX paroisse_public_id_key ON public.paroisse USING btree (public_id)"
+          },
+          {
+            "table_name": "paroisse",
+            "index_name": "uk_paroisse_active_nom_doyenne",
+            "valid": true,
+            "unique_index": true,
+            "scans": "134",
+            "definition": "CREATE UNIQUE INDEX uk_paroisse_active_nom_doyenne ON public.paroisse USING btree (lower(btrim((nom)::text)), doyenne_id) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "index_name": "idx_abonnement_paroisse",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1",
+            "definition": "CREATE INDEX idx_abonnement_paroisse ON public.paroisse_abonnement USING btree (paroisse_id) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "index_name": "idx_abonnement_statut_fin",
+            "valid": true,
+            "unique_index": false,
+            "scans": "43",
+            "definition": "CREATE INDEX idx_abonnement_statut_fin ON public.paroisse_abonnement USING btree (statut, fin_at) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "index_name": "paroisse_abonnement_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "1",
+            "definition": "CREATE UNIQUE INDEX paroisse_abonnement_pkey ON public.paroisse_abonnement USING btree (id)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "index_name": "paroisse_abonnement_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_abonnement_public_id_key ON public.paroisse_abonnement USING btree (public_id)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "index_name": "uk_paroisse_abonnement_active_transaction",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_paroisse_abonnement_active_transaction ON public.paroisse_abonnement USING btree (btrim((id_transaction)::text)) WHERE ((status_del = false) AND (id_transaction IS NOT NULL))"
+          },
+          {
+            "table_name": "paroisse_access",
+            "index_name": "paroisse_access_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_access_pkey ON public.paroisse_access USING btree (id)"
+          },
+          {
+            "table_name": "paroisse_access",
+            "index_name": "paroisse_access_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_access_public_id_key ON public.paroisse_access USING btree (public_id)"
+          },
+          {
+            "table_name": "paroisse_access",
+            "index_name": "uk_paroisse_access_active_user_paroisse",
+            "valid": true,
+            "unique_index": true,
+            "scans": "65",
+            "definition": "CREATE UNIQUE INDEX uk_paroisse_access_active_user_paroisse ON public.paroisse_access USING btree (user_id, paroisse_id) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "paroisse_access",
+            "index_name": "uk_paroisse_access_one_active_per_user",
+            "valid": true,
+            "unique_index": true,
+            "scans": "2897",
+            "definition": "CREATE UNIQUE INDEX uk_paroisse_access_one_active_per_user ON public.paroisse_access USING btree (user_id) WHERE ((active = true) AND (status_del = false))"
+          },
+          {
+            "table_name": "paroisse_inscription",
+            "index_name": "paroisse_inscription_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_inscription_pkey ON public.paroisse_inscription USING btree (id)"
+          },
+          {
+            "table_name": "paroisse_inscription",
+            "index_name": "paroisse_inscription_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_inscription_public_id_key ON public.paroisse_inscription USING btree (public_id)"
+          },
+          {
+            "table_name": "paroisse_inscription",
+            "index_name": "uq_paroisse_inscription_pending_parish",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uq_paroisse_inscription_pending_parish ON public.paroisse_inscription USING btree (lower(btrim((nom_paroisse)::text)), doyenne_public_id) WHERE ((status_del = false) AND ((statut)::text = 'SOUMISE'::text))"
+          },
+          {
+            "table_name": "paroisse_inscription",
+            "index_name": "uq_paroisse_inscription_pending_username",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uq_paroisse_inscription_pending_username ON public.paroisse_inscription USING btree (lower(btrim((admin_username)::text))) WHERE ((status_del = false) AND ((statut)::text = 'SOUMISE'::text))"
+          },
+          {
+            "table_name": "paroisse_inscription_membre",
+            "index_name": "paroisse_inscription_membre_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX paroisse_inscription_membre_pkey ON public.paroisse_inscription_membre USING btree (id)"
+          },
+          {
+            "table_name": "password_reset_token",
+            "index_name": "idx_prt_expires",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_prt_expires ON public.password_reset_token USING btree (expires_at)"
+          },
+          {
+            "table_name": "password_reset_token",
+            "index_name": "idx_prt_user_id",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_prt_user_id ON public.password_reset_token USING btree (user_id)"
+          },
+          {
+            "table_name": "password_reset_token",
+            "index_name": "password_reset_token_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX password_reset_token_pkey ON public.password_reset_token USING btree (id)"
+          },
+          {
+            "table_name": "password_reset_token",
+            "index_name": "password_reset_token_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX password_reset_token_public_id_key ON public.password_reset_token USING btree (public_id)"
+          },
+          {
+            "table_name": "password_reset_token",
+            "index_name": "password_reset_token_token_hash_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX password_reset_token_token_hash_key ON public.password_reset_token USING btree (token_hash)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "idx_phone_verification_otp_expires",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_phone_verification_otp_expires ON public.phone_verification USING btree (otp_expires_at)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "idx_phone_verification_phone_purpose_status_created",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_phone_verification_phone_purpose_status_created ON public.phone_verification USING btree (telephone_e164, purpose, status, created_at)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "idx_phone_verification_token_expires",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_phone_verification_token_expires ON public.phone_verification USING btree (verification_token_expires_at) WHERE (verification_token_hash IS NOT NULL)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "phone_verification_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX phone_verification_pkey ON public.phone_verification USING btree (id)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "phone_verification_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX phone_verification_public_id_key ON public.phone_verification USING btree (public_id)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "phone_verification_verification_token_hash_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX phone_verification_verification_token_hash_key ON public.phone_verification USING btree (verification_token_hash)"
+          },
+          {
+            "table_name": "phone_verification",
+            "index_name": "uq_phone_verification_active",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uq_phone_verification_active ON public.phone_verification USING btree (telephone_e164, purpose) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'VERIFIED'::character varying])::text[]))"
+          },
+          {
+            "table_name": "plan_saas",
+            "index_name": "plan_saas_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX plan_saas_pkey ON public.plan_saas USING btree (id)"
+          },
+          {
+            "table_name": "plan_saas",
+            "index_name": "plan_saas_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX plan_saas_public_id_key ON public.plan_saas USING btree (public_id)"
+          },
+          {
+            "table_name": "plan_saas",
+            "index_name": "uk_plan_saas_code",
+            "valid": true,
+            "unique_index": true,
+            "scans": "2",
+            "definition": "CREATE UNIQUE INDEX uk_plan_saas_code ON public.plan_saas USING btree (code)"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "index_name": "saspay_checkout_pending",
+            "valid": true,
+            "unique_index": false,
+            "scans": "25986",
+            "definition": "CREATE INDEX saspay_checkout_pending ON public.saspay_checkout USING btree (checked_at) WHERE ((state)::text = ANY ((ARRAY['PENDING'::character varying, 'UNCERTAIN'::character varying])::text[]))"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "index_name": "saspay_checkout_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "53",
+            "definition": "CREATE UNIQUE INDEX saspay_checkout_pkey ON public.saspay_checkout USING btree (id)"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "index_name": "saspay_checkout_remote_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX saspay_checkout_remote_id_key ON public.saspay_checkout USING btree (remote_id)"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "index_name": "saspay_checkout_target",
+            "valid": true,
+            "unique_index": false,
+            "scans": "36",
+            "definition": "CREATE INDEX saspay_checkout_target ON public.saspay_checkout USING btree (purpose, target_id, created_at DESC)"
+          },
+          {
+            "table_name": "saspay_checkout",
+            "index_name": "saspay_checkout_transaction_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX saspay_checkout_transaction_id_key ON public.saspay_checkout USING btree (transaction_id)"
+          },
+          {
+            "table_name": "saspay_webhook_event",
+            "index_name": "saspay_webhook_event_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX saspay_webhook_event_pkey ON public.saspay_webhook_event USING btree (transaction_id, event_type)"
+          },
+          {
+            "table_name": "type_demande",
+            "index_name": "idx_type_demande_paroisse_statusdel",
+            "valid": true,
+            "unique_index": false,
+            "scans": "1365",
+            "definition": "CREATE INDEX idx_type_demande_paroisse_statusdel ON public.type_demande USING btree (paroisse_id, status_del)"
+          },
+          {
+            "table_name": "type_demande",
+            "index_name": "type_demande_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "4461",
+            "definition": "CREATE UNIQUE INDEX type_demande_pkey ON public.type_demande USING btree (id)"
+          },
+          {
+            "table_name": "type_demande",
+            "index_name": "type_demande_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "557",
+            "definition": "CREATE UNIQUE INDEX type_demande_public_id_key ON public.type_demande USING btree (public_id)"
+          },
+          {
+            "table_name": "type_demande",
+            "index_name": "uk_type_demande_libelle_paroisse_type",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_type_demande_libelle_paroisse_type ON public.type_demande USING btree (libelle, paroisse_id, type_principal)"
+          },
+          {
+            "table_name": "type_demande_jour_autorise",
+            "index_name": "idx_type_demande_jour_autorise_type",
+            "valid": true,
+            "unique_index": false,
+            "scans": "4",
+            "definition": "CREATE INDEX idx_type_demande_jour_autorise_type ON public.type_demande_jour_autorise USING btree (type_demande_id)"
+          },
+          {
+            "table_name": "type_demande_jour_autorise",
+            "index_name": "type_demande_jour_autorise_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX type_demande_jour_autorise_pkey ON public.type_demande_jour_autorise USING btree (type_demande_id, jour_semaine)"
+          },
+          {
+            "table_name": "type_paiement",
+            "index_name": "type_paiement_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "179",
+            "definition": "CREATE UNIQUE INDEX type_paiement_pkey ON public.type_paiement USING btree (id)"
+          },
+          {
+            "table_name": "type_paiement",
+            "index_name": "type_paiement_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "6",
+            "definition": "CREATE UNIQUE INDEX type_paiement_public_id_key ON public.type_paiement USING btree (public_id)"
+          },
+          {
+            "table_name": "users",
+            "index_name": "idx_users_email",
+            "valid": true,
+            "unique_index": false,
+            "scans": "0",
+            "definition": "CREATE INDEX idx_users_email ON public.users USING btree (lower((email)::text)) WHERE ((email IS NOT NULL) AND (status_del = false))"
+          },
+          {
+            "table_name": "users",
+            "index_name": "uk_users_active_username_ci",
+            "valid": true,
+            "unique_index": true,
+            "scans": "0",
+            "definition": "CREATE UNIQUE INDEX uk_users_active_username_ci ON public.users USING btree (lower(btrim((username)::text))) WHERE (status_del = false)"
+          },
+          {
+            "table_name": "users",
+            "index_name": "users_pkey",
+            "valid": true,
+            "unique_index": true,
+            "scans": "1469",
+            "definition": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+          },
+          {
+            "table_name": "users",
+            "index_name": "users_public_id_key",
+            "valid": true,
+            "unique_index": true,
+            "scans": "2567",
+            "definition": "CREATE UNIQUE INDEX users_public_id_key ON public.users USING btree (public_id)"
+          }
+        ],
+        "totalRowCount": 136,
+        "truncated": false
+      }
+    },
+    "audit_fk_uncovered": {
+      "data": {
+        "rows": [
+          {
+            "table_name": "chorale",
+            "constraint_name": "chorale_paroisse_id_fkey",
+            "definition": "FOREIGN KEY (paroisse_id) REFERENCES paroisse(id)"
+          },
+          {
+            "table_name": "chorale_invitation",
+            "constraint_name": "chorale_invitation_chorale_id_fkey",
+            "definition": "FOREIGN KEY (chorale_id) REFERENCES chorale(id)"
+          },
+          {
+            "table_name": "demande",
+            "constraint_name": "fk_demande_forfait_tarif",
+            "definition": "FOREIGN KEY (forfait_tarif_id) REFERENCES forfait_tarif(id)"
+          },
+          {
+            "table_name": "demande",
+            "constraint_name": "fk_demande_horaire",
+            "definition": "FOREIGN KEY (horaire_id) REFERENCES horaire(id)"
+          },
+          {
+            "table_name": "demande",
+            "constraint_name": "fk_demande_type_demande",
+            "definition": "FOREIGN KEY (type_demande_id) REFERENCES type_demande(id)"
+          },
+          {
+            "table_name": "demande",
+            "constraint_name": "fk_demande_type_paiement",
+            "definition": "FOREIGN KEY (type_paiement_id) REFERENCES type_paiement(id)"
+          },
+          {
+            "table_name": "demande",
+            "constraint_name": "fk_demande_user",
+            "definition": "FOREIGN KEY (user_id) REFERENCES users(id)"
+          },
+          {
+            "table_name": "demande_date",
+            "constraint_name": "fk_demande_date_horaire",
+            "definition": "FOREIGN KEY (horaire_id) REFERENCES horaire(id)"
+          },
+          {
+            "table_name": "demande_reversement",
+            "constraint_name": "fk_reversement_paroisse",
+            "definition": "FOREIGN KEY (paroisse_id) REFERENCES paroisse(id)"
+          },
+          {
+            "table_name": "details_paiement",
+            "constraint_name": "fk_details_paiement_type_paiement",
+            "definition": "FOREIGN KEY (type_paiement_id) REFERENCES type_paiement(id)"
+          },
+          {
+            "table_name": "ecriture_comptable",
+            "constraint_name": "fk_ecriture_paroisse",
+            "definition": "FOREIGN KEY (paroisse_id) REFERENCES paroisse(id)"
+          },
+          {
+            "table_name": "forfait_tarif",
+            "constraint_name": "fk_forfait_tarif_type_demande",
+            "definition": "FOREIGN KEY (type_demande_id) REFERENCES type_demande(id)"
+          },
+          {
+            "table_name": "paroisse",
+            "constraint_name": "fk_paroisse_doyenne",
+            "definition": "FOREIGN KEY (doyenne_id) REFERENCES doyenne(id)"
+          },
+          {
+            "table_name": "paroisse_abonnement",
+            "constraint_name": "fk_abonnement_paroisse",
+            "definition": "FOREIGN KEY (paroisse_id) REFERENCES paroisse(id)"
+          },
+          {
+            "table_name": "paroisse_access",
+            "constraint_name": "fk_paroisse_access_paroisse",
+            "definition": "FOREIGN KEY (paroisse_id) REFERENCES paroisse(id)"
+          },
+          {
+            "table_name": "paroisse_access",
+            "constraint_name": "fk_paroisse_access_user",
+            "definition": "FOREIGN KEY (user_id) REFERENCES users(id)"
+          },
+          {
+            "table_name": "paroisse_inscription_membre",
+            "constraint_name": "fk_inscription_membre_inscription",
+            "definition": "FOREIGN KEY (inscription_id) REFERENCES paroisse_inscription(id)"
+          }
+        ],
+        "totalRowCount": 17,
+        "truncated": false
+      }
+    },
+    "audit_audit_controls": {
+      "data": {
+        "rows": [
+          {
+            "noninternal_triggers": "0",
+            "policies": "0",
+            "events": "1",
+            "no_actor_uuid": "0",
+            "inspection_role_can_update": true,
+            "inspection_role_can_delete": true
+          }
+        ],
+        "totalRowCount": 1,
+        "truncated": false
+      }
+    },
+    "audit_tenant_integrity": {
+      "data": {
+        "rows": [
+          {
+            "demand_type_parish_mismatch": "0",
+            "demand_price_parish_mismatch": "0",
+            "demand_schedule_parish_mismatch": "0",
+            "day_schedule_parish_mismatch": "0"
+          }
+        ],
+        "totalRowCount": 1,
+        "truncated": false
+      }
+    }
+  }
+}

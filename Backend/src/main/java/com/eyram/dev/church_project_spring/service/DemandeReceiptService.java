@@ -88,6 +88,7 @@ public class DemandeReceiptService {
     }
 
     @Transactional(readOnly = true)
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public byte[] generate(String trackingCode) {
         String code = BusinessCodeGenerator.normalizeDemandeTrackingCode(trackingCode);
         Demande demande = demandeRepository.findByCodeSuivieWithAssociations(code)

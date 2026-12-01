@@ -33,15 +33,18 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final AuthCookieService authCookieService;
     private final UserDetailsService userDetailsService;
+    private final com.eyram.dev.church_project_spring.security.AuthenticationStampService stamps;
 
     public AuthTokenFilter(
             JwtUtils jwtUtils,
             AuthCookieService authCookieService,
-            UserDetailsService userDetailsService
+            UserDetailsService userDetailsService,
+            com.eyram.dev.church_project_spring.security.AuthenticationStampService stamps
     ) {
         this.jwtUtils = jwtUtils;
         this.authCookieService = authCookieService;
         this.userDetailsService = userDetailsService;
+        this.stamps = stamps;
     }
 
     @Override
@@ -56,8 +59,16 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 UserDetailsImpl userDetails = (UserDetailsImpl) userDetailsService
                         .loadUserByUsername(jwtPrincipal.username());
 
+                long currentVersion=stamps.currentVersion(userDetails.getPublicId());
+                if(jwtPrincipal.tokenVersion()!=currentVersion)
+                    throw new CredentialsExpiredException("Session révoquée");
+                if(userDetails.getTokenVersion()!=currentVersion) {
+                    stamps.invalidate(jwtPrincipal.username());
+                    userDetails=(UserDetailsImpl)userDetailsService.loadUserByUsername(jwtPrincipal.username());
+                }
+
                 /*
-                 * Les informations d'accès sont relues depuis la base à chaque requête.
+                 * Les informations d'accès proviennent du service utilisateur (cache court de 5 s).
                  * Les claims tenant/isGlobal du JWT peuvent être anciens après une
                  * révocation d'accès, une réaffectation de paroisse ou un changement
                  * de statut utilisateur ; ils ne doivent donc pas piloter l'isolation.

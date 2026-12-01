@@ -59,8 +59,8 @@ public class SecurityConfig {
     public AuthTokenFilter authTokenFilter(
             JwtUtils jwtUtils,
             AuthCookieService authCookieService,
-            UserDetailsService userDetailsService) {
-        return new AuthTokenFilter(jwtUtils, authCookieService, userDetailsService);
+            UserDetailsService userDetailsService, AuthenticationStampService stamps) {
+        return new AuthTokenFilter(jwtUtils, authCookieService, userDetailsService, stamps);
     }
 
     @Bean
@@ -70,7 +70,9 @@ public class SecurityConfig {
             DaoAuthenticationProvider authenticationProvider,
             AuthTokenFilter authTokenFilter,
             PublicRateLimitFilter publicRateLimitFilter,
-            CookieAuthMutationGuardFilter cookieAuthMutationGuardFilter) throws Exception {
+            CookieAuthMutationGuardFilter cookieAuthMutationGuardFilter,
+            com.eyram.dev.church_project_spring.service.audit.SecurityAuditRecorder securityAuditRecorder,
+            io.micrometer.core.instrument.MeterRegistry meterRegistry) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -257,7 +259,8 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(publicRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(cookieAuthMutationGuardFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new AuditRequestFilter(securityAuditRecorder, meterRegistry), PublicRateLimitFilter.class);
 
         return http.build();
     }

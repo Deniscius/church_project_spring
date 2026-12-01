@@ -28,6 +28,10 @@ Le backend s'exécute sur Render ; la base actuelle est sur Neon. Le navigateur
 et Desktop ne contiennent aucune clé de paiement. Les modes réseau disponibles
 sont choisis sur la page SasPay. Le load balancing multi-instance reste à préparer.
 
+Le backend est structuré en cinq modules fermés vérifiés par Spring Modulith :
+`business`, `audit`, `notifications`, `documents` et `shared`.
+Voir le [guide des modules et des tests d’architecture](docs/SPRING_MODULITH.md).
+
 
 ---
 

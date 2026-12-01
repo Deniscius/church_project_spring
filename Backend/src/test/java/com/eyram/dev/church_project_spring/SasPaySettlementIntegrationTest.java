@@ -2,10 +2,10 @@ package com.eyram.dev.church_project_spring;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.eyram.dev.church_project_spring.config.SasPayProperties;
-import com.eyram.dev.church_project_spring.controller.SasPayWebhookController;
-import com.eyram.dev.church_project_spring.service.billing.SubscriptionBillingService;
-import com.eyram.dev.church_project_spring.service.payment.saspay.*;
+import com.eyram.dev.church_project_spring.business.config.SasPayProperties;
+import com.eyram.dev.church_project_spring.business.controller.SasPayWebhookController;
+import com.eyram.dev.church_project_spring.business.service.billing.SubscriptionBillingService;
+import com.eyram.dev.church_project_spring.business.service.payment.saspay.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;

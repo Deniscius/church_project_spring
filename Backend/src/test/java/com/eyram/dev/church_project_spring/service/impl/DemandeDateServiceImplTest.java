@@ -63,4 +63,69 @@ class DemandeDateServiceImplTest {
         verify(demandeDateRepository, never())
                 .findByDemandeAndStatusDelFalseOrderByOrdreAsc(demande);
     }
+    @Test
+    void updateRejectsMovingDateToAnotherParishEvenForGlobalActor() {
+        var origin = new Paroisse();
+        origin.setPublicId(UUID.randomUUID());
+        var target = new Paroisse();
+        target.setPublicId(UUID.randomUUID());
+        var sourceDemand = new Demande();
+        sourceDemand.setPublicId(UUID.randomUUID());
+        sourceDemand.setParoisse(origin);
+        var targetDemand = new Demande();
+        targetDemand.setPublicId(UUID.randomUUID());
+        targetDemand.setParoisse(target);
+        var date = new com.eyram.dev.church_project_spring.entities.DemandeDate();
+        date.setPublicId(UUID.randomUUID());
+        date.setDemande(sourceDemand);
+        when(demandeDateRepository.findByPublicIdAndStatusDelFalse(date.getPublicId()))
+                .thenReturn(Optional.of(date));
+        when(demandeRepository.findByPublicIdAndStatusDelFalse(targetDemand.getPublicId()))
+                .thenReturn(Optional.of(targetDemand));
+        var service = new DemandeDateServiceImpl(demandeDateRepository, demandeRepository,
+                demandeDateMapper, tenantAccessService, schedulingPolicy);
+        var request = new com.eyram.dev.church_project_spring.DTO.request.DemandeDateRequest(
+                1, java.time.LocalDate.now().plusDays(10), targetDemand.getPublicId());
+
+        assertThrows(com.eyram.dev.church_project_spring.utils.exception.BusinessRuleException.class,
+                () -> service.update(date.getPublicId(), request));
+        org.mockito.Mockito.verifyNoInteractions(demandeDateMapper, schedulingPolicy);
+        verify(demandeDateRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void movingWithinParishUsesTargetScheduleInsteadOfKeepingOldSlot() {
+        var parish = new Paroisse();
+        parish.setPublicId(UUID.randomUUID());
+        var source = new Demande();
+        source.setPublicId(UUID.randomUUID());
+        source.setParoisse(parish);
+        var target = new Demande();
+        target.setPublicId(UUID.randomUUID());
+        target.setParoisse(parish);
+        var slot = new com.eyram.dev.church_project_spring.entities.Horaire();
+        slot.setHeureCelebration(java.time.LocalTime.of(11, 0));
+        target.setHoraire(slot);
+        var date = new com.eyram.dev.church_project_spring.entities.DemandeDate();
+        date.setPublicId(UUID.randomUUID());
+        date.setDemande(source);
+        date.setOrdre(1);
+        date.setHeurePersonnalisee(java.time.LocalTime.of(7, 0));
+        date.setDateCelebration(java.time.LocalDate.now().plusDays(10));
+        when(demandeDateRepository.findByPublicIdAndStatusDelFalse(date.getPublicId())).thenReturn(Optional.of(date));
+        when(demandeRepository.findByPublicIdAndStatusDelFalse(target.getPublicId())).thenReturn(Optional.of(target));
+        when(demandeDateRepository.save(date)).thenReturn(date);
+        var service = new DemandeDateServiceImpl(demandeDateRepository, demandeRepository,
+                demandeDateMapper, tenantAccessService, schedulingPolicy);
+        var request = new com.eyram.dev.church_project_spring.DTO.request.DemandeDateRequest(
+                1, date.getDateCelebration(), target.getPublicId());
+
+        service.update(date.getPublicId(), request);
+
+        org.junit.jupiter.api.Assertions.assertSame(target, date.getDemande());
+        org.junit.jupiter.api.Assertions.assertSame(slot, date.getHoraire());
+        org.junit.jupiter.api.Assertions.assertNull(date.getHeurePersonnalisee());
+        verify(schedulingPolicy).validate(request.dateCelebration(), slot.getHeureCelebration(), null);
+    }
+
 }

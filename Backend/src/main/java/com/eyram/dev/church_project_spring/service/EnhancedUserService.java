@@ -32,6 +32,8 @@ import com.eyram.dev.church_project_spring.utils.exception.BusinessRuleException
 import com.eyram.dev.church_project_spring.utils.exception.EntityNotFoundException;
 
 import lombok.RequiredArgsConstructor;
+import com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService;
+import static com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService.*;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -39,6 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class EnhancedUserService {
 
+    private final AdministrativeAuditService auditService;
     private final UserRepository userRepository;
     private final ParoisseRepository paroisseRepository;
     private final ParoisseAccessRepository paroisseAccessRepository;
@@ -94,6 +97,9 @@ public class EnhancedUserService {
             assignParoisses(savedUser, request.paroisses());
         }
 
+        auditService.record(USER_CREATED, "USER", savedUser.getPublicId(), null,
+                "role=" + savedUser.getRole() + "; global=" + savedUser.getIsGlobal()
+                        + "; active=" + savedUser.getIsActive());
         log.info("User created successfully: {} (ID: {})", savedUser.getUsername(), savedUser.getId());
         return mapToResponse(savedUser);
     }
@@ -134,11 +140,16 @@ public class EnhancedUserService {
             }
         }
 
+        String before = "role=" + user.getRole() + "; global=" + user.getIsGlobal()
+                + "; active=" + user.getIsActive();
         user.setRole(request.role());
         user.setIsGlobal(request.isGlobal());
         user.setIsActive(request.isActive());
 
         User updatedUser = userRepository.save(user);
+        auditService.record(USER_UPDATED, "USER", publicId, null,
+                "before: " + before + "; after: role=" + updatedUser.getRole()
+                        + "; global=" + updatedUser.getIsGlobal() + "; active=" + updatedUser.getIsActive());
         log.info("User updated successfully: {}", publicId);
 
         return mapToResponse(updatedUser);
@@ -182,6 +193,8 @@ public class EnhancedUserService {
                 .orElseThrow(() -> new EntityNotFoundException("Paroisse non trouvée"));
 
         revokeAccess(user, paroisse);
+        auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
+                paroisse.getPublicId(), null);
     }
 
     @Transactional
@@ -199,6 +212,8 @@ public class EnhancedUserService {
                 .orElseThrow(() -> new EntityNotFoundException("Paroisse non trouvée"));
 
         revokeAccess(user, paroisse);
+        auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
+                paroisse.getPublicId(), null);
     }
 
     /**
@@ -330,6 +345,7 @@ public class EnhancedUserService {
         user.setIsActive(false);
         user.setStatusDel(true);
         userRepository.save(user);
+        auditService.record(USER_DELETED, "USER", userPublicId, null, "Compte désactivé et accès révoqués");
 
         log.info(
                 "User deleted successfully (soft delete): {} (deleted by: {})",
@@ -607,6 +623,8 @@ public class EnhancedUserService {
         access.setStatusDel(false);
 
         paroisseAccessRepository.save(access);
+        auditService.record(PARISH_ACCESS_GRANTED, "USER", user.getPublicId(), paroisse.getPublicId(),
+                "role=" + access.getRoleParoisse() + "; active=true");
         log.info(
                 "Paroisse access created: user {} -> paroisse {} with role {}",
                 user.getPublicId(),
@@ -859,7 +877,9 @@ public class EnhancedUserService {
                 request.telephone(), 50, "Le téléphone ne doit pas dépasser 50 caractères"
         ));
         log.info("Profil mis à jour en libre-service : {}", user.getUsername());
-        return mapToResponse(userRepository.save(user));
+        User saved=userRepository.save(user);
+        auditService.record("USER_PROFILE_UPDATED", "USER", publicId, null, "Profil modifié par son titulaire");
+        return mapToResponse(saved);
     }
 
     /**
@@ -882,6 +902,7 @@ public class EnhancedUserService {
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setTokenVersion(user.getTokenVersion() == null ? 1L : user.getTokenVersion() + 1L);
         userRepository.save(user);
+        auditService.record(USER_PASSWORD_CHANGED, "USER", publicId, null, "Sessions antérieures révoquées");
         log.info("Mot de passe changé en libre-service : {}", user.getUsername());
     }
 

@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-01",
+  "scope": "Isolated PostgreSQL 17.12 only; production unchanged",
+  "branch": "harden/tenant-audit-indexes",
+  "base_commit": "cf9cfc5e0627a88e8e253cbeeac68da42be21209",
+  "java": 17,
+  "backend_tests": {
+    "tests": 135,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "note": "Full suite plus final HTTP/filter regression run"
+  },
+  "python_tests": 12,
+  "frontend_lint": "passed",
+  "frontend_build": "passed",
+  "backend_package": "passed",
+  "applied_migrations": 44,
+  "rls_tables": 22,
+  "business_audit_triggers": 17,
+  "invalid_indexes": 0,
+  "restricted_login_startup": "passed",
+  "owner_login_startup": "rejected as required",
+  "readiness_when_required_trigger_disabled": 503,
+  "readiness_after_restoration": 200,
+  "global_audit_search_and_export": 200,
+  "parish_global_audit_and_export": 403,
+  "remote_push": false,
+  "production_deployment": false
+}

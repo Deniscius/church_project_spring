@@ -61,6 +61,7 @@ class DetailsPaiementServiceImplTest {
                 .when(demandePaymentEligibilityService).assertCanStartPayment(demande);
 
         DetailsPaiementServiceImpl service = new DetailsPaiementServiceImpl(
+                org.mockito.Mockito.mock(com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService.class),
                 detailsPaiementRepository,
                 typePaiementRepository,
                 factureRepository,

@@ -24,8 +24,21 @@ public class AdministrativeAuditService {
     public static final String SUBSCRIPTION_PENDING_CANCELLED = "SUBSCRIPTION_PENDING_CANCELLED";
     public static final String SUBSCRIPTION_TERMINATED = "SUBSCRIPTION_TERMINATED";
 
+    public static final String DEMAND_CANCELLED = "DEMAND_CANCELLED";
+    public static final String USER_PASSWORD_CHANGED = "USER_PASSWORD_CHANGED";
+    public static final String USER_CREATED = "USER_CREATED";
+    public static final String USER_UPDATED = "USER_UPDATED";
+    public static final String USER_DELETED = "USER_DELETED";
+    public static final String PARISH_ACCESS_GRANTED = "PARISH_ACCESS_GRANTED";
+    public static final String PARISH_ACCESS_UPDATED = "PARISH_ACCESS_UPDATED";
+    public static final String PARISH_ACCESS_REVOKED = "PARISH_ACCESS_REVOKED";
+    public static final String PAYOUT_REQUESTED = "PAYOUT_REQUESTED";
+    public static final String PAYOUT_PAID = "PAYOUT_PAID";
+    public static final String PAYOUT_REJECTED = "PAYOUT_REJECTED";
+
     private final AdministrativeAuditEventRepository repository;
 
+    @Transactional
     public void record(
             String action,
             String targetType,
@@ -42,6 +55,10 @@ public class AdministrativeAuditService {
         event.setTargetPublicId(targetPublicId);
         event.setParoissePublicId(paroissePublicId);
         event.setDetails(clean(details, 500));
+        String requestId = org.slf4j.MDC.get("requestId");
+        if (requestId != null) event.setRequestId(UUID.fromString(requestId));
+        boolean denied = "ACCESS_DENIED".equals(action) || "AUTHENTICATION_FAILED".equals(action);
+        event.setOutcome(denied ? "DENIED" : "SUCCESS");
 
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         Object principal = authentication != null ? authentication.getPrincipal() : null;
@@ -50,8 +67,8 @@ public class AdministrativeAuditService {
             event.setActorUsername(cleanOrDefault(user.getUsername(), "unknown", 100));
             event.setActorName(cleanOrDefault(user.getFullName(), user.getUsername(), 160));
         } else {
-            event.setActorUsername("SYSTEM");
-            event.setActorName("Système");
+            event.setActorUsername(denied || requestId != null ? "ANONYMOUS" : "SYSTEM");
+            event.setActorName(denied || requestId != null ? "Visiteur non authentifié" : "Système");
         }
 
         repository.save(event);
@@ -65,6 +82,27 @@ public class AdministrativeAuditService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public com.eyram.dev.church_project_spring.DTO.response.PageResponse<AdministrativeAuditEventResponse> search(
+            int page, int size, String action, UUID parish, UUID actor, String outcome,
+            java.time.LocalDateTime from, java.time.LocalDateTime until, String query) {
+        if (page < 0 || page > 10000 || size < 1 || size > 1000)
+            throw new IllegalArgumentException("Pagination d'audit invalide");
+        if (query != null && query.length() > 120) throw new IllegalArgumentException("Recherche trop longue");
+        if (action != null && action.length() > 80) throw new IllegalArgumentException("Action invalide");
+        if (outcome != null && !java.util.Set.of("SUCCESS", "DENIED").contains(outcome))
+            throw new IllegalArgumentException("Résultat d'audit invalide");
+        var start = from == null ? java.time.LocalDateTime.of(1970,1,1,0,0) : from;
+        var end = until == null ? java.time.LocalDateTime.now() : until;
+        if (start.isAfter(end)) throw new IllegalArgumentException("Période invalide");
+        var result = repository.search(action, parish, actor, outcome, start, end,
+                query == null ? "" : query.strip(),
+                org.springframework.data.domain.PageRequest.of(page, size,
+                        org.springframework.data.domain.Sort.by("occurredAt", "id").descending()));
+        return com.eyram.dev.church_project_spring.DTO.response.PageResponse.of(
+                result.getContent().stream().map(this::toResponse).toList(),page,size,result.getTotalElements());
+    }
+
     private AdministrativeAuditEventResponse toResponse(AdministrativeAuditEvent event) {
         return new AdministrativeAuditEventResponse(
                 event.getPublicId(),
@@ -76,7 +114,10 @@ public class AdministrativeAuditService {
                 event.getActorUsername(),
                 event.getActorName(),
                 event.getDetails(),
-                event.getOccurredAt()
+                event.getOccurredAt(),
+                event.getRequestId(),
+                event.getOutcome(),
+                event.getChanges()
         );
     }
 

@@ -48,7 +48,10 @@ public class SasPayWebhookController {
             }
             // ACK only after durable insertion. A bounded scheduled worker verifies the provider
             // status.
-            transactions.executeWithoutResult(t -> store.webhook(id, event));
+            com.eyram.dev.church_project_spring.context.PlatformDatabaseContext.run(() -> {
+                transactions.executeWithoutResult(t -> store.webhook(id, event));
+                return null;
+            });
         }
         return Map.of("received", true);
     }

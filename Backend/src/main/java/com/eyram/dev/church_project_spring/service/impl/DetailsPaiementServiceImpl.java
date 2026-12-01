@@ -41,6 +41,7 @@ import java.util.UUID;
 @Transactional
 public class DetailsPaiementServiceImpl implements DetailsPaiementService {
 
+    private final com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService auditService;
     private final DetailsPaiementRepository detailsPaiementRepository;
     private final TypePaiementRepository typePaiementRepository;
     private final FactureRepository factureRepository;
@@ -123,6 +124,8 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
         syncPaymentStatus(facture, effectiveStatus, request.dateDetailsPaiement());
         creditParishIfPaid(savedDetailsPaiement, facture, effectiveStatus);
 
+        auditService.record("PAYMENT_CREATED", "PAYMENT", savedDetailsPaiement.getPublicId(),
+                facture.getDemande().getParoisse().getPublicId(), "statut=" + effectiveStatus + "; montant=" + facture.getMontant());
         return detailsPaiementMapper.modelToDto(savedDetailsPaiement);
     }
 
@@ -191,6 +194,8 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
         DetailsPaiement updatedDetailsPaiement = detailsPaiementRepository.save(detailsPaiement);
         syncPaymentStatus(facture, currentStatus, paymentDate);
 
+        auditService.record("PAYMENT_UPDATED", "PAYMENT", updatedDetailsPaiement.getPublicId(),
+                facture.getDemande().getParoisse().getPublicId(), "statut=" + currentStatus);
         return detailsPaiementMapper.modelToDto(updatedDetailsPaiement);
     }
 
@@ -209,6 +214,8 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
 
         detailsPaiement.setStatusDel(true);
         detailsPaiementRepository.save(detailsPaiement);
+        auditService.record("PAYMENT_DELETED", "PAYMENT", publicId,
+                detailsPaiement.getFacture().getDemande().getParoisse().getPublicId(), "Suppression logique");
 
         Facture facture = detailsPaiement.getFacture();
         if (facture != null) {
@@ -274,6 +281,8 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
 
         DetailsPaiement saved = detailsPaiementRepository.save(details);
         syncPaymentStatus(facture, StatutPaiementEnum.PAYE, now);
+        auditService.record("CASH_COLLECTED", "PAYMENT", saved.getPublicId(),
+                facture.getDemande().getParoisse().getPublicId(), "montant=" + facture.getMontant());
         // Pas de creditParishIfPaid : l'argent reste en caisse paroisse.
         return detailsPaiementMapper.modelToDto(saved);
     }

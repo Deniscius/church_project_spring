@@ -67,7 +67,13 @@ public class DemandeDateServiceImpl implements DemandeDateService {
         Demande demande = demandeRepository.findByPublicIdAndStatusDelFalse(request.demandePublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Demande introuvable"));
         tenantAccessService.checkParoisseAccess(demande.getParoisse());
-        validateSchedule(demande, request.dateCelebration(), resolveTime(existingDemandeDate));
+        if (!existingDemandeDate.getDemande().getParoisse().getPublicId()
+                .equals(demande.getParoisse().getPublicId())) {
+            throw new BusinessRuleException("Une date ne peut pas être déplacée vers une autre paroisse");
+        }
+        boolean parentChanged = !existingDemandeDate.getDemande().getPublicId().equals(request.demandePublicId());
+        validateSchedule(demande, request.dateCelebration(),
+                parentChanged ? resolveTime(demande) : resolveTime(existingDemandeDate));
 
         boolean ordreChanged =
                 !existingDemandeDate.getOrdre().equals(request.ordre()) ||
@@ -87,6 +93,10 @@ public class DemandeDateServiceImpl implements DemandeDateService {
 
         demandeDateMapper.updateEntityFromDto(request, existingDemandeDate);
         existingDemandeDate.setDemande(demande);
+        if (parentChanged) {
+            existingDemandeDate.setHoraire(demande.getHoraire());
+            existingDemandeDate.setHeurePersonnalisee(demande.getHeurePersonnalisee());
+        }
 
         DemandeDate updatedDemandeDate = demandeDateRepository.save(existingDemandeDate);
         return demandeDateMapper.modelToDto(updatedDemandeDate);

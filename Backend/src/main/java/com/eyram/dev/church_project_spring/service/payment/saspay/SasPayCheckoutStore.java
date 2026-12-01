@@ -15,6 +15,8 @@ import java.util.*;
  * retried.
  */
 @Service
+@org.springframework.transaction.annotation.Transactional
+@com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
 @RequiredArgsConstructor
 public class SasPayCheckoutStore {
     private final JdbcTemplate jdbc;

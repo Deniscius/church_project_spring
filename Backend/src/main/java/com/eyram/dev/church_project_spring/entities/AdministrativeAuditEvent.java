@@ -60,6 +60,16 @@ public class AdministrativeAuditEvent {
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private LocalDateTime occurredAt;
 
+    @Column(name = "request_id", updatable = false)
+    private UUID requestId;
+
+    @Column(name = "outcome", nullable = false, length = 12, updatable = false)
+    private String outcome = "SUCCESS";
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name="changes", columnDefinition="jsonb", updatable=false)
+    private java.util.Map<String,Object> changes;
+
     @PrePersist
     void assignOccurredAt() {
         if (occurredAt == null) {

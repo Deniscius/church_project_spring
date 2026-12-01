@@ -68,7 +68,7 @@ public class TenantContext {
         Long previousTenant = CURRENT_TENANT.get();
         CURRENT_TENANT.remove();
         try {
-            return action.get();
+            return PlatformDatabaseContext.run(action);
         } finally {
             if (previousTenant == null) {
                 CURRENT_TENANT.remove();

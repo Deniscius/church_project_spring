@@ -42,7 +42,7 @@ class DashboardUnpaidIntegrationTest {
   @Autowired DemandeService service;
   @Autowired Clock clock;
   UUID parishPublicId;
-  long parish, other, type, forfait;
+  long parish, other, type, forfait, otherType, otherForfait;
   static final LocalDateTime START = LocalDateTime.of(2030, 6, 10, 10, 0);
 
   @BeforeEach
@@ -70,6 +70,9 @@ class DashboardUnpaidIntegrationTest {
             UUID.randomUUID(),
             type,
             UUID.randomUUID().toString());
+    // Every tenant fixture owns its catalogue; V40 now rejects cross-parish references.
+    otherType=jdbc.queryForObject("INSERT INTO type_demande(public_id,paroisse_id,type_principal,libelle) VALUES(?,?,'EUCHARISTIE','Fictif') RETURNING id",Long.class,UUID.randomUUID(),other);
+    otherForfait=jdbc.queryForObject("INSERT INTO forfait_tarif(public_id,type_demande_id,code_forfait,nom_forfait,nature_forfait,montant_forfait,nombre_celebration) VALUES(?,?,?,'Fictif','NORMALE',5000,1) RETURNING id",Long.class,UUID.randomUUID(),otherType,UUID.randomUUID().toString());
     var principal =
         new UserDetailsImpl(
             UUID.randomUUID(), "Fictif", "fictif", null, true, 0, "unused", List.of(), true);
@@ -109,8 +112,8 @@ class DashboardUnpaidIntegrationTest {
             publicId,
             publicId.toString(),
             tenant,
-            type,
-            forfait);
+            tenant == parish ? type : otherType,
+            tenant == parish ? forfait : otherForfait);
     jdbc.update(
         """
         INSERT INTO demande_date(public_id,demande_id,date_celebration,ordre,heure_personnalisee)

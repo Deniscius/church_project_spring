@@ -39,6 +39,7 @@ public class TenantCatalogBootstrapService {
     private final ForfaitTarifRepository forfaitTarifRepository;
 
     @Transactional
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public int seedDefaultsIfEmpty(Paroisse target) {
         if (target == null || target.getId() == null || Boolean.TRUE.equals(target.getIsSystem())) {
             return 0;
@@ -76,6 +77,7 @@ public class TenantCatalogBootstrapService {
      * jusqu'à l'inscription / activation.
      */
     @Transactional
+    @com.eyram.dev.church_project_spring.context.PlatformDatabaseScope
     public int backfillEmptyTenants() {
         if (resolveTemplate().isEmpty()) {
             log.warn("Backfill catalogue ignoré : catalogue plateforme introuvable");

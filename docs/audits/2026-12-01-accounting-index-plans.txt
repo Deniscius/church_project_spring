@@ -1,0 +1,74 @@
+CREATE TABLE
+CREATE TABLE
+INSERT 0 200000
+INSERT 0 200000
+ANALYZE
+ANALYZE
+BEFORE
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=4780.60..4781.10 rows=199 width=1858) (actual time=19.878..19.887 rows=200 loops=1)
+   Sort Key: created_at DESC
+   Sort Method: quicksort  Memory: 40kB
+   Buffers: local read=2273 written=1021
+   ->  Seq Scan on bench_payout  (cost=0.00..4773.00 rows=199 width=1858) (actual time=0.023..19.805 rows=200 loops=1)
+         Filter: ((NOT status_del) AND (paroisse_id = 42))
+         Rows Removed by Filter: 199800
+         Buffers: local read=2273 written=1021
+ Planning:
+   Buffers: shared hit=102, local read=3 written=3
+ Planning Time: 0.643 ms
+ Execution Time: 19.935 ms
+(12 rows)
+
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.00..5577.00 rows=1 width=8) (actual time=21.701..21.702 rows=1 loops=1)
+   Buffers: local read=3077
+   ->  Seq Scan on bench_ledger  (cost=0.00..5577.00 rows=1 width=8) (actual time=21.677..21.678 rows=1 loops=1)
+         Filter: ((NOT status_del) AND ((reference_externe)::text = 'BENCH:199999'::text))
+         Rows Removed by Filter: 199998
+         Buffers: local read=3077
+ Planning:
+   Buffers: shared hit=34, local read=3
+ Planning Time: 0.175 ms
+ Execution Time: 21.725 ms
+(10 rows)
+
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+ANALYZE
+AFTER
+                                                                        QUERY PLAN                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=616.71..617.21 rows=200 width=1858) (actual time=0.658..0.667 rows=200 loops=1)
+   Sort Key: created_at DESC
+   Sort Method: quicksort  Memory: 40kB
+   Buffers: shared hit=3, local read=204
+   ->  Bitmap Heap Scan on bench_payout  (cost=5.97..609.06 rows=200 width=1858) (actual time=0.097..0.602 rows=200 loops=1)
+         Recheck Cond: ((paroisse_id = 42) AND (NOT status_del))
+         Heap Blocks: exact=200
+         Buffers: shared hit=3, local read=204
+         ->  Bitmap Index Scan on bench_payout_paroisse_id_created_at_idx  (cost=0.00..5.92 rows=200 width=0) (actual time=0.061..0.061 rows=200 loops=1)
+               Index Cond: (paroisse_id = 42)
+               Buffers: shared hit=3, local read=4
+ Planning:
+   Buffers: shared hit=71, local read=1
+ Planning Time: 1.023 ms
+ Execution Time: 0.729 ms
+(15 rows)
+
+                                                                      QUERY PLAN                                                                       
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..8.44 rows=1 width=8) (actual time=0.020..0.020 rows=1 loops=1)
+   Buffers: local hit=1 read=3
+   ->  Index Scan using bench_ledger_reference_externe_idx on bench_ledger  (cost=0.42..8.44 rows=1 width=8) (actual time=0.019..0.019 rows=1 loops=1)
+         Index Cond: ((reference_externe)::text = 'BENCH:199999'::text)
+         Buffers: local hit=1 read=3
+ Planning:
+   Buffers: shared hit=20, local read=1
+ Planning Time: 0.132 ms
+ Execution Time: 0.028 ms
+(9 rows)
+

@@ -2,9 +2,9 @@ package com.eyram.dev.church_project_spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.eyram.dev.church_project_spring.repositories.DashboardUnpaidRepository;
-import com.eyram.dev.church_project_spring.security.UserDetailsImpl;
-import com.eyram.dev.church_project_spring.service.DemandeService;
+import com.eyram.dev.church_project_spring.business.repositories.DashboardUnpaidRepository;
+import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
+import com.eyram.dev.church_project_spring.business.service.DemandeService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;

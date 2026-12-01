@@ -1,5 +1,9 @@
 package com.eyram.dev.church_project_spring;
 
+import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
+import com.eyram.dev.church_project_spring.audit.SecurityAuditRecorder;
+import com.eyram.dev.church_project_spring.notifications.internal.MailOutbox;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
@@ -7,24 +11,24 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.eyram.dev.church_project_spring.entities.ForfaitTarif;
-import com.eyram.dev.church_project_spring.entities.Horaire;
-import com.eyram.dev.church_project_spring.entities.Paroisse;
-import com.eyram.dev.church_project_spring.entities.TypeDemande;
-import com.eyram.dev.church_project_spring.entities.TypePaiement;
-import com.eyram.dev.church_project_spring.entities.User;
-import com.eyram.dev.church_project_spring.enums.JourSemaine;
-import com.eyram.dev.church_project_spring.enums.ModePaiement;
-import com.eyram.dev.church_project_spring.enums.NatureForfaitEnum;
-import com.eyram.dev.church_project_spring.enums.StatutTenant;
-import com.eyram.dev.church_project_spring.enums.UserRole;
-import com.eyram.dev.church_project_spring.repositories.ForfaitTarifRepository;
-import com.eyram.dev.church_project_spring.repositories.HoraireRepository;
-import com.eyram.dev.church_project_spring.repositories.ParoisseRepository;
-import com.eyram.dev.church_project_spring.repositories.TypeDemandeRepository;
-import com.eyram.dev.church_project_spring.repositories.TypePaiementRepository;
-import com.eyram.dev.church_project_spring.repositories.UserRepository;
-import com.eyram.dev.church_project_spring.service.tenant.TenantCatalogBootstrapService;
+import com.eyram.dev.church_project_spring.business.entities.ForfaitTarif;
+import com.eyram.dev.church_project_spring.business.entities.Horaire;
+import com.eyram.dev.church_project_spring.business.entities.Paroisse;
+import com.eyram.dev.church_project_spring.business.entities.TypeDemande;
+import com.eyram.dev.church_project_spring.business.entities.TypePaiement;
+import com.eyram.dev.church_project_spring.business.entities.User;
+import com.eyram.dev.church_project_spring.business.enums.JourSemaine;
+import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
+import com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum;
+import com.eyram.dev.church_project_spring.business.enums.StatutTenant;
+import com.eyram.dev.church_project_spring.business.enums.UserRole;
+import com.eyram.dev.church_project_spring.business.repositories.ForfaitTarifRepository;
+import com.eyram.dev.church_project_spring.business.repositories.HoraireRepository;
+import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
+import com.eyram.dev.church_project_spring.business.repositories.TypeDemandeRepository;
+import com.eyram.dev.church_project_spring.business.repositories.TypePaiementRepository;
+import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
+import com.eyram.dev.church_project_spring.business.service.tenant.TenantCatalogBootstrapService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,8 +65,8 @@ class ApplicationStartupSmokeTest {
     static class RuntimeRoleTransactions {
         @org.springframework.context.annotation.Bean
         @org.springframework.context.annotation.Primary
-        com.eyram.dev.church_project_spring.config.TenantJpaDialect restrictedHttpDialect() {
-            return new com.eyram.dev.church_project_spring.config.TenantJpaDialect() {
+        com.eyram.dev.church_project_spring.business.config.TenantJpaDialect restrictedHttpDialect() {
+            return new com.eyram.dev.church_project_spring.business.config.TenantJpaDialect() {
                 @Override public Object beginTransaction(jakarta.persistence.EntityManager em,
                         org.springframework.transaction.TransactionDefinition definition) throws java.sql.SQLException {
                     Object data=super.beginTransaction(em,definition);
@@ -77,9 +81,9 @@ class ApplicationStartupSmokeTest {
         }
     }
 
-    @Autowired private com.eyram.dev.church_project_spring.service.audit.AdministrativeAuditService auditService;
+    @Autowired private com.eyram.dev.church_project_spring.audit.AdministrativeAuditService auditService;
 
-    @Autowired private com.eyram.dev.church_project_spring.service.audit.SecurityAuditRecorder securityAudit;
+    @Autowired private com.eyram.dev.church_project_spring.audit.SecurityAuditRecorder securityAudit;
     @Test void deniedAuditSurvivesBusinessRollback() {
         var request=java.util.UUID.randomUUID();
         new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status->{
@@ -135,7 +139,7 @@ class ApplicationStartupSmokeTest {
     private static final String USERNAME = "ci-platform-admin";
     private static final String PASSWORD = "CiStrongPassword-2026!";
 
-    @Autowired private com.eyram.dev.church_project_spring.service.mail.MailOutbox mailOutbox;
+    @Autowired private com.eyram.dev.church_project_spring.notifications.internal.MailOutbox mailOutbox;
 
     @Test
     void outboxInsertRollsBackWithBusinessTransaction() {
@@ -182,7 +186,7 @@ class ApplicationStartupSmokeTest {
         assertThat(new String(payload,StandardCharsets.ISO_8859_1)).doesNotContain("private-token","outbox@example.test");
         var first=mailOutbox.claim().stream().filter(m->m.id().equals(id)).findFirst().orElseThrow();
         assertThat(mailOutbox.decode(first).body()).isEqualTo("private-token-not-in-cleartext");
-        var forged=new com.eyram.dev.church_project_spring.service.mail.MailOutbox.Claimed(java.util.UUID.randomUUID(),first.payload(),first.attempts(),first.token());
+        var forged=new com.eyram.dev.church_project_spring.notifications.internal.MailOutbox.Claimed(java.util.UUID.randomUUID(),first.payload(),first.attempts(),first.token());
         org.junit.jupiter.api.Assertions.assertThrows(javax.crypto.AEADBadTagException.class,()->mailOutbox.decode(forged));
         assertThat(mailOutbox.claim()).noneMatch(m->m.id().equals(id));
         mailOutbox.failed(first,new IllegalStateException("sensitive-provider-error"));
@@ -865,14 +869,14 @@ class ApplicationStartupSmokeTest {
         assertSasPayHostedCheckout(payload,headers,cashHeaders,parish);
     }
 
-    @Autowired private com.eyram.dev.church_project_spring.config.SasPayProperties sasPayProperties;
+    @Autowired private com.eyram.dev.church_project_spring.business.config.SasPayProperties sasPayProperties;
 
     @Autowired
-    private com.eyram.dev.church_project_spring.service.payment.saspay.SasPayCheckoutStore
+    private com.eyram.dev.church_project_spring.business.service.payment.saspay.SasPayCheckoutStore
             sasPayStore;
 
     @Autowired
-    private com.eyram.dev.church_project_spring.service.payment.saspay.SasPayPaymentService
+    private com.eyram.dev.church_project_spring.business.service.payment.saspay.SasPayPaymentService
             sasPayPayments;
 
     private void assertSasPayHostedCheckout(

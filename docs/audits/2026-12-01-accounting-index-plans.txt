@@ -5,7 +5,7 @@ INSERT 0 200000
 ANALYZE
 ANALYZE
 BEFORE
-                                                      QUERY PLAN                                                       
+                                                      QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------------
  Sort  (cost=4780.60..4781.10 rows=199 width=1858) (actual time=19.878..19.887 rows=200 loops=1)
    Sort Key: created_at DESC
@@ -21,7 +21,7 @@ BEFORE
  Execution Time: 19.935 ms
 (12 rows)
 
-                                                   QUERY PLAN                                                    
+                                                   QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.00..5577.00 rows=1 width=8) (actual time=21.701..21.702 rows=1 loops=1)
    Buffers: local read=3077
@@ -40,7 +40,7 @@ CREATE INDEX
 ANALYZE
 ANALYZE
 AFTER
-                                                                        QUERY PLAN                                                                        
+                                                                        QUERY PLAN
 ----------------------------------------------------------------------------------------------------------------------------------------------------------
  Sort  (cost=616.71..617.21 rows=200 width=1858) (actual time=0.658..0.667 rows=200 loops=1)
    Sort Key: created_at DESC
@@ -59,7 +59,7 @@ AFTER
  Execution Time: 0.729 ms
 (15 rows)
 
-                                                                      QUERY PLAN                                                                       
+                                                                      QUERY PLAN
 -------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.42..8.44 rows=1 width=8) (actual time=0.020..0.020 rows=1 loops=1)
    Buffers: local hit=1 read=3
@@ -71,4 +71,3 @@ AFTER
  Planning Time: 0.132 ms
  Execution Time: 0.028 ms
 (9 rows)
-

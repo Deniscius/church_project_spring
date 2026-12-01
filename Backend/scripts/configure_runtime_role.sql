@@ -22,6 +22,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_role";
 REVOKE ALL ON flyway_schema_history FROM :"runtime_role";
 REVOKE UPDATE, DELETE, TRUNCATE ON administrative_audit_event FROM :"runtime_role";
+-- A later rerun of this provisioning script must preserve append-only planning history.
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON liturgy_revision FROM ' || quote_ident(:'runtime_role')
+WHERE to_regclass('public.liturgy_revision') IS NOT NULL
+\gexec
 REVOKE CREATE ON SCHEMA public FROM :"runtime_role";
 -- Future migrations must grant any new privileges explicitly. No broad default grants.
 COMMIT;

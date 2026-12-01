@@ -21,6 +21,10 @@ public enum Permission {
     PAYMENT_MANAGE("payment:manage"),
     PAYMENT_DELETE("payment:delete"),
 
+    COLLECTION_READ("collection:read"),
+    COLLECTION_WRITE("collection:write"),
+    COLLECTION_VALIDATE("collection:validate"),
+    COLLECTION_CLOSE("collection:close"),
     TREASURY_READ("treasury:read"),
     TREASURY_MANAGE("treasury:manage"),
     PAYOUT_MANAGE("payout:manage"),

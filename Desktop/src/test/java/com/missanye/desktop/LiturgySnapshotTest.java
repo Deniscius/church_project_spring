@@ -16,4 +16,10 @@ class LiturgySnapshotTest {
         assertEquals(1,rows.size());assertEquals("Célébrant : Prêtre test",rows.get(0).path("team").asText());
         assertEquals("Publié",rows.get(0).path("status").asText());assertFalse(rows.toString().contains("private"));
     }
+    @Test void removedAndConflictedSlotsHaveExplicitWarnings()throws Exception {
+        var source=new ObjectMapper().readTree("{\"events\":[{\"id\":\"a\",\"status\":\"DRAFT\",\"sourceState\":\"REMOVED\"},{\"id\":\"b\",\"status\":\"DRAFT\",\"sourceState\":\"REVIEW\"}]}");
+        var rows=LiturgySnapshot.rows(source);
+        assertEquals("Retiré du programme",rows.get(0).path("status").asText());
+        assertEquals("Équipe à vérifier",rows.get(1).path("status").asText());
+    }
 }

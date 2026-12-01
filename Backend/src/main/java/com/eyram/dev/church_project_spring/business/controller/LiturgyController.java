@@ -23,6 +23,8 @@ public class LiturgyController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.snapshot(parishId,from,to));
     }
     @PostMapping("/intervenants") public Map<String,UUID> participant(@PathVariable UUID parishId,@Valid @RequestBody ParticipantInput input){return Map.of("id",service.participant(parishId,input));}
+    @PutMapping("/intervenants/{id}") public void updateParticipant(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody ParticipantUpdate input){service.updateParticipant(parishId,id,input);}
+    @PutMapping("/intervenants/{id}/activation") public void activateParticipant(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody ParticipantActivation input){service.activateParticipant(parishId,id,input);}
     @PutMapping("/roles") public void role(@PathVariable UUID parishId,@Valid @RequestBody Role role){service.role(parishId,role);}
     @PostMapping("/evenements") public Map<String,UUID> create(@PathVariable UUID parishId,@Valid @RequestBody EventInput input){return Map.of("id",service.create(parishId,input));}
     @PutMapping("/evenements/{id}") public void update(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody EventInput input){service.update(parishId,id,input);}

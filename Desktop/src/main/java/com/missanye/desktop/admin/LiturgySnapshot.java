@@ -16,7 +16,7 @@ public final class LiturgySnapshot {
         for(var event:snapshot.path("events")) {
             var row=rows.addObject();row.put("publicId",event.path("id").asText());
             for(var key:List.of("title","startsAt","endsAt","place"))row.put(key,event.path(key).asText());
-            row.put("status",switch(event.path("status").asText()) {case "PUBLISHED"->"Publié";case "CANCELLED"->"Annulé";default->"Brouillon";});
+            row.put("status",event.path("sourceState").asText().equals("REMOVED")?"Retiré du programme":event.path("sourceState").asText().equals("REVIEW")?"Équipe à vérifier":switch(event.path("status").asText()) {case "PUBLISHED"->"Publié";case "CANCELLED"->"Annulé";default->"Brouillon";});
             var team=new ArrayList<String>();for(var a:event.path("assignments"))team.add(roles.getOrDefault(a.path("roleCode").asText(),"Service")+" : "+names.getOrDefault(a.path("participantId").asText(),"Intervenant"));
             row.put("team",String.join("\n",team));
         }

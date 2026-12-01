@@ -48,6 +48,7 @@ public class HoraireServiceImpl implements HoraireService {
     private final ParoisseRepository paroisseRepository;
     private final HoraireMapper horaireMapper;
     private final TenantAccessService tenantAccessService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @Override
     @CacheEvict(cacheNames = CacheConfig.HORAIRES_PUBLIC_ACTIVES, allEntries = true)
@@ -69,6 +70,7 @@ public class HoraireServiceImpl implements HoraireService {
         horaire.setNatureHonoraire(slot.natureHonoraire());
 
         Horaire savedHoraire = horaireRepository.save(horaire);
+        notifyProgramme(paroisse.getPublicId());
         return horaireMapper.modelToDto(savedHoraire);
     }
 
@@ -85,6 +87,7 @@ public class HoraireServiceImpl implements HoraireService {
 
         tenantAccessService.checkCatalogWriteAccess(paroisse);
 
+        if(!existingHoraire.getParoisse().getPublicId().equals(paroisse.getPublicId())) throw new BusinessRuleException("Créez un nouvel horaire dans l’autre paroisse plutôt que transférer ce créneau.");
         NormalizedSlot slot = normalizeRequest(request, existingHoraire);
         assertNoConflict(paroisse, slot, request.heureCelebration(), publicId);
 
@@ -96,6 +99,7 @@ public class HoraireServiceImpl implements HoraireService {
         existingHoraire.setNatureHonoraire(slot.natureHonoraire());
 
         Horaire updatedHoraire = horaireRepository.save(existingHoraire);
+        notifyProgramme(paroisse.getPublicId());
         return horaireMapper.modelToDto(updatedHoraire);
     }
 
@@ -297,6 +301,9 @@ public class HoraireServiceImpl implements HoraireService {
             }
         }
 
+        var previousProgramme = getProgramme(paroissePublicId, date, date).get(0);
+        var sourceIds=new HashSet<UUID>();
+        for(var c:request.creneaux())if(c.horairePublicId()!=null&&(!sourceIds.add(c.horairePublicId())||previousProgramme.creneaux().stream().noneMatch(old->old.horairePublicId().equals(c.horairePublicId()))))throw new BusinessRuleException("Le programme a changé ou un créneau est utilisé deux fois. Actualisez la journée.");
         softDeleteDateSpecificSchedules(paroisse, date);
 
         JourSemaine dayOfWeek = JourSemaine.fromDayOfWeek(date.getDayOfWeek());
@@ -323,7 +330,9 @@ public class HoraireServiceImpl implements HoraireService {
         List<Horaire> saved = horaireRepository.saveAll(custom);
         List<Horaire> weekly = horaireRepository
                 .findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueIsNull(paroisse);
-        return buildProgrammeDay(date, weekly, saved);
+        var result = buildProgrammeDay(date, weekly, saved);
+        notifyDate(paroissePublicId,date,previousProgramme,result,request.creneaux());
+        return result;
     }
 
     @Override
@@ -338,10 +347,13 @@ public class HoraireServiceImpl implements HoraireService {
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
         tenantAccessService.checkCatalogWriteAccess(paroisse);
 
+        var previousProgramme = getProgramme(paroissePublicId, date, date).get(0);
         softDeleteDateSpecificSchedules(paroisse, date);
         List<Horaire> weekly = horaireRepository
                 .findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueIsNull(paroisse);
-        return buildProgrammeDay(date, weekly, List.of());
+        var result=buildProgrammeDay(date,weekly,List.of());
+        notifyDate(paroissePublicId,date,previousProgramme,result,List.of());
+        return result;
     }
 
     @Override
@@ -454,6 +466,23 @@ public class HoraireServiceImpl implements HoraireService {
         horaire.setIsActive(false);
         horaire.setStatusDel(true);
         horaireRepository.save(horaire);
+        notifyProgramme(horaire.getParoisse().getPublicId());
+    }
+
+    private void notifyProgramme(UUID parishId){
+        horaireRepository.flush();events.publishEvent(new com.eyram.dev.church_project_spring.business.service.liturgy.ProgrammeChanged(parishId));
+    }
+    private void notifyDate(UUID parishId,LocalDate date,ProgrammeJourResponse before,ProgrammeJourResponse after,List<ProgrammeJourUpdateRequest.Creneau> input){
+        var replacements=new LinkedHashMap<UUID,UUID>();var used=new HashSet<UUID>();
+        for(var target:after.creneaux()){
+            var hint=input.stream().filter(i->i.heureCelebration().equals(target.heureCelebration())).map(ProgrammeJourUpdateRequest.Creneau::horairePublicId).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            var origin=before.creneaux().stream().filter(o->hint!=null?o.horairePublicId().equals(hint):o.heureCelebration().equals(target.heureCelebration())).filter(o->!used.contains(o.horairePublicId())).findFirst().orElse(null);
+            if(origin!=null){replacements.put(origin.horairePublicId(),target.horairePublicId());used.add(origin.horairePublicId());}
+        }
+        var oldLeft=before.creneaux().stream().filter(o->!used.contains(o.horairePublicId())).toList();
+        var newLeft=after.creneaux().stream().filter(o->!replacements.containsValue(o.horairePublicId())).toList();
+        if(oldLeft.size()==1&&newLeft.size()==1)replacements.put(oldLeft.get(0).horairePublicId(),newLeft.get(0).horairePublicId());
+        horaireRepository.flush();events.publishEvent(new com.eyram.dev.church_project_spring.business.service.liturgy.ProgrammeChanged(parishId,date,replacements));
     }
 
     private ProgrammeJourResponse buildProgrammeDay(

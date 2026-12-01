@@ -44,7 +44,7 @@ class HoraireServiceImplTest {
                 horaireRepository,
                 paroisseRepository,
                 horaireMapper,
-                tenantAccessService
+                tenantAccessService,org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class)
         );
     }
 
@@ -115,7 +115,7 @@ class HoraireServiceImplTest {
 
         verify(tenantAccessService).checkCatalogWriteAccess(paroisse);
         verify(horaireRepository).saveAll(List.of(accidentalUnique));
-        verify(horaireRepository).flush();
+        verify(horaireRepository,org.mockito.Mockito.atLeastOnce()).flush();
         assertFalse(accidentalUnique.getIsActive());
         assertTrue(accidentalUnique.getStatusDel());
         assertEquals(ModeProgrammeJour.HEBDOMADAIRE, result.modeProgramme());

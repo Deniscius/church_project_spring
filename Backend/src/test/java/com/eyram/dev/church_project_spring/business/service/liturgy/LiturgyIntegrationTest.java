@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 class LiturgyIntegrationTest {
     @Autowired LiturgyService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.eyram.dev.church_project_spring.business.service.HoraireService schedules;
     @MockitoBean TenantAccessService access;
     UUID parish,other;
     long pid,otherPid;
@@ -40,7 +41,11 @@ class LiturgyIntegrationTest {
     long parish(UUID id){return jdbc.queryForObject("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active) SELECT ?,?,'Fictif',id,'ACTIVE',true FROM doyenne ORDER BY id LIMIT 1 RETURNING id",Long.class,id,"Planning "+id);}
     EventInput input(int hour,long version){return new EventInput("Veillée",Kind.MASS,day.atTime(hour,0),day.atTime(hour+1,0),"Église",version);}
     UUID priest(){return service.participant(parish,new ParticipantInput("Prêtre fictif",ParticipantKind.PRIEST,null));}
-    UUID event(int hour){return service.create(parish,input(hour,0));}
+    UUID event(int hour){
+        if(jdbc.queryForObject("SELECT count(*) FROM horaire WHERE paroisse_id=? AND date_specifique=? AND heure_celebration=?",Long.class,pid,day,day.atTime(hour,0).toLocalTime())==0)
+            jdbc.update("INSERT INTO horaire(public_id,jour_semaine,heure_celebration,libelle,is_active,paroisse_id,date_specifique,nature_honoraire) VALUES (?,'SAMEDI',?,'Veillée',true,?,?,'NORMALE')",UUID.randomUUID(),day.atTime(hour,0).toLocalTime(),pid,day);
+        return service.create(parish,input(hour,0));
+    }
     Snapshot read(){return service.snapshot(parish,day,day);}
     @Test void publishesMassWithEightReadersAndRetainsReplacementHistory(){
         UUID event=event(20),priest=priest();var links=new ArrayList<Assignment>();links.add(new Assignment(priest,"CELEBRANT"));
@@ -58,7 +63,7 @@ class LiturgyIntegrationTest {
         assertThat(prior.get("after").toString()).contains(replacement.toString());
     }
     @Test void rejectsAbsencesOverlapAndStaleVersionButAllowsConsecutiveMasses(){
-        UUID priest=priest(),one=event(6),two=event(6),three=event(7);
+        UUID priest=priest(),one=event(6),two=service.create(parish,new EventInput("Autre office",Kind.OTHER,day.atTime(6,0),day.atTime(7,0),"Chapelle",0L)),three=event(7);
         service.assign(parish,one,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Initial"));
         assertThatThrownBy(()->service.assign(parish,two,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Conflit"))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("déjà affecté");
         service.assign(parish,three,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Messe suivante"));
@@ -77,8 +82,10 @@ class LiturgyIntegrationTest {
     @Test void publicationAndCancelledArchivesHaveExplicitRules(){
         UUID event=event(9);
         assertThatThrownBy(()->service.transition(parish,event,new Transition(0L,Status.PUBLISHED))).isInstanceOf(BusinessRuleException.class);
-        service.transition(parish,event,new Transition(0L,Status.CANCELLED));
-        assertThatThrownBy(()->service.transition(parish,event,new Transition(1L,Status.DRAFT))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(()->service.transition(parish,event,new Transition(0L,Status.CANCELLED))).isInstanceOf(BusinessRuleException.class);
+        UUID cancelled=service.create(parish,new EventInput("Office",Kind.OTHER,day.atTime(11,0),day.atTime(12,0),"Chapelle",0L));
+        service.transition(parish,cancelled,new Transition(0L,Status.CANCELLED));
+        assertThatThrownBy(()->service.transition(parish,cancelled,new Transition(1L,Status.DRAFT))).isInstanceOf(BusinessRuleException.class);
         var passion=service.create(parish,new EventInput("Passion",Kind.PASSION,day.atTime(15,0),day.atTime(16,0),"Église",0L));
         service.transition(parish,passion,new Transition(0L,Status.PUBLISHED));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM demande WHERE code_suivie='Passion'",Long.class)).isZero();
@@ -114,6 +121,59 @@ class LiturgyIntegrationTest {
             connection.rollback(point);connection.releaseSavepoint(point);return null;
         });
         assertThat(service.history(parish,event).get(0).get("reason")).isEqualTo("Initial");
+    }
+    com.eyram.dev.church_project_spring.business.DTO.request.HoraireRequest weekly(int hour){return new com.eyram.dev.church_project_spring.business.DTO.request.HoraireRequest(com.eyram.dev.church_project_spring.business.enums.JourSemaine.SAMEDI,day.atTime(hour,0).toLocalTime(),"Messe du samedi",true,parish,null,false,null);}
+    Event planned(UUID id){return read().events().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow();}
+    @Test void weeklyProgrammeAutomaticallyCreatesMassesAndMovesTheirTeamsWithoutDuplicates(){
+        UUID source=schedules.create(weekly(6)).publicId();var snapshot=service.snapshot(parish,day,day.plusDays(7));assertThat(snapshot.events()).hasSize(2);
+        var first=snapshot.events().get(0);UUID priest=priest();service.assign(parish,first.id(),new AssignmentsInput(first.version(),List.of(new Assignment(priest,"CELEBRANT")),"Initial"));service.transition(parish,first.id(),new Transition(first.version()+1,Status.PUBLISHED));
+        schedules.update(source,weekly(8));
+        var shifted=service.snapshot(parish,day,day.plusDays(7));assertThat(shifted.events()).hasSize(2);
+        var same=shifted.events().stream().filter(e->e.id().equals(first.id())).findFirst().orElseThrow();
+        assertThat(same.startsAt()).isEqualTo(day.atTime(8,0));assertThat(same.endsAt()).isEqualTo(day.atTime(9,0));assertThat(same.status()).isEqualTo(Status.DRAFT);assertThat(same.assignments()).containsExactly(new Assignment(priest,"CELEBRANT"));
+        assertThatThrownBy(()->service.update(parish,same.id(),new EventInput(same.title(),Kind.MASS,day.atTime(10,0),day.atTime(11,0),"Église",same.version()))).isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void datedOverrideAndResetKeepStableTeamsThroughExplicitSourceLineage(){
+        UUID early=schedules.create(weekly(6)).publicId(),late=schedules.create(weekly(8)).publicId();
+        var before=read().events();assertThat(before).hasSize(2);var first=before.get(0);UUID priest=priest();service.assign(parish,first.id(),new AssignmentsInput(first.version(),List.of(new Assignment(priest,"CELEBRANT")),"Initial"));
+        schedules.updateProgrammeForDate(parish,day,new com.eyram.dev.church_project_spring.business.DTO.request.ProgrammeJourUpdateRequest(List.of(
+            new com.eyram.dev.church_project_spring.business.DTO.request.ProgrammeJourUpdateRequest.Creneau(day.atTime(9,0).toLocalTime(),"Solennité",com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum.SPECIALE,early),
+            new com.eyram.dev.church_project_spring.business.DTO.request.ProgrammeJourUpdateRequest.Creneau(day.atTime(11,0).toLocalTime(),"Autre messe",com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum.SPECIALE,late))));
+        assertThat(planned(first.id()).startsAt()).isEqualTo(day.atTime(9,0));assertThat(read().events()).hasSize(2);
+        schedules.resetProgrammeForDate(parish,day);
+        assertThat(planned(first.id()).startsAt()).isEqualTo(day.atTime(6,0));assertThat(planned(first.id()).sourceHoraireId()).isEqualTo(early);assertThat(planned(first.id()).assignments()).hasSize(1);assertThat(read().events()).hasSize(2);
+    }
+    @Test void changedProgrammeFlagsConflictsAndRemovalPreservesTheTeam(){
+        UUID source=schedules.create(weekly(6)).publicId();var first=read().events().get(0);UUID priest=priest();service.assign(parish,first.id(),new AssignmentsInput(first.version(),List.of(new Assignment(priest,"CELEBRANT")),"Initial"));
+        var office=service.create(parish,new EventInput("Office",Kind.OTHER,day.atTime(8,0),day.atTime(9,0),"Chapelle",0L));service.assign(parish,office,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Office"));
+        schedules.update(source,weekly(8));var conflicted=planned(first.id());assertThat(conflicted.sourceState()).isEqualTo("REVIEW");assertThat(conflicted.assignments()).hasSize(1);
+        assertThatThrownBy(()->service.transition(parish,first.id(),new Transition(conflicted.version(),Status.PUBLISHED))).isInstanceOf(BusinessRuleException.class);
+        schedules.deleteByPublicId(source);var removed=planned(first.id());assertThat(removed.sourceState()).isEqualTo("REMOVED");assertThat(removed.assignments()).hasSize(1);
+        assertThatThrownBy(()->service.transition(parish,first.id(),new Transition(removed.version(),Status.PUBLISHED))).isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void aDatedMassCanMoveToAnotherDateWithoutLosingItsTeam(){
+        var initial=new com.eyram.dev.church_project_spring.business.DTO.request.HoraireRequest(com.eyram.dev.church_project_spring.business.enums.JourSemaine.SAMEDI,day.atTime(6,0).toLocalTime(),"Messe ponctuelle",true,parish,day,false,com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum.SPECIALE);
+        UUID source=schedules.create(initial).publicId();var mass=read().events().get(0);UUID priest=priest();service.assign(parish,mass.id(),new AssignmentsInput(mass.version(),List.of(new Assignment(priest,"CELEBRANT")),"Initial"));
+        var next=day.plusDays(2);
+        schedules.update(source,new com.eyram.dev.church_project_spring.business.DTO.request.HoraireRequest(null,next.atTime(9,0).toLocalTime(),"Messe déplacée",true,parish,next,false,com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum.SPECIALE));
+        assertThat(read().events()).isEmpty();var moved=service.snapshot(parish,next,next).events();assertThat(moved).hasSize(1);assertThat(moved.get(0).id()).isEqualTo(mass.id());assertThat(moved.get(0).assignments()).hasSize(1);assertThat(moved.get(0).startsAt()).isEqualTo(next.atTime(9,0));
+    }
+    @Test void programmeChangesDoNotRewritePastMassesOrAllowIndependentNewMasses(){
+        assertThatThrownBy(()->service.create(parish,input(5,0))).isInstanceOf(BusinessRuleException.class);
+        UUID source=schedules.create(weekly(6)).publicId(),pastId=UUID.randomUUID();var past=LocalDate.now(java.time.ZoneId.of("Africa/Lome")).minusWeeks(1).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.SATURDAY));
+        jdbc.update("INSERT INTO liturgy_event(public_id,paroisse_id,title,kind,starts_at,ends_at,place,source_horaire_id,source_origin_id,source_date,source_state) VALUES (?,?,'Historique','MASS',?,?,'Église',?,?,?,'SYNCED')",pastId,pid,past.atTime(6,0),past.atTime(7,0),source,source,past);
+        schedules.update(source,weekly(8));var historical=service.snapshot(parish,past,past).events().get(0);assertThat(historical.id()).isEqualTo(pastId);assertThat(historical.startsAt()).isEqualTo(past.atTime(6,0));
+    }
+    @Test void participantServicesAndArchivalRespectAssignmentsAndChoirsAreReused(){
+        UUID id=service.participant(parish,new ParticipantInput("Lecteur",ParticipantKind.PERSON,null,List.of("FIRST_READING")));UUID mass=event(9);
+        assertThatThrownBy(()->service.assign(parish,mass,new AssignmentsInput(0L,List.of(new Assignment(id,"PSALM")),"Mauvais service"))).isInstanceOf(BusinessRuleException.class);
+        service.updateParticipant(parish,id,new ParticipantUpdate(new ParticipantInput("Lecteur renommé",ParticipantKind.PERSON,null,List.of("FIRST_READING","PSALM")),0L));
+        service.assign(parish,mass,new AssignmentsInput(0L,List.of(new Assignment(id,"PSALM")),"Psaume"));
+        assertThatThrownBy(()->service.activateParticipant(parish,id,new ParticipantActivation(false,1L))).isInstanceOf(BusinessRuleException.class);
+        service.assign(parish,mass,new AssignmentsInput(1L,List.of(),"Remplacement"));service.activateParticipant(parish,id,new ParticipantActivation(false,1L));
+        assertThat(read().participants().stream().filter(p->p.id().equals(id)).findFirst().orElseThrow().active()).isFalse();
+        var choir=UUID.randomUUID();jdbc.update("INSERT INTO chorale(public_id,nom,is_active,paroisse_id) VALUES (?,'Chorale source',true,?)",choir,pid);
+        var input=new ParticipantInput("Chorale source",ParticipantKind.GROUP,choir,List.of("CHOIR"));assertThat(service.participant(parish,input)).isEqualTo(service.participant(parish,input));
     }
     @Test void periodIncludesEventsStartedBeforeTheMonth(){
         service.create(parish,new EventInput("Office de nuit",Kind.OTHER,day.minusDays(1).atTime(23,30),day.atTime(1,0),"Église",0L));

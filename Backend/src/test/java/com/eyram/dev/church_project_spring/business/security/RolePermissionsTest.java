@@ -99,4 +99,14 @@ class RolePermissionsTest {
         assertTrue(authorities.contains(Permission.TREASURY_MANAGE.authority()));
         assertFalse(authorities.contains(Permission.PAYOUT_MANAGE.authority()));
     }
+    @Test
+    void collectionsHaveDedicatedPermissionsAndNoPlatformValidationBypass() {
+        assertTrue(RolePermissions.hasPermission(UserRole.SECRETAIRE, Permission.COLLECTION_WRITE));
+        assertFalse(RolePermissions.hasPermission(UserRole.SECRETAIRE, Permission.COLLECTION_VALIDATE));
+        assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.COLLECTION_VALIDATE));
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.COLLECTION_WRITE));
+        assertTrue(RolePermissions.hasPermission(UserRole.CURE, Permission.COLLECTION_CLOSE));
+        assertFalse(RolePermissions.hasPermission(UserRole.SUPER_ADMIN, Permission.COLLECTION_VALIDATE));
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE, Permission.COLLECTION_WRITE));
+    }
 }

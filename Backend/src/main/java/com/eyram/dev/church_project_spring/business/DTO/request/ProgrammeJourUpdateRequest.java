@@ -28,7 +28,9 @@ public record ProgrammeJourUpdateRequest(
             String libelle,
 
             /** Optionnel : par défaut DOMINICALE le dimanche, NORMALE sinon. */
-            NatureForfaitEnum natureHonoraire
+            NatureForfaitEnum natureHonoraire,
+            java.util.UUID horairePublicId
     ) {
+        public Creneau(LocalTime heureCelebration,String libelle,NatureForfaitEnum natureHonoraire){this(heureCelebration,libelle,natureHonoraire,null);}
     }
 }

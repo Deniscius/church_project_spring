@@ -8,6 +8,7 @@ import { PERMISSIONS } from '../../constants/roles';
 import { ROUTES } from '../../constants/routes';
 import PageSuspenseFallback from '../../components/ui/PageSuspenseFallback';
 
+const LiturgyPlanningPage = lazy(() => import('../../pages/admin/celebrations/LiturgyPlanningPage'));
 const DashboardPage = lazy(() => import('../../pages/admin/DashboardPage'));
 const DailyProgrammePage = lazy(() => import('../../pages/admin/celebrations/DailyProgrammePage'));
 const RequestsPage = lazy(() => import('../../pages/admin/requests/RequestsPage'));
@@ -77,6 +78,7 @@ export function AdminRoutes() {
               <Route path={ROUTES.INVOICE_DETAILS} element={<InvoiceDetailsPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_READ]} />}>
+              <Route path="/admin/liturgie" element={<LiturgyPlanningPage />} />
               <Route path={ROUTES.SCHEDULES} element={<SchedulesPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>

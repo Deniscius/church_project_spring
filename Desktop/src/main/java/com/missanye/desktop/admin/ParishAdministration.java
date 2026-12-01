@@ -40,13 +40,18 @@ public final class ParishAdministration {
     public JsonNode load(Module module,LocalDate date)throws Exception{
         permit(module,false);
         if(module.id().equals("password"))return JSON.createObjectNode();
-        if(api==null){var cached=store.get(cache(module)+(List.of("programme","celebrations").contains(module.id())?":"+date:""));if(cached.isNull())throw new IllegalArgumentException("Connectez-vous une première fois pour consulter cette rubrique.");return cached;}
+        if(api==null){var cached=store.get(cache(module)+(module.id().equals("liturgy")?":"+date.withDayOfMonth(1):List.of("programme","celebrations").contains(module.id())?":"+date:""));if(cached.isNull())throw new IllegalArgumentException("Connectez-vous une première fois pour consulter cette rubrique.");return cached;}
         String suffix="";JsonNode result;
         switch(module.id()){
             case "schedules"->result=api.get("horaires/paroisse/"+parish);
             case "types"->result=api.get("type-demandes/paroisse/"+parish);
             case "prices"->{var rows=JSON.createArrayNode();for(var type:api.get("type-demandes/paroisse/"+parish)){UUID.fromString(type.path("publicId").asText());for(var price:api.get("forfait-tarifs/type-demande/"+type.path("publicId").asText()))rows.add(price);}result=rows;}
             case "choirs"->result=api.get("paroisses/"+parish+"/chorales");
+            case "liturgy"->{
+                var first=date.withDayOfMonth(1);var last=first.plusMonths(1).minusDays(1);
+                var snapshot=api.get("paroisses/"+parish+"/liturgie?from="+first+"&to="+last);
+                result=LiturgySnapshot.rows(snapshot);suffix=":"+first;
+            }
             case "team"->result=api.get("admin/users/paroisse/"+parish);
             case "parish"->result=api.get("paroisses/"+parish);
             case "profile"->result=api.get("admin/profile");

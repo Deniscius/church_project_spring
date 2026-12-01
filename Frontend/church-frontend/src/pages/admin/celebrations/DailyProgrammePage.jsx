@@ -53,6 +53,7 @@ function todayInParishZone() {
 
 function draftFromSchedule(daySchedule) {
   const rows = (daySchedule?.creneaux || []).map((slot, index) => ({
+    horairePublicId: slot.horairePublicId || null,
     clientKey: slot.horairePublicId || `existing-${index}`,
     heureCelebration: slot.heureCelebration ? String(slot.heureCelebration).slice(0, 5) : '',
     libelle: slot.libelle || '',
@@ -205,6 +206,7 @@ export default function DailyProgrammePage() {
     if (!parishId || !date) return;
     const cleaned = daySlotsDraft
       .map((slot) => ({
+        horairePublicId: slot.horairePublicId || null,
         heureCelebration: slot.heureCelebration,
         libelle: slot.libelle?.trim() || null,
         natureHonoraire: slot.natureHonoraire || null,

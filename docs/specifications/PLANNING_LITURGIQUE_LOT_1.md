@@ -48,3 +48,7 @@ La génération automatique de rotations, les validations CPP/CPAE, l’annuaire
 La première version crée des intervenants mais ne propose pas encore leur édition/archivage ; la création de doublons de noms reste possible, car un nom seul ne garantit pas l’identité. La modification des codes de service et la publication hors ligne ne sont pas proposées. La consultation est bornée à 1000 événements par période, 2000 intervenants et 2000 indisponibilités ; en cas de dépassement, l’API refuse une réponse tronquée.
 
 Pour la recette, utiliser des personnes fictives et une base isolée. Vérifier la saisie avec un compte autorisé, la consultation desktop et le remplacement d’un célébrant. Avant activation en production, valider les responsables de publication et la convention de durée/lieu ; les fichiers sources indiquent encore un planning provisoire.
+
+## Évolution locale suivante
+
+Le [rattachement au programme et la nouvelle gestion des intervenants](LITURGIE_PROGRAMME_ET_INTERVENANTS.md) complètent ce lot. Ces changements sont locaux et ne font pas encore partie de la version publiée décrite précédemment.

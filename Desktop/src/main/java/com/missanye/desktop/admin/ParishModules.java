@@ -29,6 +29,7 @@ public final class ParishModules {
         new Module("celebrations","Célébrations du jour","dashboard:view","celebration-schedule:manage",null,null,false,false,List.of()),
         new Module("programme","Programme du jour","schedule:read","schedule:manage",null,null,false,false,List.of()),
         new Module("archives","Demandes archivées","demand:audit",null,null,null,false,false,List.of()),
+        new Module("collections","Quêtes et recettes du mois","collection:read",null,null,null,false,false,List.of()),
         new Module("liturgy","Planning liturgique du mois","schedule:read",null,null,null,false,false,List.of()),
         new Module("invoices","Factures","invoice:read",null,null,null,false,false,List.of()),
         new Module("payments","Paiements","payment:read",null,null,null,false,false,List.of()),

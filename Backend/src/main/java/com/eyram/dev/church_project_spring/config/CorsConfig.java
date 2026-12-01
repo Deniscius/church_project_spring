@@ -21,11 +21,15 @@ public class CorsConfig {
     @Value("${app.cors.allowed-origin-patterns:}")
     private String allowedOriginPatterns;
 
+    @Value("${app.cors.additional-origins:}")
+    private String additionalOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        List<String> origins = splitCsv(allowedOrigins);
+        List<String> origins = java.util.stream.Stream.concat(
+                splitCsv(allowedOrigins).stream(), splitCsv(additionalOrigins).stream()).distinct().toList();
         List<String> patterns = splitCsv(allowedOriginPatterns);
 
         if (!origins.isEmpty()) {

@@ -29,7 +29,7 @@ public final class SyncService {
         store.put("session",session);return session;
     }
     public String synchronize() throws Exception {
-        verifySession();int sent=0,rejected=0,blocked=0;
+        var liveSession=verifySession();int sent=0,rejected=0,blocked=0;
         if(store.hasSharedJournal()){
             try{if(api.get("desktop/capabilities").path("parishJournalVersion").asInt()<1)throw sharedProtocolRequired();}
             catch(ApiClient.ApiException old){if(old.status()==404||old.status()==405)throw sharedProtocolRequired();throw old;}
@@ -38,6 +38,11 @@ public final class SyncService {
             if(!active.getAsBoolean())throw new InterruptedException("Transmission interrompue");
             if(boundParish!=null&&!boundParish.equals(entry.path("payload").path("paroissePublicId").asText(entry.path("parish").asText())))continue;
             if(!"PENDING".equals(entry.path("state").asText()))continue;
+            boolean domain=Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(entry.path("kind").asText());
+            if(domain&&!store.owner().equals(entry.path("createdBy").asText()))continue;
+            if(domain){boolean permitted=false;for(var p:liveSession.path("user").path("permissions"))if(LocalStore.mutationPermission(entry.path("kind").asText()).equals(p.asText()))permitted=true;
+                if(!permitted){entry.put("state","BLOCKED").put("error","Votre permission a été retirée. Vérifiez vos accès avant de retenter.");store.put("entry:"+entry.path("id").asText(),entry);blocked++;continue;}
+            }
             if(store.hasSharedJournal()&&!store.permits(LocalStore.mutationPermission(entry.path("kind").asText())))continue;
             ObjectNode payload;
             if(entry.path("preparedPayload").isObject())payload=(ObjectNode)entry.path("preparedPayload").deepCopy();
@@ -72,6 +77,12 @@ public final class SyncService {
     private IllegalArgumentException sharedProtocolRequired(){return new IllegalArgumentException("Le service doit être mis à jour avant la transmission de l'espace paroissial partagé. Votre travail est conservé.");}
     private void validateConfirmation(ObjectNode entry,JsonNode result)throws IOException{
         String kind=entry.path("kind").asText();var payload=entry.path("payload");
+        if(Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(kind)){
+            if(result==null||!result.isObject()||!result.path("version").isIntegralNumber()||result.path("publicId").asText().isBlank()||!payload.path("paroissePublicId").asText().equals(result.path("paroissePublicId").asText()))invalidConfirmation();
+            String expected=payload.path("entityId").asText();if(!expected.isBlank()&&!expected.equals(result.path("publicId").asText()))invalidConfirmation();
+            long revision=payload.path("version").asLong()+1;if("COLLECTION_DRAFT".equals(kind)&&expected.isBlank())revision=0;
+            if(result.path("version").asLong()!=revision)invalidConfirmation();return;
+        }
         if(result==null||!result.isObject()||result.path("publicId").asText().isBlank())invalidConfirmation();
         if("CREATE_DEMANDE".equals(kind)){
             if(entry.has("localSnapshot")&&(!entry.path("localReference").asText().equals(result.path("localReference").asText())||!result.path("montant").isNumber()||result.path("updatedAt").asText().isBlank()||!Set.of("EN_ATTENTE","VALIDEE","REJETEE").contains(result.path("statutValidation").asText())))invalidConfirmation();

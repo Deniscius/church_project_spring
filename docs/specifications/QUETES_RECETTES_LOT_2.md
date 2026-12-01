@@ -76,3 +76,7 @@ Les essais navigateur utilisent des réponses simulées ; ils ne remplacent pas 
 Le rapprochement du document Word avec ses montants réels nécessite toujours une validation humaine. Les écarts repérés ne sont ni corrigés automatiquement ni injectés en comptabilité. Aucun import Word, justificatif joint, signature électronique, envoi de notification ou modification financière offline n’est livré ici.
 
 Avant activation en production, confirmer localement les personnes qui préparent et contrôlent les comptages, les catégories et la signification des totaux physiques. La double validation et la clôture ne sont pas contournables pour pallier un compte manquant : configurer deux personnes distinctes dans le circuit prévu.
+
+## Évolution desktop préparée en 0.2.7
+
+La consultation seule décrite pour 0.2.6 est étendue par les [lots 3 et 4](VIE_PASTORALE_ET_REPRISE_LOTS_3_4.md) : préparation des comptages ordinaires en brouillon dans un mois ouvert, journal chiffré, versions et rapprochement manuel des refus. Contrôle, contre-écritures et clôture restent en ligne.

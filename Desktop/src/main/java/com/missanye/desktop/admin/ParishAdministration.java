@@ -12,11 +12,13 @@ import com.missanye.desktop.admin.ParishModules.Module;
 /** Account and parish are captured per workspace. No configuration write is queued offline. */
 public final class ParishAdministration {
     private static final ObjectMapper JSON=new ObjectMapper();
-    private final ApiClient api;
+    private volatile ApiClient api;
     private final LocalStore store;
     private final String parish,owner;
     private final JsonNode session;
     public ParishAdministration(ApiClient api,LocalStore store,String parish,JsonNode session){UUID.fromString(parish);this.api=api;this.store=store;this.parish=parish;this.session=session.deepCopy();owner=session.path("user").path("id").asText();if(owner.isBlank())throw new IllegalArgumentException("Session absente.");}
+    public void connection(ApiClient connection){this.api=connection;}
+    public PastoralWorkspace pastoralWorkspace(){return new PastoralWorkspace(api,store,parish);}
     public boolean online(){return api!=null;}
     public com.missanye.desktop.service.DataRevision.Check revision(com.missanye.desktop.service.DataRevision tracker)throws Exception{return tracker.check(api,parish);}
     public String parish(){return parish;}
@@ -40,28 +42,16 @@ public final class ParishAdministration {
     public JsonNode load(Module module,LocalDate date)throws Exception{
         permit(module,false);
         if(module.id().equals("password"))return JSON.createObjectNode();
-        if(api==null){var cached=store.get(cache(module)+(List.of("liturgy","collections").contains(module.id())?":"+date.withDayOfMonth(1):List.of("programme","celebrations").contains(module.id())?":"+date:""));if(cached.isNull())throw new IllegalArgumentException("Connectez-vous une première fois pour consulter cette rubrique.");return cached;}
+        if(api==null){var cached=store.get(cache(module)+(List.of("liturgy","collections","pastoral").contains(module.id())?":"+date.withDayOfMonth(1):List.of("programme","celebrations").contains(module.id())?":"+date:""));if(cached.isNull())throw new IllegalArgumentException("Connectez-vous une première fois pour consulter cette rubrique.");return cached;}
         String suffix="";JsonNode result;
         switch(module.id()){
             case "schedules"->result=api.get("horaires/paroisse/"+parish);
             case "types"->result=api.get("type-demandes/paroisse/"+parish);
             case "prices"->{var rows=JSON.createArrayNode();for(var type:api.get("type-demandes/paroisse/"+parish)){UUID.fromString(type.path("publicId").asText());for(var price:api.get("forfait-tarifs/type-demande/"+type.path("publicId").asText()))rows.add(price);}result=rows;}
             case "choirs"->result=api.get("paroisses/"+parish+"/chorales");
-            case "collections"->{
-                var first=date.withDayOfMonth(1);var resultRows=JSON.createArrayNode();long total=0;
-                for(int page=0;page<10;page++){
-                    var snapshot=api.get("paroisses/"+parish+"/quetes?month="+first+"&page="+page+"&size=100");
-                    total=snapshot.path("total").asLong();resultRows.addAll(CollectionSnapshot.rows(snapshot));
-                    if(resultRows.size()>=total)break;
-                }
-                if(total>resultRows.size())throw new IllegalArgumentException("Plus de 1 000 comptages : consultez le registre paginé sur le site web.");
-                result=resultRows;suffix=":"+first;
-            }
-            case "liturgy"->{
-                var first=date.withDayOfMonth(1);var last=first.plusMonths(1).minusDays(1);
-                var snapshot=api.get("paroisses/"+parish+"/liturgie?from="+first+"&to="+last);
-                result=LiturgySnapshot.rows(snapshot);suffix=":"+first;
-            }
+            case "pastoral"->{result=pastoralWorkspace().load("pastoral",date);suffix=":"+date.withDayOfMonth(1);}
+            case "collections"->{result=CollectionSnapshot.rows(pastoralWorkspace().load("collections",date));suffix=":"+date.withDayOfMonth(1);}
+            case "liturgy"->{result=LiturgySnapshot.rows(pastoralWorkspace().load("liturgy",date));suffix=":"+date.withDayOfMonth(1);}
             case "team"->result=api.get("admin/users/paroisse/"+parish);
             case "parish"->result=api.get("paroisses/"+parish);
             case "profile"->result=api.get("admin/profile");

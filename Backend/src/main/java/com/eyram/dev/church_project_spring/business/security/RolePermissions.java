@@ -148,6 +148,13 @@ public final class RolePermissions {
         priest.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.CURE, immutable(priest));
 
+        // Pastoral responsibilities never alter this explicit application permission matrix.
+        for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.COMPTABLE_LOCAL}) {
+            var permissions=EnumSet.copyOf(matrix.get(role));permissions.add(Permission.PASTORAL_READ);
+            if(role!=UserRole.COMPTABLE_LOCAL)permissions.addAll(EnumSet.of(Permission.PASTORAL_MANAGE,Permission.PASTORAL_CONTACTS));
+            if(role==UserRole.ADMIN||role==UserRole.CURE)permissions.add(Permission.PASTORAL_PUBLISH);
+            matrix.put(role,immutable(permissions));
+        }
         ROLE_PERMISSIONS = Collections.unmodifiableMap(matrix);
     }
 

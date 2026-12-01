@@ -99,7 +99,7 @@ public final class LocalStore implements AutoCloseable {
         cipher.updateAAD((scope+":"+name).getBytes(StandardCharsets.UTF_8));return cipher.doFinal(bytes,12,bytes.length-12);
     }
     public boolean hasSharedJournal(){return parishJournal!=null;}
-    public static String mutationPermission(String kind){return switch(kind){case "CREATE_DEMANDE","UPDATE_INTENTION"->"demand:edit";case "VALIDATE_DEMANDE"->"demand:validate";case "CASH_PAYMENT"->"payment:manage";case "DELETE_DEMANDE"->"demand:delete";default->throw new IllegalArgumentException("Opération inconnue");};}
+    public static String mutationPermission(String kind){return switch(kind){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";case "LITURGY_ASSIGNMENTS"->"schedule:manage";case "CREATE_DEMANDE","UPDATE_INTENTION"->"demand:edit";case "VALIDATE_DEMANDE"->"demand:validate";case "CASH_PAYMENT"->"payment:manage";case "DELETE_DEMANDE"->"demand:delete";default->throw new IllegalArgumentException("Opération inconnue");};}
     public synchronized boolean permits(String permission)throws Exception{for(var p:get("session").path("user").path("permissions"))if(permission.equals(p.asText()))return true;return false;}
     private void sharedAccess(String parish)throws Exception{
         if(!owner.equals(get("session").path("user").path("id").asText())||!WorkspaceBootstrap.allows(get("parishes"),parish)||!permits("demand:read"))throw new IllegalArgumentException("Vous n'avez pas accès à cet espace paroissial.");
@@ -169,8 +169,9 @@ public final class LocalStore implements AutoCloseable {
                 sharedAccess(journalParish);JsonNode value=item.getValue();
                 if(item.getKey().startsWith("entry:")){
                     if(!journalParish.equals(entryParish(value)))throw new IllegalArgumentException("Cette opération appartient à une autre paroisse.");
-                    if(!permits(mutationPermission(value.path("kind").asText())))throw new IllegalArgumentException("Vos droits ne permettent pas cette action.");
                     var previous=parishJournal.get(item.getKey());
+                    boolean permissionBlock=Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(value.path("kind").asText())&&owner.equals(previous.path("createdBy").asText())&&previous.path("payload").equals(value.path("payload"))&&previous.path("kind").equals(value.path("kind"))&&"PENDING".equals(previous.path("state").asText())&&"BLOCKED".equals(value.path("state").asText());
+                    if(!permissionBlock&&!permits(mutationPermission(value.path("kind").asText())))throw new IllegalArgumentException("Vos droits ne permettent pas cette action.");
                     if(previous.isObject()&&!previous.path("kind").equals(value.path("kind")))throw new IllegalArgumentException("Le type de cette opération ne peut pas être modifié.");
                     if(previous.isObject()&&!"DRAFT".equals(previous.path("state").asText())&&(!previous.path("payload").equals(value.path("payload"))||!previous.path("localSnapshot").equals(value.path("localSnapshot"))))throw new IllegalArgumentException("Une opération finalisée ne peut pas être remplacée.");
                     value=auditEntry((ObjectNode)value,previous);
@@ -216,7 +217,7 @@ public final class LocalStore implements AutoCloseable {
         writeAll(updates);
     }
     public synchronized JsonNode get(String name) throws Exception {
-        if(sharedName(name)){sharedAccess(journalParish);if(name.startsWith("local-receipt:")&&!permits("invoice:read")&&!permits("receipt:manage"))throw new IllegalArgumentException("Vous ne pouvez pas consulter ce reçu.");return parishJournal.get(name);}
+        if(sharedName(name)){sharedAccess(journalParish);if(name.startsWith("local-receipt:")&&!permits("invoice:read")&&!permits("receipt:manage"))throw new IllegalArgumentException("Vous ne pouvez pas consulter ce reçu.");var entry=parishJournal.get(name);if(name.startsWith("entry:")&&Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(entry.path("kind").asText())&&!owner.equals(entry.path("createdBy").asText()))return JSON.nullNode();return entry;}
         try(var c=connect();var s=c.prepareStatement("SELECT value FROM vault_data WHERE scope=? AND name=?")) {
             s.setString(1,scope);s.setString(2,name);try(var r=s.executeQuery()){return r.next()?JSON.readTree(decrypt(name,r.getBytes(1))):JSON.nullNode();}
         }
@@ -240,7 +241,7 @@ public final class LocalStore implements AutoCloseable {
         return new DemandSnapshot(rows,cursor);
     }
     public synchronized List<ObjectNode> entries() throws Exception {
-        if(parishJournal!=null){sharedAccess(journalParish);return parishJournal.entries();}
+        if(parishJournal!=null){sharedAccess(journalParish);return parishJournal.entries().stream().filter(e->!Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(e.path("kind").asText())||owner.equals(e.path("createdBy").asText())).toList();}
         var result=new ArrayList<ObjectNode>();
         try(var c=connect();var s=c.prepareStatement("SELECT name,value FROM vault_data WHERE scope=? AND name LIKE 'entry:%'")) {
             s.setString(1,scope);try(var r=s.executeQuery()){while(r.next())result.add((ObjectNode)JSON.readTree(decrypt(r.getString(1),r.getBytes(2))));}
@@ -294,6 +295,31 @@ public final class LocalStore implements AutoCloseable {
         var e=(ObjectNode)get("entry:"+id);
         if(!"DRAFT".equals(e.path("state").asText()) && !"REJECTED".equals(e.path("state").asText()))throw new IllegalArgumentException("Impossible d'archiver une opération en cours ou confirmée.");
         e.put("state","ARCHIVED");put("entry:"+id,e);
+    }
+    public synchronized ObjectNode queueDomain(String kind,ObjectNode payload)throws Exception {
+        var entry=prepareDomain(kind,payload);put("entry:"+entry.path("id").asText(),entry);return entry;
+    }
+    private ObjectNode prepareDomain(String kind,ObjectNode payload)throws Exception {
+        if(!Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(kind))throw new IllegalArgumentException("Opération inconnue.");
+        if(!permits(mutationPermission(kind)))throw new IllegalArgumentException("Vos droits ne permettent pas cette action.");
+        UUID.fromString(payload.path("paroissePublicId").asText());
+        if(!WorkspaceBootstrap.allows(get("parishes"),payload.path("paroissePublicId").asText()))throw new IllegalArgumentException("Paroisse non autorisée.");
+        if(!payload.path("values").isObject()||!payload.path("version").isIntegralNumber())throw new IllegalArgumentException("Opération incomplète.");
+        if("PASTORAL".equals(kind)&&"PERSON".equals(payload.path("values").path("kind").asText())) {
+            var person=payload.path("values").path("values");if(person.path("email").isTextual()||person.path("phone").isTextual()||person.path("updateContacts").asBoolean())throw new IllegalArgumentException("Les coordonnées privées se modifient en ligne sur le web.");
+        }
+        String entity=payload.path("entityId").asText();
+        for(var old:entries())if(kind.equals(old.path("kind").asText())&&!entity.isBlank()&&entity.equals(old.path("payload").path("entityId").asText())&&Set.of("PENDING","BLOCKED").contains(old.path("state").asText()))throw new IllegalArgumentException("Cette fiche possède déjà une opération en attente. Synchronisez ou résolvez son blocage.");
+        String id=UUID.randomUUID().toString();var values=(ObjectNode)payload.path("values");
+        if("PASTORAL".equals(kind)||"COLLECTION_DRAFT".equals(kind))values.put("operationId",id);
+        var entry=JSON.createObjectNode().put("id",id).put("kind",kind).put("state","PENDING").put("parish",payload.path("paroissePublicId").asText()).put("createdAt",Instant.now().toString()).put("createdBy",owner);
+        entry.set("payload",payload.deepCopy());return entry;
+    }
+    public synchronized ObjectNode resolveDomain(String rejectedId,ObjectNode reviewedPayload)throws Exception {
+        var previous=get("entry:"+rejectedId);
+        if(!Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(previous.path("kind").asText())||!"REJECTED".equals(previous.path("state").asText())||!owner.equals(previous.path("createdBy").asText()))throw new IllegalArgumentException("Seule votre opération refusée peut être rapprochée.");
+        if(!previous.path("payload").path("entityId").equals(reviewedPayload.path("entityId"))||!previous.path("payload").path("paroissePublicId").equals(reviewedPayload.path("paroissePublicId")))throw new IllegalArgumentException("La fiche rapprochée doit conserver son identité.");
+        var replacement=prepareDomain(previous.path("kind").asText(),reviewedPayload);var archived=(ObjectNode)previous.deepCopy();archived.put("state","SUPERSEDED").put("replacedBy",replacement.path("id").asText());writeAll(Map.of("entry:"+rejectedId,archived,"entry:"+replacement.path("id").asText(),replacement));return replacement;
     }
     public synchronized ObjectNode queueMutation(String kind,JsonNode demand,String intention,String decision) throws Exception {
         if(!Set.of("UPDATE_INTENTION","VALIDATE_DEMANDE","DELETE_DEMANDE").contains(kind))throw new IllegalArgumentException("Opération inconnue");

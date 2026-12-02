@@ -31,6 +31,10 @@ export const ROLE_DESCRIPTIONS = {
 
 /** Noms publics des authorities RBAC du backend. */
 export const PERMISSIONS = {
+  PASTORAL_READ: 'pastoral:read',
+  PASTORAL_MANAGE: 'pastoral:manage',
+  PASTORAL_CONTACTS: 'pastoral:contacts',
+  PASTORAL_PUBLISH: 'pastoral:publish',
   DASHBOARD_VIEW: 'dashboard:view',
   DEMAND_READ: 'demand:read',
   DEMAND_EDIT: 'demand:edit',

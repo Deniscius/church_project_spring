@@ -81,6 +81,15 @@ public final class ApiClient {
         var request=HttpRequest.newBuilder(endpoint("paroisses/"+parish+"/logo")).timeout(Duration.ofSeconds(30)).header("X-Requested-With","XMLHttpRequest").header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build();
         var response=http.send(request,HttpResponse.BodyHandlers.ofString());if(response.statusCode()<200||response.statusCode()>=300)throw new ApiException(response.statusCode());return response.body().isBlank()?json.nullNode():json.readTree(response.body());
     }
+    public JsonNode previewPastoralWord(String parish,java.nio.file.Path file)throws Exception{
+        java.util.UUID.fromString(parish);long size=java.nio.file.Files.size(file);
+        if(size<=0||size>2_000_000||!file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".docx"))throw new java.io.IOException("Choisissez un DOCX de 2 Mo maximum.");
+        String boundary="Missanye"+java.util.UUID.randomUUID();var bytes=new java.io.ByteArrayOutputStream();
+        bytes.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"document.docx\"\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        bytes.write(java.nio.file.Files.readAllBytes(file));bytes.write(("\r\n--"+boundary+"--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var request=HttpRequest.newBuilder(endpoint("paroisses/"+parish+"/pastorale/import/apercu")).timeout(Duration.ofSeconds(30)).header("X-Requested-With","XMLHttpRequest").header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build();
+        var response=http.send(request,HttpResponse.BodyHandlers.ofString());if(response.statusCode()!=200)throw new ApiException(response.statusCode());return json.readTree(response.body());
+    }
     public byte[] pdf(String code) throws Exception {
         var request=HttpRequest.newBuilder(base.resolve("demandes/code/"+URLEncoder.encode(code,java.nio.charset.StandardCharsets.UTF_8)+"/recu.pdf"))
                 .timeout(Duration.ofSeconds(30)).header("Accept","application/pdf").GET().build();

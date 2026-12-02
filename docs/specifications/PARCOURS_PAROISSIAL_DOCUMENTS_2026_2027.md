@@ -132,3 +132,7 @@ Ces points ne bloquent pas la conception ni les premiers modèles en brouillon. 
 - `Backend/.../business/entities/EcritureComptable.java`, `business/enums/TypeEcriture.java`, `business/controller/ComptabiliteController.java` : écritures et reversements actuels.
 - `Desktop/src/main/java/com/missanye/desktop/admin/ParishAdministration.java` : programme, chorales et compte disponibles dans les rubriques existantes.
 - `docs/SPRING_MODULITH.md` : frontières actuelles des cinq modules.
+
+## Suite des lots 3 et 4
+
+Le périmètre implémenté, les parcours web/desktop, les garanties de reprise et les limites de l’import assisté sont décrits dans [Vie pastorale et reprise — lots 3 et 4](VIE_PASTORALE_ET_REPRISE_LOTS_3_4.md). Les documents sources restent des références ; aucune donnée réelle n’est reprise automatiquement.

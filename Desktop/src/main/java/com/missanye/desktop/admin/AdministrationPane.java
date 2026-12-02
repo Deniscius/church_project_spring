@@ -56,7 +56,6 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
     private String restoreSelection;
     private void pollChanges(){
         if(closed||busy||polling||!loaded||!service.online()||!active.getAsBoolean())return;
-        if(module()!=null&&List.of("liturgy","collections").contains(module().id())){restoreSelection=selected==null?null:selected.path("publicId").asText(null);load();return;}
         polling=true;var task=new Task<com.missanye.desktop.service.DataRevision.Check>(){protected com.missanye.desktop.service.DataRevision.Check call()throws Exception{return service.revision(revisions);}};
         task.setOnSucceeded(e->{polling=false;if(closed||!active.getAsBoolean()||busy)return;var check=task.getValue();if(!check.changed())return;if(dirty){message.setText("Des données ont changé sur le serveur. Enregistrez votre saisie ou cliquez sur Actualiser.");return;}restoreSelection=selected==null?null:selected.path("publicId").asText(null);revisions.acknowledge(check);load();});
         task.setOnFailed(e->{polling=false;if(!closed&&!busy)message.setText("Actualisation automatique indisponible. Votre saisie est conservée. "+OperationErrors.message(task.getException()));});worker.submit(task);
@@ -155,15 +154,23 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
         if(selected!=null&&selected.path("reglement").isObject()){
             summary.getChildren().add(new Label("Règlement effectif de la facture"));for(String key:List.of("datePaiement","statut","montantCharge","montantFrais","montantFraisAgregateur","montantFraisPlateforme","montantNet","provider","idTransaction","numeroPayeur"))if(selected.path("reglement").hasNonNull(key)){var label=new Label(fieldLabel(key)+" : "+format(key,selected.path("reglement").get(key)));label.setWrapText(true);summary.getChildren().add(label);}
         }
+        if(chosen.id().equals("pastoral")){date.setOnAction(e->changeDate());summary.getChildren().add(new HBox(8,new Label("Mois de l’agenda"),date));}
         if(chosen.id().equals("collections")){
             date.setOnAction(e->changeDate());summary.getChildren().add(new HBox(8,new Label("Mois du registre"),date));
-            var hint=new Label("Consultation des comptages locaux. Saisie, contrôle, clôture et rapports sur le site web. Les brouillons ne sont pas des recettes validées. Hors connexion : dernière copie du mois.");hint.setWrapText(true);summary.getChildren().add(hint);
+            var hint=new Label("Consultation et préparation des brouillons ci-dessous. Contrôle et clôture en ligne sur le web. Un brouillon n’est pas une recette validée.");hint.setWrapText(true);summary.getChildren().add(hint);
             if(selected!=null)for(String key:List.of("title","dateRecette","publication","montantQuete","detailQuete")){var label=new Label(fieldLabel(key)+" : "+format(key,selected.path(key)));label.setWrapText(true);summary.getChildren().add(label);}
         }
         if(chosen.id().equals("liturgy")){
             date.setOnAction(e->changeDate());summary.getChildren().add(new HBox(8,new Label("Mois du planning"),date));
-            var hint=new Label("Consultation du planning paroissial. La préparation et la publication se font sur le site web. Hors connexion : dernière copie du mois conservée sur ce poste.");hint.setWrapText(true);summary.getChildren().add(hint);
+            var hint=new Label("Consultation et préparation des équipes en brouillon ci-dessous. Publication sur le web ; toute modification est vérifiée à la synchronisation.");hint.setWrapText(true);summary.getChildren().add(hint);
             if(selected!=null)for(String key:List.of("title","startsAt","endsAt","place","status","team")){var label=new Label(fieldLabel(key)+" : "+format(key,selected.path(key)));label.setWrapText(true);summary.getChildren().add(label);}
+        }
+        if(List.of("pastoral","collections","liturgy").contains(chosen.id())){
+            try{
+                var nativeWorkspace=service.pastoralWorkspace();var snapshot=nativeWorkspace.cached(chosen.id(),loadedDate);
+                var nativePane=new OfflineDomainPane(nativeWorkspace,chosen.id(),snapshot,()->{dirty=true;},(action,success)->execute(action,result->{success.accept(result);if("PENDING".equals(result.path("state").asText())){dirty=false;changed.run();message.setText("Opération conservée dans le journal local ; confirmation après synchronisation.");}else message.setText("Aperçu consulté ; aucun enregistrement automatique.");}));
+                nativePane.setMinWidth(0);nativePane.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(0,extras.widthProperty().subtract(8)));extras.setMinWidth(0);extras.getChildren().add(nativePane);
+            }catch(Exception ex){var warning=new Label(OperationErrors.message(ex));warning.setWrapText(true);extras.getChildren().add(warning);}
         }
         if(chosen.id().equals("programme"))programme();
         if(chosen.id().equals("celebrations")){

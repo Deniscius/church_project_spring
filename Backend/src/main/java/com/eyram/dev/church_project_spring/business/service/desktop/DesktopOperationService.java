@@ -27,6 +27,9 @@ public class DesktopOperationService {
     public record Operation(@NotNull UUID operationId, @NotBlank String kind, @NotNull JsonNode payload) {}
     public record Cash(@NotNull UUID demandePublicId, @NotNull @Positive Integer expectedMontant) {}
     public record Mutation(@NotNull UUID demandePublicId, @NotNull LocalDateTime expectedUpdatedAt, String intention, StatutValidationEnum statut) {}
+    private final com.eyram.dev.church_project_spring.business.service.pastoral.PastoralService pastoral;
+    private final com.eyram.dev.church_project_spring.business.service.collections.CollectionService collections;
+    private final com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyService liturgy;
     private final EntityManager entities;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -39,7 +42,11 @@ public class DesktopOperationService {
     private final ParishStorageDirectory storage;
     public DesktopOperationService(JdbcTemplate jdbc, ObjectMapper json, Validator validator,
             DemandeService demandes, DetailsPaiementService paiements, ParoisseRepository parishes,
-            DemandeRepository demandeRepository, TenantAccessService access, EntityManager entities, ParishStorageDirectory storage) {
+            DemandeRepository demandeRepository, TenantAccessService access, EntityManager entities, ParishStorageDirectory storage,
+            com.eyram.dev.church_project_spring.business.service.pastoral.PastoralService pastoral,
+            com.eyram.dev.church_project_spring.business.service.collections.CollectionService collections,
+            com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyService liturgy) {
+        this.pastoral=pastoral;this.collections=collections;this.liturgy=liturgy;
         this.jdbc=jdbc; this.json=json; this.validator=validator; this.demandes=demandes;
         this.paiements=paiements; this.parishes=parishes; this.demandeRepository=demandeRepository; this.access=access; this.entities=entities; this.storage=storage;
     }
@@ -58,6 +65,7 @@ public class DesktopOperationService {
     public JsonNode execute(Operation input) throws Exception {
         validate(input);
         UUID owner=access.getCurrentUser().getPublicId();
+        if(Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(input.kind()))return domain(input,owner);
         DemandeRequest request=null; Cash cash=null; Mutation mutation=null; Demande target=null; UUID parish;
         if ("CREATE_DEMANDE".equals(input.kind())) {
             permission("demand:edit");
@@ -126,6 +134,40 @@ public class DesktopOperationService {
         if(request!=null)attachTrackingReference(input,owner,response);
         jdbc.update("UPDATE desktop_operation SET response=? WHERE parish_id=? AND operation_id=?",json.writeValueAsString(response),parish,input.operationId());
         return response;
+    }
+    public record Domain(@NotNull UUID paroissePublicId,UUID entityId,@NotNull @PositiveOrZero Long version,@NotNull JsonNode values) {}
+    private JsonNode domain(Operation input,UUID owner)throws Exception {
+        String required=switch(input.kind()){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";default->"schedule:manage";};
+        permission(required);var d=validate(json.treeToValue(input.payload(),Domain.class));
+        var p=parishes.findByPublicIdAndStatusDelFalse(d.paroissePublicId()).orElseThrow(()->new IllegalArgumentException("Paroisse introuvable"));
+        access.checkParoisseAccess(p);storage.requireSharedStorage(d.paroissePublicId());
+        String canonical=json.copy().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,true).writeValueAsString(json.convertValue(input.payload(),Object.class));
+        String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        jdbc.update("INSERT INTO desktop_operation(owner_id,operation_id,kind,payload_hash,parish_id) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",owner,input.operationId(),input.kind(),hash,d.paroissePublicId());
+        var receipt=jdbc.queryForMap("SELECT owner_id,kind,payload_hash,response FROM desktop_operation WHERE parish_id=? AND operation_id=? FOR UPDATE",d.paroissePublicId(),input.operationId());
+        if(!owner.equals(receipt.get("owner_id"))||!input.kind().equals(receipt.get("kind"))||!hash.equals(receipt.get("payload_hash")))throw new BusinessRuleException("Cet identifiant d’opération a déjà été utilisé.");
+        if(receipt.get("response")!=null)return json.readTree((String)receipt.get("response"));
+        UUID id=d.entityId();long revision;
+        if("PASTORAL".equals(input.kind())){
+            var c=validate(json.treeToValue(d.values(),com.eyram.dev.church_project_spring.business.service.pastoral.PastoralModels.Command.class));
+            if(!input.operationId().equals(c.operationId())||!Objects.equals(id,c.entityId())||!d.version().equals(c.version()))throw new BusinessRuleException("Commande pastorale incohérente.");
+            var saved=pastoral.command(d.paroissePublicId(),c);id=saved.id();revision=saved.version();
+        }else if("COLLECTION_DRAFT".equals(input.kind())){
+            var draft=validate(json.treeToValue(d.values(),com.eyram.dev.church_project_spring.business.service.collections.CollectionModels.Draft.class));
+            if(!input.operationId().equals(draft.operationId())||!d.version().equals(draft.version()))throw new BusinessRuleException("Comptage incohérent.");
+            if(id==null){if(d.version()!=0)throw new BusinessRuleException("Version initiale invalide.");id=collections.create(d.paroissePublicId(),draft);revision=0;}
+            else{collections.update(d.paroissePublicId(),id,draft);revision=d.version()+1;}
+        }else{
+            if(id==null)throw new BusinessRuleException("Célébration requise.");
+            var assignments=validate(json.treeToValue(d.values(),com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.AssignmentsInput.class));
+            if(!d.version().equals(assignments.version()))throw new BusinessRuleException("Version liturgique incohérente.");
+            // Published plans must return to draft online before an offline edit is admitted.
+            var states=jdbc.queryForList("SELECT status,source_state FROM liturgy_event WHERE public_id=? AND paroisse_id=?",id,p.getId());
+            if(states.isEmpty()||!"DRAFT".equals(states.get(0).get("status"))||"REMOVED".equals(states.get(0).get("source_state")))throw new BusinessRuleException("Seule une équipe en brouillon sur un créneau actif peut être modifiée hors connexion.");
+            liturgy.assign(d.paroissePublicId(),id,assignments);revision=d.version()+1;
+        }
+        var response=json.createObjectNode().put("publicId",id.toString()).put("paroissePublicId",d.paroissePublicId().toString()).put("version",revision);
+        jdbc.update("UPDATE desktop_operation SET response=? WHERE parish_id=? AND operation_id=?",json.writeValueAsString(response),d.paroissePublicId(),input.operationId());return response;
     }
     private void attachTrackingReference(Operation input,UUID owner,JsonNode response){
             String reference="MSL-"+input.operationId().toString().toUpperCase(Locale.ROOT);UUID demandId=UUID.fromString(response.path("publicId").asText());

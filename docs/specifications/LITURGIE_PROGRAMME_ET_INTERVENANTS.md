@@ -62,3 +62,7 @@ Les essais couvrent notamment : génération depuis la grille du tenant, modific
 Le navigateur avec API simulée vérifie l’affichage d’une messe source, le début non modifiable dans la fiche, l’affectation filtrée, la publication, l’avertissement après modification, le rattachement d’une chorale et l’absence de débordement mobile. Le desktop vérifie la projection des états retiré/à vérifier : 109 tests, aucun échec ni erreur, dont quatre ignorés selon leurs conditions existantes. Ces essais simulés ne constituent pas une recette authentifiée en production.
 
 L’application automatique des changements ne génère toujours pas de rotations d’équipes ni d’avis CPP/CPAE. Ces mécanismes restent des évolutions distinctes.
+
+## Évolution desktop préparée en 0.2.7
+
+Les [lots 3 et 4](VIE_PASTORALE_ET_REPRISE_LOTS_3_4.md) ajoutent la préparation locale des équipes d’événements actifs en brouillon. Les contrôles de qualification, absence, chevauchement et version restent imposés au serveur ; aucune publication offline.

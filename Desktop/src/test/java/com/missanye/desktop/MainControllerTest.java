@@ -38,6 +38,22 @@ class MainControllerTest {
         for(int y=0;y<buffered.getHeight();y++)for(int x=0;x<buffered.getWidth();x++)buffered.setRGB(x,y,image.getPixelReader().getArgb(x,y));
         try{javax.imageio.ImageIO.write(buffered,"png",Path.of("target",name).toFile());}catch(java.io.IOException e){throw new RuntimeException(e);}
     }
+    @Test void pastoralNativeEditorQueuesUndatedDraftWithoutNetwork()throws Exception{
+        var json=new ObjectMapper();var identity=json.createObjectNode();identity.putObject("user").put("id","alice-id").putArray("permissions").add("pastoral:read").add("pastoral:manage");identity.putArray("paroisses").addObject().put("id",TestRequests.PARISH);
+        try(var store=LocalStore.unlock(temp.resolve("pastoral-ui.sqlite"),"https://api.example/","alice","Local password 1234!".toCharArray(),"alice-id")){
+            store.put("session",identity);store.put("parishes",identity.path("paroisses"));
+            var snapshot=json.readTree("{\"people\":[],\"structures\":[],\"mandates\":[],\"activities\":[],\"choirs\":[],\"celebrations\":[],\"years\":[{\"id\":\"44444444-4444-4444-8444-444444444444\",\"version\":1,\"values\":{\"name\":\"Année 2026–2027\"}}]}");
+            var stage=new javafx.stage.Stage[1];
+            fx(()->{
+                var pane=new com.missanye.desktop.admin.OfflineDomainPane(new com.missanye.desktop.admin.PastoralWorkspace(null,store,TestRequests.PARISH),"pastoral",snapshot,()->{},(action,success)->{try{success.accept(action.call());}catch(Exception ex){throw new RuntimeException(ex);}});
+                var scroll=new javafx.scene.control.ScrollPane(pane);scroll.setFitToWidth(true);stage[0]=new javafx.stage.Stage();stage[0].setScene(new javafx.scene.Scene(scroll,980,800));stage[0].getScene().getStylesheets().addAll(new WorkbenchView().root.getStylesheets());stage[0].show();
+                ((javafx.scene.control.TextField)pane.lookup("#pastoral-title")).setText("Confirmation à fixer");((javafx.scene.control.TextField)pane.lookup("#pastoral-place")).setText("Église");
+                ((javafx.scene.control.ComboBox<?>)pane.lookup("#pastoral-yearId")).getSelectionModel().selectFirst();((javafx.scene.control.ComboBox<?>)pane.lookup("#pastoral-frequency")).getSelectionModel().selectFirst();
+                ((javafx.scene.control.Button)pane.lookup("#pastoralQueue")).fire();assertTrue(((javafx.scene.control.Button)pane.lookup("#pastoralQueue")).isDisabled());((javafx.scene.control.Button)pane.lookup("#pastoralQueue")).fire();captureNode(scroll,"pastoral-native-desktop.png");pane.setMaxWidth(390);pane.setPrefWidth(390);scroll.setFitToWidth(false);scroll.applyCss();scroll.layout();assertTrue(pane.getWidth()<=391);captureNode(pane,"pastoral-native-compact.png");
+            });
+            assertEquals(1,store.entries().size());var entry=store.entries().get(0);assertEquals("PASTORAL",entry.path("kind").asText());assertEquals("PENDING",entry.path("state").asText());assertEquals("DRAFT",entry.path("payload").path("values").path("values").path("state").asText());assertTrue(entry.path("payload").path("values").path("values").path("startsOn").isNull());fx(()->stage[0].close());
+        }
+    }
     @Test void nativeParishParametersCanCreateScheduleAndExposeWebTypeFields()throws Exception{
         var json=new ObjectMapper();var posted=new java.util.concurrent.atomic.AtomicReference<com.fasterxml.jackson.databind.JsonNode>();
         var revision=new java.util.concurrent.atomic.AtomicReference<>("a".repeat(64));

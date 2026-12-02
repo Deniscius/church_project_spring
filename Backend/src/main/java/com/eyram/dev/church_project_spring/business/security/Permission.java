@@ -21,6 +21,11 @@ public enum Permission {
     PAYMENT_MANAGE("payment:manage"),
     PAYMENT_DELETE("payment:delete"),
 
+    PASTORAL_READ("pastoral:read"),
+    PASTORAL_MANAGE("pastoral:manage"),
+    PASTORAL_CONTACTS("pastoral:contacts"),
+    PASTORAL_PUBLISH("pastoral:publish"),
+
     COLLECTION_READ("collection:read"),
     COLLECTION_WRITE("collection:write"),
     COLLECTION_VALIDATE("collection:validate"),

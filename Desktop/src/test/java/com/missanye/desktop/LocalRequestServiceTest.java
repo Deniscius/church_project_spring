@@ -22,10 +22,26 @@ class LocalRequestServiceTest {
  static LocalStore open(Path path)throws Exception{return LocalStore.unlock(path,"http://localhost:8081/","alice",PASSWORD.toCharArray(),"owner");}
  static void seed(LocalStore store,boolean special)throws Exception{
   var s=session(RIGHTS);store.saveSession(s,s.path("paroisses"));var p=TestRequests.complete();var c=JSON.createObjectNode();c.putArray("types").addObject().put("publicId",p.path("typeDemandePublicId").asText()).put("libelle","Messe");
-  c.putObject("forfaits").putArray(p.path("typeDemandePublicId").asText()).addObject().put("publicId",p.path("forfaitTarifPublicId").asText()).put("natureForfait",special?"SPECIALE":"NORMALE").put("nombreCelebration",1).put("montantForfait",2000);
-  c.putArray("horaires").addObject().put("publicId",p.path("horairePublicId").asText()).put("heureCelebration","08:00:00");c.putArray("paiements").addObject().put("publicId",p.path("typePaiementPublicId").asText()).put("libelle","Espèces");store.put("catalogue:"+TestRequests.PARISH,c);store.put("demands:"+TestRequests.PARISH,JSON.createArrayNode());
+  c.putObject("forfaits").putArray(p.path("typeDemandePublicId").asText()).addObject().put("publicId",p.path("forfaitTarifPublicId").asText()).put("natureForfait",special?"SPECIALE":"DOMINICALE").put("nombreCelebration",1).put("montantForfait",2000);
+  c.putArray("horaires").addObject().put("publicId",p.path("horairePublicId").asText()).put("heureCelebration","08:00:00");c.putArray("paiements").addObject().put("publicId",p.path("typePaiementPublicId").asText()).put("libelle","Espèces").put("mode","ESPECES");store.put("catalogue:"+TestRequests.PARISH,c);store.put("demands:"+TestRequests.PARISH,JSON.createArrayNode());
  }
  static String finalizeRequest(LocalStore store,boolean special)throws Exception{seed(store,special);var p=TestRequests.complete().put("emailFidele","alice@example.test").put("nomFidele","AMEGA").put("prenomFidele","Alice");String id=store.draft(null,p).path("id").asText();new LocalRequestService(store).finalizeDraft(id);return id;}
+ @Test void cashOnlyRejectsOnlineOrUnknownModesBeforeCreatingALocalReceipt()throws Exception{
+  try(var store=open(temp.resolve("cash-only.sqlite"))){seed(store,false);var catalogue=(ObjectNode)store.get("catalogue:"+TestRequests.PARISH);var payment=(ObjectNode)catalogue.path("paiements").get(0);payment.put("mode","FLOOZ");store.put("catalogue:"+TestRequests.PARISH,catalogue);
+   var request=TestRequests.complete();String id=store.draft(null,request).path("id").asText();assertTrue(assertThrows(IllegalArgumentException.class,()->new LocalRequestService(store).finalizeDraft(id)).getMessage().contains("espèces"));assertFalse(store.get("entry:"+id).has("localSnapshot"));
+   payment.remove("mode");store.put("catalogue:"+TestRequests.PARISH,catalogue);assertThrows(IllegalArgumentException.class,()->new LocalRequestService(store).finalizeDraft(id));
+  }
+ }
+ @Test void staleOrdinarySundayDraftCannotProduceAnUnderpricedLocalCashReceipt()throws Exception{
+  try(var store=open(temp.resolve("sunday-price.sqlite"))){seed(store,false);var catalogue=(ObjectNode)store.get("catalogue:"+TestRequests.PARISH);((ObjectNode)catalogue.path("forfaits").elements().next().get(0)).put("natureForfait","NORMALE");store.put("catalogue:"+TestRequests.PARISH,catalogue);String id=store.draft(null,TestRequests.complete()).path("id").asText();
+   assertTrue(assertThrows(IllegalArgumentException.class,()->new LocalRequestService(store).finalizeDraft(id)).getMessage().contains("dominical"));assertFalse(store.get("entry:"+id).has("localSnapshot"));assertEquals("DRAFT",store.get("entry:"+id).path("state").asText());
+  }
+ }
+ @Test void anInactiveRequestTypeCannotProduceALocalReceipt()throws Exception{
+  try(var store=open(temp.resolve("inactive-type.sqlite"))){seed(store,false);var catalogue=(ObjectNode)store.get("catalogue:"+TestRequests.PARISH);((ObjectNode)catalogue.path("types").get(0)).put("isActive",false);store.put("catalogue:"+TestRequests.PARISH,catalogue);String id=store.draft(null,TestRequests.complete()).path("id").asText();
+   assertTrue(assertThrows(IllegalArgumentException.class,()->new LocalRequestService(store).finalizeDraft(id)).getMessage().contains("type de demande"));assertFalse(store.get("entry:"+id).has("localSnapshot"));
+  }
+ }
  @Test void validateReceiveCashAndPrintWithoutNetworkSurviveRestart()throws Exception{
   Path file=temp.resolve("business.sqlite");String id;byte[] pdf;
   try(var store=open(file)){

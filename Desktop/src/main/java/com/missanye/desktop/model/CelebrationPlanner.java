@@ -24,13 +24,14 @@ public final class CelebrationPlanner {
         if(!overrides.isEmpty())return overrides;
         if(!unique.isEmpty())return unique;weekly.addAll(dated);return weekly;
     }
+    private boolean preciseProgramme(JsonNode all,LocalDate date){return programme(all,date).stream().anyMatch(h->date.toString().equals(h.path("dateSpecifique").asText()));}
     public List<JsonNode> schedules(JsonNode all,LocalDate date,JsonNode type,JsonNode plan){
-        if(date==null)return List.of();var choices=programme(all,date);var allowed=allowedDays(type,plan);
-        choices.removeIf(s->(plan.path("nombreCelebration").asInt(1)!=30&&!s.path("uniqueSurParoisse").asBoolean()&&!allowed.contains(day(date)))||(!s.path("natureHonoraire").asText("").isBlank()&&!s.path("natureHonoraire").asText("").equals(plan.path("natureForfait").asText("")))||!future(date,s.path("heureCelebration").asText(""),type));
+        if(date==null)return List.of();var choices=programme(all,date);var allowed=allowedDays(type,plan);boolean precise=plan.path("nombreCelebration").asInt(1)==1&&preciseProgramme(all,date);
+        choices.removeIf(s->(plan.path("nombreCelebration").asInt(1)!=30&&!precise&&!s.path("uniqueSurParoisse").asBoolean()&&!allowed.contains(day(date)))||!natureMatches(date,s,plan)||!future(date,s.path("heureCelebration").asText(""),type));
         choices.sort(Comparator.comparing(s->s.path("heureCelebration").asText("")));return choices;
     }
     public LocalDate earliestDate(JsonNode type){return LocalDateTime.now(clock).plusHours(type.path("delaiMinimumHeures").asInt(24)).toLocalDate();}
-    public boolean allowedStart(JsonNode type,JsonNode plan,JsonNode all,LocalDate date){return !date.isBefore(earliestDate(type))&&(plan.path("nombreCelebration").asInt(1)==30||allowedDays(type,plan).contains(day(date))||(plan.path("nombreCelebration").asInt(1)==1&&programme(all,date).stream().anyMatch(s->s.path("uniqueSurParoisse").asBoolean())));}
+    public boolean allowedStart(JsonNode type,JsonNode plan,JsonNode all,LocalDate date){return !date.isBefore(earliestDate(type))&&(plan.path("nombreCelebration").asInt(1)==30||allowedDays(type,plan).contains(day(date))||(plan.path("nombreCelebration").asInt(1)==1&&preciseProgramme(all,date)));}
     private boolean future(LocalDate date,String time,JsonNode type){try{return !LocalDateTime.of(date,LocalTime.parse(time)).isBefore(LocalDateTime.now(clock).plusHours(type.path("delaiMinimumHeures").asInt(24)));}catch(Exception unknown){return false;}}
     public List<LocalDate> dates(LocalDate start,JsonNode type,JsonNode plan){
         if(start==null)throw new IllegalArgumentException("Choisissez la première date de célébration.");int count=plan.path("nombreCelebration").asInt(1);if(count<1||count>30)throw new IllegalArgumentException("Le forfait doit prévoir entre 1 et 30 célébrations.");
@@ -38,12 +39,33 @@ public final class CelebrationPlanner {
         var result=new ArrayList<LocalDate>();for(LocalDate d=start;result.size()<count&&!d.isAfter(start.plusYears(2));d=d.plusDays(1))if(count==30||allowed.contains(day(d)))result.add(d);
         int window=count==30?30:plan.path("nombreJour").asInt(count);if(result.size()!=count||(window>0&&result.get(count-1).isAfter(start.plusDays(window-1))))throw new IllegalArgumentException("Les célébrations dépassent la période de "+window+" jour(s) du forfait.");return result;
     }
-    public JsonNode preferredPlan(JsonNode plans,JsonNode current,JsonNode all,LocalDate date){
+    private String requiredNature(LocalDate date,JsonNode slot,JsonNode plan){
+        String imposed=slot.path("natureHonoraire").asText("");
+        if(!imposed.isBlank())return imposed;
+        if("SPECIALE".equals(plan.path("natureForfait").asText()))return "SPECIALE";
+        return date.getDayOfWeek()==DayOfWeek.SUNDAY?"DOMINICALE":"NORMALE";
+    }
+    private boolean natureMatches(LocalDate date,JsonNode slot,JsonNode plan){
+        String actual=plan.path("natureForfait").asText("");
+        if(plan.path("nombreCelebration").asInt(1)>1)return slot.path("natureHonoraire").asText("").isBlank()||actual.equals(slot.path("natureHonoraire").asText());
+        return actual.isBlank()||actual.equals(requiredNature(date,slot,plan));
+    }
+    private String natureLabel(String nature){return switch(nature){case "DOMINICALE"->"dominical";case "SPECIALE"->"spécial";default->"ordinaire";};}
+    public JsonNode preferredPlan(JsonNode plans,JsonNode current,JsonNode all,LocalDate date){return preferredPlan(plans,current,all,date,"");}
+    public JsonNode preferredPlan(JsonNode plans,JsonNode current,JsonNode all,LocalDate date,String selectedSchedule){
         if(current.isMissingNode()||current.path("natureForfait").asText("").isBlank()||date==null||current.path("nombreCelebration").asInt(1)>1)return current;
-        String nature=date.getDayOfWeek()==DayOfWeek.SUNDAY?"DOMINICALE":"NORMALE";for(var s:programme(all,date))if(!s.path("natureHonoraire").asText("").isBlank()){nature=s.path("natureHonoraire").asText("");break;}
-        if("SPECIALE".equals(current.path("natureForfait").asText(""))&&programme(all,date).stream().noneMatch(s->!s.path("natureHonoraire").asText("").isBlank()))return current;
-        if(nature.equals(current.path("natureForfait").asText("")))return current;
-        for(var p:plans)if(active(p)&&nature.equals(p.path("natureForfait").asText(""))&&p.path("nombreCelebration").asInt(1)==1)return p;return current;
+        var slots=programme(all,date);slots.sort(Comparator.comparing(h->h.path("heureCelebration").asText()));
+        JsonNode slot=slots.stream().filter(h->selectedSchedule.equals(h.path("publicId").asText())).findFirst().orElse(slots.isEmpty()?com.fasterxml.jackson.databind.node.MissingNode.getInstance():slots.get(0));
+        String nature=requiredNature(date,slot,current);
+        if(nature.equals(current.path("natureForfait").asText()))return current;
+        for(var p:plans)if(active(p)&&nature.equals(p.path("natureForfait").asText())&&p.path("nombreCelebration").asInt(1)==1&&daysAllow(days(p),date))return p;
+        throw new IllegalArgumentException("Le tarif "+natureLabel(nature)+" est requis pour cette célébration. Aucun forfait actif compatible n’est configuré ; actualisez le catalogue ou contactez votre administrateur.");
+    }
+    private boolean daysAllow(Set<String> allowed,LocalDate date){return allowed.isEmpty()||allowed.contains(day(date));}
+    public LocalDate nextAllowedDate(LocalDate start,JsonNode type,JsonNode plan,JsonNode all){
+        LocalDate minimum=earliestDate(type);if(start==null||start.isBefore(minimum))start=minimum;
+        for(var date=start;!date.isAfter(start.plusYears(2));date=date.plusDays(1))if(allowedStart(type,plan,all,date)&&(!schedules(all,date,type,plan).isEmpty()||customAllowed(type,plan)))return date;
+        throw new IllegalArgumentException("Aucune date compatible avec ce type de demande, ce forfait et le programme paroissial n’est disponible.");
     }
     public void validate(JsonNode request,JsonNode type,JsonNode plan,JsonNode all){
         boolean custom=customAllowed(type,plan);var dates=new TreeSet<LocalDate>();for(var d:request.path("datesCelebration"))dates.add(LocalDate.parse(d.asText("")));if(dates.isEmpty())dates.add(LocalDate.parse(request.path("dateDebut").asText("")));
@@ -53,11 +75,15 @@ public final class CelebrationPlanner {
         for(var date:dates){
             JsonNode slot=request;for(var candidate:request.path("celebrationSlots"))if(date.toString().equals(candidate.path("date").asText(""))){slot=candidate;break;}
             String time=slot.path("heurePersonnalisee").asText("");var choices=schedules(all,date,type,plan);
+            if(count==1){
+                String selected=slot.path("horairePublicId").asText("");JsonNode source=programme(all,date).stream().filter(h->selected.equals(h.path("publicId").asText())).findFirst().orElse(com.fasterxml.jackson.databind.node.MissingNode.getInstance());
+                if(!natureMatches(date,source,plan))throw new IllegalArgumentException("Le tarif "+natureLabel(requiredNature(date,source,plan))+" est requis pour cette célébration. Choisissez le forfait correspondant et vérifiez son montant avant de finaliser.");
+            }
             if(!time.isBlank()){
                 if(!slot.path("horairePublicId").asText("").isBlank())throw new IllegalArgumentException("Choisissez soit un horaire paroissial, soit une heure personnalisée.");
                 if(!custom)throw new IllegalArgumentException("L'heure personnalisée est réservée aux demandes spéciales dont le forfait l'autorise.");
                 if(programme(all,date).stream().anyMatch(s->s.path("uniqueSurParoisse").asBoolean()))throw new IllegalArgumentException("Une messe unique impose l'horaire paroissial pour le "+ScreenFormats.date(date.toString())+".");
-                if(count!=30&&!allowed.contains(day(date)))throw new IllegalArgumentException("Le jour de célébration n'est pas autorisé.");
+                if(count!=30&&!(count==1&&preciseProgramme(all,date))&&!allowed.contains(day(date)))throw new IllegalArgumentException("Le jour de célébration n'est pas autorisé.");
                 if(!future(date,time,type))throw new IllegalArgumentException("Respectez le délai minimum de "+type.path("delaiMinimumHeures").asInt(24)+" heure(s) avant la célébration.");
             }else{String id=slot.path("horairePublicId").asText("");if(choices.stream().noneMatch(s->id.equals(s.path("publicId").asText(""))))throw new IllegalArgumentException("Aucun horaire compatible sélectionné pour le "+ScreenFormats.date(date.toString())+". Vérifiez le jour, le forfait et le délai minimum.");}
         }

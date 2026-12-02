@@ -29,7 +29,7 @@ public final class LocalRequestService {
         permission("demand:edit");String id=entry.path("id").asText();if(!"DRAFT".equals(entry.path("state").asText()))throw new IllegalArgumentException("Seul un brouillon peut être finalisé.");
         var payload=RequestValidation.forSubmission(entry.path("payload"));String parish=payload.path("paroissePublicId").asText();
         if(!WorkspaceBootstrap.allows(store.get("parishes"),parish))throw new IllegalArgumentException("Cette paroisse n'est pas autorisée.");
-        var catalogue=store.get("catalogue:"+parish);JsonNode plan=null;
+        var catalogue=store.get("catalogue:"+parish);com.missanye.desktop.model.DesktopPaymentPolicy.validate(catalogue.path("paiements"),payload.path("typePaiementPublicId").asText());JsonNode plan=null;
         for(var candidate:catalogue.path("forfaits").path(payload.path("typeDemandePublicId").asText()))if(payload.path("forfaitTarifPublicId").asText().equals(candidate.path("publicId").asText())&&candidate.path("isActive").asBoolean(true)&&!candidate.path("statusDel").asBoolean())plan=candidate;
         if(plan==null||!plan.path("montantForfait").isNumber()||plan.path("montantForfait").decimalValue().signum()<=0)throw new IllegalArgumentException("Le forfait et son montant doivent avoir été chargés sur ce poste.");
         int amount;try{amount=plan.path("montantForfait").decimalValue().intValueExact();}catch(Exception invalid){throw new IllegalArgumentException("Montant de forfait invalide.");}
@@ -39,6 +39,7 @@ public final class LocalRequestService {
         if(!Set.of("NORMALE","DOMINICALE","SPECIALE").contains(plan.path("natureForfait").asText()))throw new IllegalArgumentException("La nature du forfait doit être actualisée sur ce poste.");
         boolean special="SPECIALE".equals(plan.path("natureForfait").asText());if(special&&payload.path("emailFidele").asText().isBlank())throw new IllegalArgumentException("Une adresse e-mail est nécessaire pour une demande spéciale.");
         JsonNode requestType=JSON.missingNode();for(var t:catalogue.path("types"))if(payload.path("typeDemandePublicId").asText().equals(t.path("publicId").asText()))requestType=t;
+        if(requestType.isMissingNode()||!requestType.path("isActive").asBoolean(true)||requestType.path("statusDel").asBoolean())throw new IllegalArgumentException("Le type de demande n’est plus actif. Actualisez le catalogue avant de finaliser.");
         new com.missanye.desktop.model.CelebrationPlanner().validate(payload,requestType,plan,catalogue.path("horaires"));
         var view=payload.deepCopy();view.put("publicId","local:"+id).put("localRequestId",id).put("localReference",reference(id)).put("codeSuivie",reference(id)).put("montant",amount).put("validationRequise",special).put("statutValidation",special?"EN_ATTENTE":"VALIDEE").put("statutPaiement","NON_PAYE").put("paiementDisponible",!special).put("localPending",true);
         view.put("recordedAt",Instant.now().toString());entry.set("payload",payload);entry.set("localSnapshot",view);entry.put("localRequestId",id).put("localReference",reference(id)).put("codeSuivie",reference(id)).put("parish",parish).put("state","PENDING");store.put("entry:"+id,entry);return view;

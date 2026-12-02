@@ -36,6 +36,41 @@ class CelebrationPlannerTest {
         var normal=plan();var sunday=plan().put("publicId","sunday").put("natureForfait","DOMINICALE");var all=json.createArrayNode().add(schedule("early","MARDI","08:00"));
         assertTrue(planner.schedules(all,LocalDate.parse("2026-12-01"),json.createObjectNode().put("delaiMinimumHeures",24),normal).isEmpty());assertEquals("sunday",planner.preferredPlan(json.createArrayNode().add(normal).add(sunday),normal,all,LocalDate.parse("2027-01-10")).path("publicId").asText());
     }
+    @Test void sundayCannotBeFinalizedWithAnOrdinaryQuoteButTheSundayTariffIsOffered(){
+        var normal=plan();var sunday=plan().put("publicId","sunday").put("natureForfait","DOMINICALE").put("montantForfait",5000);
+        var date=LocalDate.of(2027,1,10);var all=json.createArrayNode().add(schedule("sun","DIMANCHE","08:00"));var request=json.createObjectNode().put("dateDebut",date.toString()).put("horairePublicId","sun");
+        assertTrue(planner.schedules(all,date,json.createObjectNode(),normal).isEmpty());
+        assertTrue(assertThrows(IllegalArgumentException.class,()->planner.validate(request,json.createObjectNode(),normal,all)).getMessage().contains("dominical"));
+        assertEquals(5000,planner.preferredPlan(json.createArrayNode().add(normal).add(sunday),normal,all,date).path("montantForfait").asInt());
+        planner.validate(request,json.createObjectNode(),sunday,all);
+        assertThrows(IllegalArgumentException.class,()->planner.preferredPlan(json.createArrayNode().add(normal),normal,all,date));
+    }
+    @Test void selectedProgrammeSlotDeterminesNatureInsteadOfAnUnrelatedSlot(){
+        var date=LocalDate.of(2027,1,10);var normal=plan();var special=plan().put("natureForfait","SPECIALE").put("publicId","special");var sunday=plan().put("natureForfait","DOMINICALE").put("publicId","sunday");
+        var all=json.createArrayNode().add(schedule("special-slot","DIMANCHE","10:00").put("dateSpecifique",date.toString()).put("natureHonoraire","SPECIALE")).add(schedule("weekly","DIMANCHE","08:00"));
+        var plans=json.createArrayNode().add(normal).add(sunday).add(special);
+        assertEquals("sunday",planner.preferredPlan(plans,normal,all,date,"weekly").path("publicId").asText());
+        assertEquals("special",planner.preferredPlan(plans,normal,all,date,"special-slot").path("publicId").asText());
+        ((ObjectNode)all.get(0)).put("natureHonoraire","NORMALE");
+        assertEquals(normal,planner.preferredPlan(plans,sunday,all,date,"special-slot"));
+    }
+    @Test void explicitSundayPlanFindsNextCompatibleSundayAndSkipsWrongDayTariffs(){
+        var normal=plan();var sunday=plan().put("natureForfait","DOMINICALE").put("publicId","sunday");sunday.putArray("joursCelebrationAutorises").add("DIMANCHE");
+        var all=json.createArrayNode().add(schedule("sun","DIMANCHE","08:00"));
+        assertEquals(LocalDate.of(2027,1,17),planner.nextAllowedDate(LocalDate.of(2027,1,11),json.createObjectNode(),sunday,all));
+        sunday.putArray("joursCelebrationAutorises").add("LUNDI");assertThrows(IllegalArgumentException.class,()->planner.preferredPlan(json.createArrayNode().add(normal).add(sunday),normal,all,LocalDate.of(2027,1,10)));
+    }
+    @Test void aMultiCelebrationFormulaKeepsItsNatureWhenCrossingSunday(){
+        var series=plan().put("nombreCelebration",3).put("nombreJour",3);var first=LocalDate.of(2027,1,9);var all=json.createArrayNode().add(schedule("sat","SAMEDI","08:00")).add(schedule("sun","DIMANCHE","08:00")).add(schedule("mon","LUNDI","08:00"));
+        var request=json.createObjectNode().put("dateDebut",first.toString());var dates=request.putArray("datesCelebration");var slots=request.putArray("celebrationSlots");String[] ids={"sat","sun","mon"};for(int i=0;i<3;i++){dates.add(first.plusDays(i).toString());slots.addObject().put("date",first.plusDays(i).toString()).put("horairePublicId",ids[i]);}
+        planner.validate(request,json.createObjectNode(),series,all);assertEquals(series,planner.preferredPlan(json.createArrayNode().add(series),series,all,first.plusDays(1)));
+    }
+    @Test void aDatedParishCelebrationCanOverrideOrdinaryWeekdayRestrictions(){
+        var date=LocalDate.of(2027,1,13);var type=json.createObjectNode();type.putArray("joursCelebrationAutorises").add("DIMANCHE");var sunday=plan().put("natureForfait","DOMINICALE");sunday.putArray("joursCelebrationAutorises").add("DIMANCHE");
+        var all=json.createArrayNode().add(schedule("dated","MERCREDI","08:00").put("dateSpecifique",date.toString()).put("natureHonoraire","DOMINICALE"));
+        assertTrue(planner.allowedStart(type,sunday,all,date));assertEquals(1,planner.schedules(all,date,type,sunday).size());planner.validate(json.createObjectNode().put("dateDebut",date.toString()).put("horairePublicId","dated"),type,sunday,all);
+        assertFalse(planner.allowedStart(type,sunday,all,date.plusWeeks(1)));
+    }
     @Test void phoneLookupAndDefaultNameMatchBusinessPresentation(){
         var demand=json.createObjectNode().put("telFidele","+22890123456");assertTrue(ScreenFormats.matchesDemand(demand,"90 12 34 56"));assertTrue(ScreenFormats.matchesDemand(demand,"+228 90-12-34-56"));assertFalse(ScreenFormats.matchesDemand(demand,"99999999"));assertEquals("Un(e) chrétien(ne)",ScreenFormats.faithful(demand.putNull("nomFidele").putNull("prenomFidele")));
     }

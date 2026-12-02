@@ -639,6 +639,11 @@ class ApplicationStartupSmokeTest {
         String operationId = java.util.UUID.randomUUID().toString();
         Map<String, Object> operation =
                 Map.of("operationId", operationId, "kind", "CREATE_DEMANDE", "payload", payload);
+        var onlineDesktopPayload=new LinkedHashMap<>(payload);
+        onlineDesktopPayload.put("typePaiementPublicId",typePaiementRepository.findByModeAndStatusDelFalse(ModePaiement.FLOOZ).orElseThrow().getPublicId());
+        var deniedDesktopPayment=restTemplate.postForEntity("/desktop/operations",new HttpEntity<>(Map.of("operationId",java.util.UUID.randomUUID().toString(),"kind","CREATE_DEMANDE","payload",onlineDesktopPayload),cashHeaders),String.class);
+        assertThat(deniedDesktopPayment.getStatusCode().value()).isEqualTo(409);
+        assertThat(deniedDesktopPayment.getBody()).contains("seul le paiement en espèces");
         var desktopCreated =
                 restTemplate.postForEntity(
                         "/desktop/operations",

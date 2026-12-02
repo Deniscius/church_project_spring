@@ -100,7 +100,7 @@ public final class WorkbenchController implements AutoCloseable {
         v.addDate.setOnAction(e->addDate());v.removeDate.setOnAction(e->{var chosen=v.extraDates.getSelectionModel().getSelectedItem();if(chosen!=null)v.extraDates.getItems().remove(chosen);});
         v.date.setDayCellFactory(picker->new DateCell(){@Override public void updateItem(LocalDate day,boolean empty){super.updateItem(day,empty);if(empty||day==null)return;try{var type=v.type.getValue()==null?json.missingNode():v.type.getValue().data();var plan=v.plan.getValue()==null?json.missingNode():v.plan.getValue().data();setDisable(!planner.allowedStart(type,plan,catalog==null?json.createArrayNode():catalog.path("horaires"),day));}catch(Exception invalid){setDisable(true);}}});
         v.configureSlots.setOnAction(e->configureSlots());
-        v.type.setOnAction(e->{if(!loading){manualPlanChoice=false;loading=true;try{fillPlans();}finally{loading=false;}calendarChanged(true);}});v.plan.setOnAction(e->{if(!loading&&!scheduling){manualPlanChoice=true;price();calendarChanged(true);}});v.date.valueProperty().addListener((o,a,b)->calendarChanged(true));
+        v.type.setOnAction(e->{if(!loading){manualPlanChoice=false;loading=true;try{fillPlans();}finally{loading=false;}calendarChanged(true);}});v.plan.setOnAction(e->{if(!loading&&!scheduling){manualPlanChoice=true;price();adaptDateToPlan();calendarChanged(true);}});v.date.valueProperty().addListener((o,a,b)->{if(!loading&&!scheduling)manualPlanChoice=false;calendarChanged(true);});
         v.showAction("formError",false);
         v.finalizeRequest.setOnAction(e->finalizeForm());v.fresh.setOnAction(e->protectForm(this::reset));v.save.setOnAction(e->save());v.queue.setOnAction(e->queue());v.edit.setOnAction(e->edit());v.archive.setOnAction(e->archive());v.retry.setOnAction(e->retry());v.returnToDraft.setOnAction(e->returnToDraft());
         v.correct.setOnAction(e->mutate("UPDATE_INTENTION"));v.validate.setOnAction(e->mutate("VALIDATE_DEMANDE"));v.remove.setOnAction(e->mutate("DELETE_DEMANDE"));
@@ -288,7 +288,7 @@ public final class WorkbenchController implements AutoCloseable {
             catalog=s.catalogue();loading=true;
             setChoices(v.type,catalog.path("types"),"libelle");if(dirty||!oldType.isBlank())choose(v.type,oldType);
             setChoices(v.schedule,catalog.path("horaires"),"libelle");if(dirty||!oldSchedule.isBlank())choose(v.schedule,oldSchedule);
-            setChoices(v.payment,catalog.path("paiements"),"libelle");if(dirty||!oldPayment.isBlank())choose(v.payment,oldPayment);
+            setChoices(v.payment,com.missanye.desktop.model.DesktopPaymentPolicy.choices(catalog.path("paiements")),"libelle");v.payment.setPromptText("Espèces indisponibles : actualisez le catalogue");if(dirty||!oldPayment.isBlank())choose(v.payment,oldPayment);
             fillPlans();if(dirty||!oldPlan.isBlank())choose(v.plan,oldPlan);loading=false;price();calendarChanged(!dirty);
         }
         if(s.session().path("user").path("id").asText().equals(store.owner())){session=s.session();if(parishMode)v.session.setText(session.path("user").path("username").asText()+" — "+session.path("user").path("role").asText());}
@@ -310,7 +310,7 @@ public final class WorkbenchController implements AutoCloseable {
             for(var node:List.of(v.finalizeRequest,v.save,v.fresh,v.correct,v.edit,v.queue,v.returnToDraft)){node.setVisible(edit);node.setManaged(edit);}
             for(String id:List.of("navRequest","homeRequest"))v.showAction(id,edit);
             boolean mutations=edit||hasPermission("payment:manage")||hasPermission("demand:validate")||hasPermission("demand:delete");v.sync.setVisible(false);v.sync.setManaged(false);v.auto.setVisible(false);v.auto.setManaged(false);v.auto.setSelected(mutations);v.retry.setVisible(mutations);v.retry.setManaged(mutations);v.archive.setVisible(mutations);v.archive.setManaged(mutations);if(!mutations)v.auto.setSelected(false);
-            boolean payments=hasPermission("payment:manage");for(var node:List.of(v.cash,v.checkout,v.reconcile)){node.setVisible(payments);node.setManaged(payments);}
+            boolean payments=hasPermission("payment:manage");v.cash.setVisible(payments);v.cash.setManaged(payments);
             v.validate.setVisible(hasPermission("demand:validate"));v.validate.setManaged(v.validate.isVisible());v.remove.setVisible(hasPermission("demand:delete"));v.remove.setManaged(v.remove.isVisible());
             v.showAction("navCalendar",hasPermission("dashboard:view")||hasPermission("schedule:read"));
             v.showAction("navCatalog",hasPermission("request-type:read")||hasPermission("pricing:read"));
@@ -319,6 +319,7 @@ public final class WorkbenchController implements AutoCloseable {
             boolean receipt=hasPermission("invoice:read")||hasPermission("receipt:manage");v.receipt.setVisible(receipt);v.receipt.setManaged(receipt);
         }
 
+        v.checkout.setVisible(false);v.checkout.setManaged(false);v.reconcile.setVisible(false);v.reconcile.setManaged(false);
         boolean ready=store!=null&&!busy;var demand=v.demands.getSelectionModel().getSelectedItem();var activity=v.outbox.getSelectionModel().getSelectedItem();
         boolean paid=demand!=null&&"PAYE".equals(demand.data().path("statutPaiement").asText());
         v.correct.setDisable(!ready||demand==null||demand.data().path("localPending").asBoolean()||!hasPermission("demand:edit"));
@@ -327,7 +328,7 @@ public final class WorkbenchController implements AutoCloseable {
         boolean waiting=demand!=null&&v.activityRows.stream().anyMatch(row->Set.of("PENDING","BLOCKED").contains(row.data().path("state").asText())&&!("VALIDATE_DEMANDE".equals(row.data().path("kind").asText())&&"VALIDEE".equals(row.data().path("payload").path("statut").asText()))&&demand.data().path("publicId").asText().equals(row.data().path("payload").path("demandePublicId").asText()));
         v.cash.setDisable(!ready||demand==null||paid||demand.data().path("localCashReceived").asBoolean()||waiting||!hasPermission("payment:manage")||(demand.data().has("paiementDisponible")&&!demand.data().path("paiementDisponible").asBoolean()));
         v.printIntention.setDisable(!ready||!hasPermission("demand:read"));v.copyActions.setDisable(!ready||demand==null);
-        v.receipt.setDisable(!ready||demand==null);v.checkout.setDisable(!ready||api==null||demand==null||paid||demand.data().path("localPending").asBoolean());v.reconcile.setDisable(!ready||api==null||demand==null||demand.data().path("localPending").asBoolean());
+        v.receipt.setDisable(!ready||demand==null);v.checkout.setDisable(true);v.reconcile.setDisable(true);
         boolean financial=activity!=null&&("CASH_PAYMENT".equals(activity.data().path("kind").asText())||v.activityRows.stream().anyMatch(row->"CASH_PAYMENT".equals(row.data().path("kind").asText())&&(activity.data().path("id").asText().equals(row.data().path("localRequestId").asText())||activity.data().path("id").asText().equals(row.data().path("dependsOn").asText()))));
         String state=activity==null?"":activity.data().path("state").asText();boolean editable=activity!=null&&!financial&&"CREATE_DEMANDE".equals(activity.data().path("kind").asText())&&(state.equals("DRAFT")||state.equals("REJECTED"));
         v.queue.setDisable(!ready||!state.equals("DRAFT")||!hasPermission("demand:edit"));v.edit.setDisable(!ready||!editable);v.archive.setDisable(!ready||financial||!(state.equals("DRAFT")||state.equals("REJECTED")));v.retry.setDisable(!ready||api==null||!state.equals("BLOCKED"));v.returnToDraft.setDisable(!ready||activity==null||activity.data().has("localSnapshot")||!state.equals("PENDING")||!"CREATE_DEMANDE".equals(activity.data().path("kind").asText())||activity.data().path("attempts").asInt()!=0);
@@ -350,12 +351,21 @@ public final class WorkbenchController implements AutoCloseable {
     private boolean manualPlanChoice;
     private final com.missanye.desktop.service.DataRevision dataRevision=new com.missanye.desktop.service.DataRevision();
     private void fillPlans(){if(catalog==null || v.type.getValue()==null){v.plan.getItems().clear();return;}setChoices(v.plan,catalog.path("forfaits").path(v.type.getValue().id()),"nomForfait");price();}
+    private void adaptDateToPlan(){
+        if(catalog==null||v.type.getValue()==null||v.plan.getValue()==null)return;
+        scheduling=true;
+        try{var type=v.type.getValue().data();var plan=v.plan.getValue().data();
+            if(plan.path("nombreCelebration").asInt(1)==1&&v.date.getValue()!=null&&(planner.schedules(catalog.path("horaires"),v.date.getValue(),type,plan).isEmpty()&&!com.missanye.desktop.model.CelebrationPlanner.customAllowed(type,plan)))
+                v.date.setValue(planner.nextAllowedDate(v.date.getValue(),type,plan,catalog.path("horaires")));
+        }catch(IllegalArgumentException invalid){v.slotsSummary.setText(invalid.getMessage());}
+        finally{scheduling=false;}
+    }
     private void calendarChanged(boolean regenerate){
         if(loading||scheduling||catalog==null||v.type.getValue()==null||v.plan.getValue()==null||v.date.getValue()==null)return;
         scheduling=true;
         try{
             var type=v.type.getValue().data();var plan=v.plan.getValue().data();
-            var preferred=regenerate&&!manualPlanChoice?planner.preferredPlan(catalog.path("forfaits").path(id(v.type)),plan,catalog.path("horaires"),v.date.getValue()):plan;
+            var preferred=regenerate&&!manualPlanChoice?planner.preferredPlan(catalog.path("forfaits").path(id(v.type)),plan,catalog.path("horaires"),v.date.getValue(),id(v.schedule)):plan;
             if(!preferred.path("publicId").asText().equals(id(v.plan))){choose(v.plan,preferred.path("publicId").asText());plan=preferred;price();v.status.setText("Forfait adapté au calendrier : "+v.plan.getValue().label()+". Vérifiez le montant avant de finaliser.");}
             boolean custom=com.missanye.desktop.model.CelebrationPlanner.customAllowed(type,plan);v.customTime.setDisable(!custom);v.showAction("customTimeLabel",custom);v.customTime.setVisible(custom);v.customTime.setManaged(custom);javafx.scene.layout.GridPane.setColumnIndex(v.configureSlots,custom?1:0);javafx.scene.layout.GridPane.setColumnSpan(v.configureSlots,custom?1:2);if(!custom)v.customTime.clear();
             String selected=id(v.schedule);var options=planner.schedules(catalog.path("horaires"),v.date.getValue(),type,plan);var rows=json.createArrayNode();options.forEach(rows::add);setChoices(v.schedule,rows,"libelle");for(var choice:v.schedule.getItems())if(choice.id().equals(selected)){v.schedule.setValue(choice);break;}

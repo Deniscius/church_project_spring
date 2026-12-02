@@ -106,7 +106,11 @@ public class DesktopOperationService {
             return retained;
         }
         Object result;
-        if (request!=null) result=demandes.create(request);
+        if (request!=null) {
+            var modes=jdbc.queryForList("SELECT mode FROM type_paiement WHERE public_id=? AND status_del=false",String.class,request.typePaiementPublicId());
+            if(modes.size()!=1||!"ESPECES".equals(modes.get(0)))throw new BusinessRuleException("Sur le desktop, seul le paiement en espèces est disponible.");
+            result=demandes.create(request);
+        }
         else {
             // Refresh after the row lock: another device may have changed it since authorization.
             jdbc.queryForList("SELECT id FROM demande WHERE public_id=? FOR UPDATE",target.getPublicId());

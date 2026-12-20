@@ -84,3 +84,9 @@ n'est tenté après un échec.
 Le script de diagnostic applique les mêmes règles de sélection d'environnement,
 refuse les redirections HTTP et n'effectue que des GET. Une clé live nécessite
 `--allow-live`. Sa réussite ne confirme ni le paiement ni le webhook réel.
+
+## URL de redirection du checkout Sandbox
+
+La documentation officielle [Mode Sandbox](https://docs.saspay.me/sandbox#checkout-h%C3%A9berg%C3%A9-en-sandbox) précise que les sessions de test retournent un lien sur `sandbox-checkout.saspay.me`, alors qu'en production le lien est sur `pay.saspay.me`. Le validateur accepte uniquement ces deux hôtes exacts en HTTPS, sans identifiants ni port explicite, sous le chemin `/checkout/`. L'URL de l'API et la sélection de l'environnement restent inchangées.
+
+Les sessions anciennes en `UNCERTAIN` ne sont ni effacées ni rejouées : vérifier leur état distant à partir de leur identifiant conservé avant toute reprise.

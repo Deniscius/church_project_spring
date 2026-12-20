@@ -230,7 +230,8 @@ public class SasPayClient {
     try {
       var uri = URI.create(data.path("checkout_url").asText());
       if (!"https".equals(uri.getScheme())
-          || !"pay.saspay.me".equals(uri.getHost())
+          || !java.util.Set.of("pay.saspay.me", "sandbox-checkout.saspay.me")
+              .contains(uri.getHost())
           || uri.getUserInfo() != null
           || uri.getPort() != -1
           || !uri.getPath().startsWith("/checkout/")) throw new IllegalArgumentException();

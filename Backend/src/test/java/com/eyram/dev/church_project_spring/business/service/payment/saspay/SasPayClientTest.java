@@ -55,7 +55,7 @@ class SasPayClientTest {
               new String(
                   e.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
           byte[] response =
-              "{\"success\":true,\"data\":{\"id\":\"da5819bc-2db3-40b1-a061-370aa75cf645\",\"checkout_url\":\"https://pay.saspay.me/checkout/test\"}}"
+              "{\"success\":true,\"data\":{\"id\":\"da5819bc-2db3-40b1-a061-370aa75cf645\",\"checkout_url\":\"https://sandbox-checkout.saspay.me/checkout/test\"}}"
                   .getBytes();
           e.getResponseHeaders().set("Content-Type", "application/json");
           e.sendResponseHeaders(201, response.length);
@@ -65,7 +65,8 @@ class SasPayClientTest {
     var data = client.createCheckout(Map.of("amount", "2500.00", "currency", "XOF"));
     assertThat(data.path("id").asText()).isNotBlank();
     assertThat(new ObjectMapper().readTree(body.get()).path("amount").isTextual()).isTrue();
-    assertThat(SasPayClient.checkoutUrl(data)).isEqualTo("https://pay.saspay.me/checkout/test");
+    assertThat(SasPayClient.checkoutUrl(data))
+        .isEqualTo("https://sandbox-checkout.saspay.me/checkout/test");
   }
 
   @Test
@@ -147,6 +148,16 @@ class SasPayClientTest {
   }
 
   @Test
+  void checkoutRedirectAcceptsBothOfficialEnvironments() {
+    var json = new ObjectMapper();
+    for (String host : List.of("pay.saspay.me", "sandbox-checkout.saspay.me")) {
+      String url = "https://" + host + "/checkout/session";
+      assertThat(SasPayClient.checkoutUrl(json.createObjectNode().put("checkout_url", url)))
+          .isEqualTo(url);
+    }
+  }
+
+  @Test
   void checkoutRedirectMustStayOnOfficialHost() throws Exception {
     var json = new ObjectMapper();
     for (String url :
@@ -154,7 +165,13 @@ class SasPayClientTest {
             "http://pay.saspay.me/checkout/x",
             "https://evil.test/checkout/x",
             "https://pay.saspay.me.evil.test/checkout/x",
-            "https://user@pay.saspay.me/checkout/x"))
+            "https://user@pay.saspay.me/checkout/x",
+            "http://sandbox-checkout.saspay.me/checkout/x",
+            "https://sandbox-checkout.saspay.me.evil.test/checkout/x",
+            "https://evil.sandbox-checkout.saspay.me/checkout/x",
+            "https://user@sandbox-checkout.saspay.me/checkout/x",
+            "https://sandbox-checkout.saspay.me:444/checkout/x",
+            "https://sandbox-checkout.saspay.me/other/x"))
       assertThatThrownBy(
               () -> SasPayClient.checkoutUrl(json.createObjectNode().put("checkout_url", url)))
           .isInstanceOf(SasPayClient.Unavailable.class);

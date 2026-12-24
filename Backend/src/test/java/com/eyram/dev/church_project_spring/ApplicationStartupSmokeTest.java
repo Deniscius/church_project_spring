@@ -1359,6 +1359,96 @@ class ApplicationStartupSmokeTest {
         assertThat(restTemplate.getForEntity("/administrative-audit/export",String.class).getStatusCode().value()).isEqualTo(401);
     }
 
+    /** Planning, quêtes et vie pastorale : la règle globale /paroisses/** ne doit pas bloquer la paroisse. */
+    @Test
+    void parishRolesCanChangeOnlyTheirOwnParishScreens() throws Exception {
+        var own = isolatedParish("CI write own");
+        var foreign = isolatedParish("CI write foreign");
+        var admin = parishSession("ci-write-admin", UserRole.ADMIN, own);
+        var secretary = parishSession("ci-write-secretary", UserRole.SECRETAIRE, own);
+        var priest = parishSession("ci-write-priest", UserRole.CURE, own);
+        var accountant = parishSession("ci-write-accountant", UserRole.COMPTABLE_LOCAL, own);
+        var unknown = java.util.UUID.randomUUID();
+        String role = "/liturgie/roles";
+        String absence = "/liturgie/indisponibilites/" + unknown;
+        String category = "/quetes/categories";
+        String activity = "/pastorale/activites/" + unknown + "/statut";
+        var label = Map.of("code", "CI_WRITE", "label", "Test");
+        var transition = Map.of("version", 1, "state", "CONFIRMED");
+
+        // Autorisé dans sa paroisse.
+        assertThat(write(HttpMethod.PUT, own, role, label, admin)).isEqualTo(200);
+        assertThat(write(HttpMethod.PUT, own, category, label, admin)).isEqualTo(200);
+        assertThat(write(HttpMethod.PUT, own, category, label, secretary)).isEqualTo(200);
+        // Fiche inexistante : la requête atteint le service, qui répond autre chose qu'un refus d'accès.
+        assertThat(write(HttpMethod.DELETE, own, absence, null, admin)).isEqualTo(404);
+        assertThat(write(HttpMethod.PUT, own, activity, transition, admin)).isIn(400, 404, 409, 422);
+        assertThat(write(HttpMethod.PUT, own, activity, transition, priest)).isIn(400, 404, 409, 422);
+
+        // Les droits de chaque rôle restent ceux de RolePermissions.
+        assertThat(write(HttpMethod.PUT, own, role, label, secretary)).isEqualTo(403);
+        assertThat(write(HttpMethod.PUT, own, role, label, priest)).isEqualTo(403);
+        assertThat(write(HttpMethod.DELETE, own, absence, null, secretary)).isEqualTo(403);
+        assertThat(write(HttpMethod.PUT, own, activity, transition, secretary)).isEqualTo(403);
+        assertThat(write(HttpMethod.PUT, own, category, label, priest)).isEqualTo(403);
+        for (String path : java.util.List.of(role, category, activity)) {
+            assertThat(write(HttpMethod.PUT, own, path, path.equals(activity) ? transition : label, accountant))
+                    .isEqualTo(403);
+        }
+
+        // Jamais dans une autre paroisse, ni sur la fiche paroisse elle-même.
+        assertThat(write(HttpMethod.PUT, foreign, role, label, admin)).isIn(403, 404);
+        assertThat(write(HttpMethod.PUT, foreign, category, label, admin)).isIn(403, 404);
+        assertThat(write(HttpMethod.PUT, foreign, activity, transition, admin)).isIn(403, 404);
+        assertThat(write(HttpMethod.DELETE, foreign, absence, null, admin)).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM liturgy_role WHERE paroisse_id=?", Long.class, foreign.getId()))
+                .isZero();
+        assertThat(write(HttpMethod.PUT, own, "", Map.of("nom", "Interdit"), admin)).isEqualTo(403);
+        assertThat(write(HttpMethod.DELETE, own, "", null, admin)).isEqualTo(403);
+        assertThat(write(HttpMethod.PUT, own, role, label, new HttpHeaders())).isIn(401, 403);
+    }
+
+    private Paroisse isolatedParish(String name) {
+        var parish = new Paroisse();
+        parish.setNom(name);
+        parish.setAdresse("Test");
+        parish.setDoyenne(paroisseRepository.findById(
+                jdbc.queryForObject("SELECT id FROM paroisse ORDER BY id LIMIT 1", Long.class)).orElseThrow().getDoyenne());
+        parish.appliquerStatut(StatutTenant.ACTIVE);
+        return paroisseRepository.save(parish);
+    }
+
+    private HttpHeaders parishSession(String username, UserRole role, Paroisse parish) {
+        var user = new User();
+        user.setNom("Local");
+        user.setPrenom("CI");
+        user.setUsername(username);
+        user.setEmail(username + "@example.test");
+        user.setPassword(passwordEncoder.encode(PASSWORD));
+        user.setRole(role);
+        user.setIsGlobal(false);
+        user.setIsActive(true);
+        user.setStatusDel(false);
+        user = userRepository.save(user);
+        jdbc.update("INSERT INTO paroisse_access(public_id,user_id,paroisse_id,role_paroisse,active,status_del)"
+                + " VALUES (?,?,?,?,true,false)", java.util.UUID.randomUUID(), user.getId(), parish.getId(),
+                role == UserRole.ADMIN || role == UserRole.SECRETAIRE ? role.name() : "CONSULTATION");
+        var json = new HttpHeaders();
+        json.setContentType(MediaType.APPLICATION_JSON);
+        var login = restTemplate.postForEntity("/auth/login",
+                new HttpEntity<>(Map.of("username", username, "password", PASSWORD), json), String.class);
+        assertThat(login.getStatusCode().value()).isEqualTo(200);
+        json.set(HttpHeaders.COOKIE, login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+        json.setOrigin("http://localhost:5173");
+        json.set("X-Requested-With", "XMLHttpRequest");
+        return json;
+    }
+
+    private int write(HttpMethod method, Paroisse parish, String path, Object body, HttpHeaders headers) {
+        return restTemplate.exchange("/paroisses/" + parish.getPublicId() + path, method,
+                new HttpEntity<>(body, headers), String.class).getStatusCode().value();
+    }
+
     @Test
     void applicationStartsAndExposesHealthyReadinessEndpoint() {
         ResponseEntity<String> response =

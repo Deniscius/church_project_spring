@@ -1,0 +1,46 @@
+# Les mots de Missanye
+
+Vouvoiement partout. Phrases courtes, voix active, un mot par notion. Écrire comme le secrétariat parle au guichet. Test : lire la phrase à voix haute à quelqu'un qui n'a jamais vu le site.
+
+## Mots interdits à l'écran
+
+| Ne pas écrire | Écrire |
+|---|---|
+| webhook, API, HTTP 503, synchronisation | « Nous vérifions votre paiement… » |
+| en session (« Aucune demande en session ») | « Nous n'avons pas retrouvé votre demande. Saisissez votre code de suivi. » |
+| code OTP | « code à 6 chiffres reçu par e-mail » |
+| tenant | paroisse |
+| SaaS, plan SaaS, pipeline | abonnement, formule, étapes d'inscription |
+| Dashboard | Tableau de bord |
+| Liste paginée des demandes | (supprimer) |
+| Mode de paiement, sans contexte | « Comment voulez-vous payer ? » |
+| Sous-total hors frais SasPay | « Avant frais de paiement » + une phrase d'explication |
+| Erreur, Champ invalide | ce qui ne va pas et comment le corriger |
+
+Les termes d'Église (intention, triduum, neuvaine, trentaine) sont justes : les garder, avec une explication courte (« Neuvaine : 9 messes »). `getForfaitDureeLabel` ne donne que le nom.
+
+## Statuts
+
+Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. `paymentStatusLabel` existe déjà pour les paiements. Rien n'existe pour la demande et sa validation ; proposition, à faire confirmer avant de la généraliser :
+
+| Code | Paiement (existant) | Demande et validation (proposé) |
+|---|---|---|
+| `NON_PAYE` | Non payée | |
+| `EN_ATTENTE` | Paiement en cours | En attente |
+| `PAYE` / `ECHOUE` | Payée / Échouée | |
+| `VALIDEE` / `REJETEE` | | Acceptée / Refusée |
+| `ANNULEE` / `TERMINEE` | | Annulée / Messe célébrée |
+
+Pour le fidèle, un statut seul ne suffit pas. Ajouter la suite : « En attente : la paroisse va examiner votre demande. »
+
+## Modèles de messages
+
+- **Erreur de saisie** : « Il manque un chiffre : un numéro togolais en compte 8. »
+- **Réseau** : « La connexion a été interrompue. Vos réponses sont conservées. » + *Réessayer*. Ne le promettre que si c'est vrai.
+- **Paiement incertain** : « Nous vérifions votre paiement. Ne payez pas une deuxième fois. Cela peut prendre quelques minutes. »
+- **Paiement échoué** : « Le paiement n'a pas abouti. Votre demande est toujours enregistrée. » + *Réessayer*. Ne pas affirmer qu'aucun montant n'a été débité si l'API ne le confirme pas.
+- **Vide** : « Aucune demande aujourd'hui. Les nouvelles apparaîtront ici. »
+- **Confirmation** : titre « Refuser cette demande ? », texte avec le nom et la conséquence, boutons « Refuser la demande » / « Garder ».
+- **Succès** : « Votre demande est enregistrée. » puis la prochaine étape.
+
+Boutons : verbe + objet, 2 à 4 mots. Le même geste porte le même mot partout.

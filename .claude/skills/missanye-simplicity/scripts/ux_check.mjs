@@ -1,0 +1,284 @@
+#!/usr/bin/env node
+/**
+ * Contrôle UX mesurable du site Missanye, avec une API entièrement simulée.
+ *
+ *   node ux_check.mjs [--base http://127.0.0.1:5173] [--out /tmp/ux-check] [--only demande,paiement]
+ *
+ * Aucune requête ne sort vers un vrai backend : refuse toute adresse non locale.
+ * Il mesure ce qui est mesurable. Il ne remplace pas la lecture des captures.
+ */
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright est requis (npm i -g playwright && npx playwright install chromium).');
+  process.exit(2);
+}
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : fallback;
+};
+const BASE = arg('base', 'http://127.0.0.1:5173').replace(/\/$/, '');
+const OUT = arg('out', '/tmp/ux-check');
+const ONLY = arg('only', '').split(',').filter(Boolean);
+if (!['localhost', '127.0.0.1'].includes(new URL(BASE).hostname)) {
+  console.error('Adresse locale uniquement (localhost / 127.0.0.1).');
+  process.exit(2);
+}
+mkdirSync(OUT, { recursive: true });
+
+/* ── Données simulées ── */
+const DAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
+const CODE = 'MS-SP-ABCDEFGHJK';
+const parish = { publicId: 'p1', id: 'p1', nom: 'Paroisse Saint-Pierre', isActive: true, adresse: 'Lomé', doyenneNom: 'Lomé Centre' };
+const horaires = DAYS.flatMap((jourSemaine, i) => ['06:00:00', '18:30:00'].map((heureCelebration, j) => ({
+  publicId: `h${i}${j}`, jourSemaine, heureCelebration, libelle: j ? 'Messe du soir' : 'Messe du matin',
+  isActive: true, natureHonoraire: i ? 'NORMALE' : 'DOMINICALE', paroissePublicId: 'p1', paroisseNom: parish.nom, statusDel: false,
+})));
+const type = { publicId: 't1', libelle: 'Messe d’action de grâce', typeDemandeEnum: 'EUCHARISTIE', isActive: true, delaiMinimumHeures: 24, joursCelebrationAutorises: DAYS, paroissePublicId: 'p1', statusDel: false };
+const forfait = (id, nature, montant, n) => ({ publicId: id, nomForfait: `Forfait ${id}`, natureForfait: nature, montantForfait: montant, nombreJour: n, nombreCelebration: n, joursCelebrationAutorises: DAYS, heurePersonnalise: false, isActive: true, typeDemandePublicId: 't1', statusDel: false });
+const demande = {
+  publicId: 'd1', codeSuivie: CODE, intention: 'Action de grâce pour la famille', nomFidele: 'Akossiwa', prenomFidele: 'Afi',
+  paroisseNom: parish.nom, paroissePublicId: 'p1', typeDemandeLibelle: type.libelle, statutDemande: 'EN_ATTENTE', statutValidation: 'EN_ATTENTE',
+  statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
+  dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], createdAt: '2029-12-20T10:00:00',
+};
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage'];
+const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
+
+function mock(path, authed) {
+  if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
+  if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
+  if (path.includes('/horaires')) return horaires;
+  if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];
+  if (path.includes('/type-demandes')) return [type];
+  if (path.includes('/forfait-tarifs')) return [forfait('f1', 'NORMALE', 2000, 1), forfait('f2', 'DOMINICALE', 5000, 1), forfait('f9', 'NORMALE', 18000, 9)];
+  if (path.includes('/type-paiement')) return [{ publicId: 'tm', libelle: 'TMoney', mode: 'TMONEY' }, { publicId: 'fl', libelle: 'Flooz', mode: 'FLOOZ' }, { publicId: 'es', libelle: 'Au comptant', mode: 'ESPECES' }];
+  if (path.includes('/paiements/quote')) return { montantFacture: 2000, montantFraisPlateforme: 100, feePercentPlateforme: 5, montantCharge: 2100, providerFeesPending: true };
+  if (/\/demandes\/(code|d1)/.test(path)) return demande;
+  if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
+  return [];
+}
+
+/* ── Écrans : [nom, chemin, connecté ?, préparation] ── */
+const today = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+const filled = { intention: 'Action de grâce pour la famille', telCountryIso: 'TG', telNational: '90123456', telFidele: '+22890123456' };
+const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: '18:30 · Messe du soir' };
+const next = (label) => (page) => page.getByRole('button', { name: label, exact: true }).click();
+const SCREENS = [
+  ['accueil', '/'],
+  ['demande-1-intention', '/demande'],
+  ['demande-1-erreur', '/demande', false, null, next('Choisir la célébration')],
+  ['demande-2-celebration', '/demande', false, filled, next('Choisir la célébration')],
+  ['demande-3-paiement', '/demande', false, chosen, async (page) => {
+    await next('Choisir la célébration')(page);
+    await next('Choisir le paiement')(page);
+  }],
+  ['horaires', '/horaires'],
+  ['suivi', '/suivi'],
+  ['suivi-resultat', '/suivi/resultat'],
+  ['paiement', '/paiement'],
+  ['paiement-retour', '/paiement?status=pending'],
+  ['offres', '/offres'],
+  ['inscription-paroisse', '/inscription-paroisse'],
+  ['connexion', '/admin/login'],
+  ['admin-tableau-de-bord', '/admin/dashboard', true],
+  ['admin-demandes', '/admin/demandes', true],
+  ['admin-demande-detail', '/admin/demandes/d1', true],
+  ['admin-feuille-intentions', '/admin/feuille-intentions', true],
+  ['admin-paiements', '/admin/paiements', true],
+  ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],
+].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));
+
+const VIEWS = [
+  { id: 'mobile', width: 360, height: 740, theme: 'light' },
+  { id: 'mobile-sombre', width: 360, height: 740, theme: 'dark' },
+  { id: 'ordinateur', width: 1280, height: 800, theme: 'light' },
+];
+
+/* ── Mesures, exécutées dans la page ── */
+function measure() {
+  const found = [];
+  const add = (rule, level, el, detail) => {
+    const cls = typeof el?.className === 'string' ? el.className.trim().split(/\s+/)[0] : '';
+    found.push({ rule, level, detail, where: el ? `${el.closest('header, footer, nav, aside, [role=dialog]')?.tagName.toLowerCase().concat(' ') ?? ''}${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls ? `.${cls}` : ''}` : 'page' });
+  };
+  const text = (el) => (el.innerText || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.left < innerWidth
+      && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  const all = (sel) => [...document.querySelectorAll(sel)].filter(visible);
+
+  const over = document.documentElement.scrollWidth - innerWidth;
+  if (over > 1) add('debordement-horizontal', 'bloquant', null, `${over}px de trop`);
+  const h1 = all('h1');
+  if (h1.length !== 1) add('titre-h1', 'mineur', null, `${h1.length} h1 visible(s), 1 attendu`);
+
+  for (const el of all('button, a[href], [role=button], input:not([type=hidden]), select, textarea')) {
+    // Exception WCAG 2.5.8 : lien dans une phrase. Case à cocher : la cible est son label.
+    if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
+    const target = el.matches('[type=checkbox],[type=radio]') ? el.closest('label') || el : el;
+    if (target.classList.contains('skip-link')) continue;
+    const r = target.getBoundingClientRect();
+    const size = `${Math.round(r.width)}×${Math.round(r.height)}px « ${text(target) || el.getAttribute('aria-label') || ''} »`;
+    if (r.width < 23.5 || r.height < 23.5) add('cible-sous-24px', 'majeur', el, size);
+    else if (innerWidth < 600 && (r.width < 43.5 || r.height < 43.5)) add('cible-sous-44px', 'mineur', el, size);
+  }
+
+  for (const el of all('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')) {
+    if (innerWidth < 600 && parseFloat(getComputedStyle(el).fontSize) < 16) add('champ-sous-16px', 'majeur', el, `${getComputedStyle(el).fontSize} : zoom automatique sur iPhone`);
+  }
+  for (const el of all('input:not([type=hidden]), select, textarea')) {
+    if (!el.labels?.length && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby')) add('champ-sans-label', 'majeur', el, el.placeholder ? `placeholder seul : « ${el.placeholder} »` : 'aucun nom accessible');
+  }
+  for (const el of all('button, a[href]')) {
+    if (!text(el) && !el.textContent.trim() && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby') && !el.title && !el.querySelector('img[alt]:not([alt=""])')) add('bouton-sans-nom', 'majeur', el, 'aucun nom accessible');
+  }
+
+  // Barres fixes ou collantes : part de l'écran réellement masquée une fois la page défilée (union, sans double compte).
+  if (innerWidth < 600 && document.documentElement.scrollHeight > innerHeight + 200) {
+    const y0 = scrollY;
+    const candidates = all('body *').filter((el) => ['fixed', 'sticky'].includes(getComputedStyle(el).position) && !el.closest('[role=dialog], .sidebar'));
+    const at = (y) => { window.scrollTo({ top: y, behavior: 'instant' }); return candidates.map((el) => el.getBoundingClientRect()); };
+    const [a, b] = [at(250), at(200)];
+    // Collée = ne bouge pas quand la page défile.
+    const stuck = candidates.filter((_, k) => Math.abs(a[k].top - b[k].top) < 1 && b[k].height < innerHeight * 0.9);
+    const rects = stuck.map((el) => el.getBoundingClientRect());
+    let hidden = 0;
+    for (let y = 0; y < innerHeight; y += 1) if (rects.some((r) => r.top <= y && r.bottom > y)) hidden += 1;
+    window.scrollTo({ top: y0, behavior: 'instant' });
+    if (hidden > innerHeight * 0.25) add('barres-fixes-envahissantes', 'majeur', stuck.at(-1), `${Math.round(hidden / innerHeight * 100)} % de la hauteur de l’écran masqués (max 25 %)`);
+  }
+
+  const main = document.querySelector('main') || document.body;
+  const primaries = all('.btn-primary').filter((b) => main.contains(b));
+  const firstScreen = primaries.filter((b) => b.getBoundingClientRect().top < innerHeight);
+  if (firstScreen.length > 1) add('actions-principales-multiples', 'mineur', null, firstScreen.map(text).join(' | '));
+
+  /* Texte : jargon, codes internes, taille, contraste */
+  const JARGON = /\b(webhook|API|HTTP \d+|payload|token|tenant|multi-tenant|SaaS|OTP|checkout|en session|undefined|null|NaN)\b/;
+  const RAW = /\b[A-Z]{2,}(?:_[A-Z]{2,})+\b/;
+  const parse = (c) => { const m = c.match(/[\d.]+/g)?.map(Number); return m && /^rgb/.test(c) ? [m[0], m[1], m[2], m[3] ?? 1] : null; };
+  const lum = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  // Fond opaque le plus proche ; null (non mesuré) si image, dégradé ou transparence partielle.
+  const background = (el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      // Une image posée derrière (frère en position absolue) fausse le fond : non mesurable.
+      if ([...(n.parentElement?.children || [])].some((sib) => {
+        if (sib === n || getComputedStyle(sib).position !== 'absolute') return false;
+        const r = sib.getBoundingClientRect(); const t = el.getBoundingClientRect();
+        return r.width && r.left <= t.left && r.right >= t.right && r.top <= t.top && r.bottom >= t.bottom;
+      })) return null;
+      // Le dégradé de page est très proche de sa couleur unie --bg : on mesure sur celle-ci.
+      const isPage = n.id === 'root' || n === document.body || n === document.documentElement;
+      if (s.backgroundImage !== 'none' && !isPage) return null;
+      const c = parse(s.backgroundColor);
+      if (!c) return null;
+      if (c[3] === 1) return c;
+      if (c[3] > 0) return null;
+    }
+    return null;
+  };
+  let unmeasured = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const t = walker.currentNode.textContent.trim();
+    const el = walker.currentNode.parentElement;
+    if (t.length < 2 || !el || el.closest('script,style,noscript') || !visible(el)) continue;
+    const jargon = t.match(JARGON) || t.match(RAW);
+    if (jargon) add('jargon', 'majeur', el, `« ${jargon[0]} » dans « ${t.slice(0, 90)} »`);
+    const s = getComputedStyle(el);
+    const px = parseFloat(s.fontSize);
+    if (px < 12) add('texte-sous-12px', 'mineur', el, `${px.toFixed(1)}px « ${t.slice(0, 40)} »`);
+    if (el.closest(':disabled,[aria-disabled=true]')) continue;
+    const bg = background(el); const fg = parse(s.color);
+    if (!bg || !fg || fg[3] < 1) { unmeasured += 1; continue; }
+    const [a, b] = [lum(fg), lum(bg)];
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const large = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) add('contraste', 'majeur', el, `${ratio.toFixed(2)}:1 « ${t.slice(0, 40)} »`);
+  }
+  return { found, unmeasured, height: Math.round(document.documentElement.scrollHeight / innerHeight * 10) / 10 };
+}
+
+/* ── Exécution ── */
+const browser = await chromium.launch();
+const results = [];
+async function run([name, path, authed = false, draft = null, prepare = null], view) {
+  const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: view.theme, reducedMotion: 'reduce', locale: 'fr-FR', timezoneId: 'Africa/Lome' });
+  await ctx.addInitScript(({ code, draft, authed, user, parish }) => {
+    for (const k of ['ms_nav_tracking_code', 'ms_nav_payment_code', 'ms_nav_invoice_code']) sessionStorage.setItem(k, code);
+    if (draft) sessionStorage.setItem('public_demande_draft_v4', JSON.stringify(draft));
+    if (authed) {
+      localStorage.setItem('church_auth_session', '1');
+      localStorage.setItem('church_auth_user', JSON.stringify(user));
+      localStorage.setItem('paroisses', JSON.stringify([parish]));
+    }
+  }, { code: CODE, draft, authed, user, parish });
+  const page = await ctx.newPage();
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    const api = url.pathname.startsWith('/api/') || url.origin !== new URL(BASE).origin;
+    if (!api) return route.continue();
+    if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
+    const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
+    const body = mock(url.pathname + url.search, authed);
+    return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
+  });
+  const row = { screen: name, view: view.id };
+  try {
+    await page.goto(BASE + path, { waitUntil: 'load', timeout: 30000 });
+    await page.locator('h1').first().waitFor({ timeout: 15000 });
+    if (prepare) await prepare(page);
+    await page.waitForTimeout(900);
+    row.landed = new URL(page.url()).pathname;
+    Object.assign(row, await page.evaluate(measure));
+    // Deux captures : ce que la personne voit vraiment, puis toute la page (les barres fixes y sont mal placées).
+    await page.screenshot({ path: join(OUT, `${name}--${view.id}--ecran.png`) });
+    await page.screenshot({ path: join(OUT, `${name}--${view.id}.png`), fullPage: true });
+  } catch (e) {
+    row.error = String(e.message).split('\n')[0];
+  }
+  await ctx.close();
+  results.push(row);
+}
+const jobs = SCREENS.flatMap((s) => VIEWS.map((v) => () => run(s, v)));
+await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
+await browser.close();
+
+/* ── Rapport : un même défaut sur plusieurs écrans = une ligne ── */
+const RANK = { bloquant: 0, majeur: 1, mineur: 2 };
+const groups = new Map();
+for (const r of results) for (const f of r.found || []) {
+  const key = `${f.rule}|${f.where}|${['jargon', 'champ-sans-label'].includes(f.rule) ? f.detail : ''}`;
+  const g = groups.get(key) || { ...f, screens: new Set(), views: new Set() };
+  g.screens.add(r.screen); g.views.add(r.view); groups.set(key, g);
+}
+const rows = [...groups.values()].sort((a, b) => RANK[a.level] - RANK[b.level] || b.screens.size - a.screens.size);
+const errors = results.filter((r) => r.error);
+const count = (l) => rows.filter((r) => r.level === l).length;
+const cell = (s) => String(s).replace(/\|/g, '/');
+const md = [
+  '# Contrôle UX mesuré', '',
+  `${results.length - errors.length}/${results.length} rendus mesurés · ${count('bloquant')} bloquant(s), ${count('majeur')} majeur(s), ${count('mineur')} mineur(s).`,
+  `Textes sur dégradé, image ou transparence, contraste NON mesuré : ${results.reduce((n, r) => n + (r.unmeasured || 0), 0)} (à vérifier sur les captures).`, '',
+  ...(errors.length ? ['## Écrans non mesurés', '', ...errors.map((r) => `- ${r.screen} (${r.view}) : ${r.error}`), ''] : []),
+  '| Niveau | Règle | Élément | Exemple | Écrans | Vues |', '|---|---|---|---|---|---|',
+  ...rows.map((r) => `| ${r.level} | ${r.rule} | \`${r.where}\` | ${cell(r.detail)} | ${[...r.screens].join(', ')} | ${[...r.views].join(', ')} |`), '',
+  '## Longueur des pages sur mobile (en hauteurs d’écran)', '',
+  ...results.filter((r) => r.view === 'mobile' && r.height).sort((a, b) => b.height - a.height).map((r) => `- ${r.screen} : ${r.height}`), '',
+].join('\n');
+writeFileSync(join(OUT, 'rapport.md'), md);
+writeFileSync(join(OUT, 'rapport.json'), JSON.stringify(results, null, 1));
+console.log(`${results.length - errors.length}/${results.length} rendus mesurés ; ${count('bloquant')} bloquant(s), ${count('majeur')} majeur(s), ${count('mineur')} mineur(s).`);
+for (const r of errors) console.log(`NON MESURÉ ${r.screen} (${r.view}) : ${r.error}`);
+console.log(`Rapport : ${join(OUT, 'rapport.md')} · captures : ${OUT}`);

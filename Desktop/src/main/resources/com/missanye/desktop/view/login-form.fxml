@@ -14,16 +14,16 @@
       <Region prefHeight="18"/>
       <Label text="Un espace dédié à votre paroisse, avec les accès et les responsabilités de chacun." wrapText="true" minHeight="-Infinity" styleClass="brand-caption"/>
     </VBox>
-    <VBox GridPane.columnIndex="1" spacing="9" styleClass="login-fields">
+    <VBox GridPane.columnIndex="1" spacing="10" alignment="CENTER_LEFT" styleClass="login-fields">
       <Label text="Bienvenue" styleClass="login-title"/>
-      <Label text="Connectez-vous à votre espace de travail." wrapText="true" minHeight="-Infinity" styleClass="muted"/>
-      <Label fx:id="serverEnvironment" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="help-text"/>
+      <Label text="Utilisez les mêmes identifiants que sur le site web." wrapText="true" minHeight="-Infinity" styleClass="muted"/>
+      <Label fx:id="serverEnvironment" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="login-parish"/>
       <Label text="Identifiant" styleClass="field-label"/>
       <TextField fx:id="username" promptText="Votre identifiant" maxWidth="Infinity"/>
       <Label text="Mot de passe" styleClass="field-label"/>
       <PasswordField fx:id="password" promptText="Votre mot de passe" maxWidth="Infinity"/>
       <Button fx:id="login" text="Se connecter" styleClass="primary-button" defaultButton="true" maxWidth="Infinity"/>
-      <Button fx:id="forgotPassword" text="Mot de passe oublié ?" styleClass="secondary-button"/>
+      <Button fx:id="forgotPassword" text="Mot de passe oublié ?" styleClass="link-button"/>
       <Label fx:id="loginStatus" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="login-notice"/>
       <Label fx:id="offlineAvailability" visible="false" managed="false" text="Une connexion Internet est nécessaire lors de la première utilisation sur ce poste." wrapText="true" minHeight="-Infinity" styleClass="help-text"/>
       <TitledPane fx:id="offlinePane" disable="true" visible="false" managed="false" text="Accès local" expanded="false" animated="false" styleClass="offline-panel">
@@ -35,8 +35,7 @@
           </VBox>
         </content>
       </TitledPane>
-      <Button fx:id="configureServer" text="Activer / configurer ce poste" styleClass="secondary-button"/>
-      <Label text="Utilisez les mêmes identifiants que sur votre espace web." wrapText="true" minHeight="-Infinity" styleClass="help-text"/>
+      <Button fx:id="configureServer" text="Activer ce poste" styleClass="link-button"/>
     </VBox>
   </children>
 </GridPane>

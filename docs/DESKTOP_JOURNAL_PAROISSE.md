@@ -22,7 +22,7 @@ ou comme une autorisation implicite.
 | --- | --- |
 | Voir l’espace de la paroisse et les demandes | `demand:read` + accès à cette paroisse |
 | Créer, reprendre ou finaliser un brouillon | `demand:edit` |
-| Valider / rejeter | `demand:validate` |
+| Valider ou rejeter | `demand:validate` |
 | Encaisser des espèces | `payment:manage` |
 | Exporter un reçu | `invoice:read` ou `receipt:manage` |
 | Supprimer une demande serveur | `demand:delete` |

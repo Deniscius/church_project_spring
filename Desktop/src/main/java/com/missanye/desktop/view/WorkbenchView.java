@@ -123,12 +123,12 @@ public final class WorkbenchView {
             queueFilter=ref("queueFilter",ComboBox.class);
             busyIndicator=ref("busyIndicator",ProgressIndicator.class);
             demandCount=ref("demandCount",Label.class);pendingCount=ref("pendingCount",Label.class);rejectedCount=ref("rejectedCount",Label.class);
-            configureTables();configureNavigation();
+            configureTables();configureNavigation();configureForm();configureShortcuts();
             tabs.minHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(()->{
                 var selected=tabs.getSelectionModel().getSelectedItem();
                 if(selected==null || !(selected.getContent() instanceof Region content))return 360.0;
                 return Math.max(360,content.minHeight(Math.max(300,tabs.getWidth()-32))+52);
-            },tabs.widthProperty(),tabs.getSelectionModel().selectedItemProperty(),detail.textProperty(),queueDetail.textProperty()));
+            },tabs.widthProperty(),tabs.getSelectionModel().selectedItemProperty(),detail.textProperty(),queueDetail.textProperty(),demands.getSelectionModel().selectedItemProperty(),outbox.getSelectionModel().selectedItemProperty()));
             loginStatus=ref("loginStatus",Label.class);serverEnvironment=ref("serverEnvironment",Label.class);loginStatus.textProperty().bind(status.textProperty());
             root.setTop(null);root.setLeft(null);root.setBottom(null);
             lockedPane.getChildren().add(connection);
@@ -160,12 +160,60 @@ public final class WorkbenchView {
     private void settingsLabel(){settings.setText(root.getWidth()<1180?"":updateAvailable?"Paramètres · Mise à jour":"Paramètres");settings.setTooltip(new Tooltip(updateAvailable?"Paramètres — une nouvelle version est disponible":"Paramètres et mises à jour"));}
     public void error(String message){
         status.setText(message==null?"Cette opération n'a pas pu être terminée.":message);if(!status.getStyleClass().contains("error-message"))status.getStyleClass().add("error-message");
-        var label=ref("formError",Label.class);label.setText(status.getText());boolean form=workspaceOpen&&tabs.getSelectionModel().getSelectedIndex()==0;label.setVisible(form);label.setManaged(form);
+        var label=ref("formError",Label.class);label.setText(status.getText());boolean form=workspaceOpen&&tabs.getSelectionModel().getSelectedIndex()==0;label.setVisible(form);label.setManaged(form);clearProblems();if(form)focusProblem(message);
     }
     public void clearError(){status.getStyleClass().remove("error-message");showAction("formError",false);}
-    public void parishIdentity(String name){var label=ref("parishIdentity",Label.class);label.setText(name);label.setVisible(true);label.setManaged(true);parish.setVisible(false);parish.setManaged(false);}
+    public void parishIdentity(String name){var label=ref("parishIdentity",Label.class);label.setText(name);label.setVisible(true);label.setManaged(true);parish.setVisible(false);parish.setManaged(false);
+        // Une seule paroisse par poste : son nom et l'actualisation tiennent dans l'en-tête, sans bandeau supplémentaire.
+        ref("headerParish",Label.class).setText(name.toUpperCase(Locale.FRANCE));
+        var tools=ref("headerTools",HBox.class);if(!tools.getChildren().contains(refresh)){tools.getChildren().add(refresh);refresh.setTooltip(new Tooltip("Actualiser les données (F5)"));}
+        showAction("toolbar",false);showAction("overviewParish",false);}
+    public void planNotice(String message){var label=ref("planNotice",Label.class);label.setText(message==null?"":message);showAction("planNotice",message!=null);}
+    /** Les autres dates et leurs horaires ne concernent que les forfaits à plusieurs célébrations. */
+    public void severalDates(boolean several){for(String id:List.of("extraDatesLabel","extraDatesBox","configureSlots"))showAction(id,several);}
+    public void actionHint(String message){ref("actionHint",Label.class).setText(message==null?"":message);showAction("actionHint",message!=null);}
+    /** Place le curseur sur le champ à corriger et l'entoure jusqu'à sa modification. */
+    public void focusProblem(String message){
+        if(message==null)return;String text=message.toLowerCase(Locale.FRANCE);
+        Control field=text.contains("intention")?intention:text.contains("téléphone")?phone:text.contains("e-mail")?email:text.contains("forfait exige")?additionalDate:text.contains("heure")&&customTime.isVisible()?customTime:text.contains("horaire")||text.contains("heure")||text.contains("créneau")?schedule:text.contains("date")?date:text.contains("type de demande")?type:text.contains("forfait")?plan:text.contains("paiement")?payment:null;
+        if(field==null)return;invalid(field);field.requestFocus();reveal(field);javafx.application.Platform.runLater(()->reveal(field));
+    }
+    private void reveal(Control field){
+        if(tabs.getTabs().get(0).getContent() instanceof BorderPane page&&page.getCenter() instanceof ScrollPane scroll){
+            scroll.layout();double height=scroll.getContent().getLayoutBounds().getHeight(),visible=scroll.getViewportBounds().getHeight();
+            double top=scroll.getContent().sceneToLocal(field.localToScene(field.getBoundsInLocal())).getMinY();
+            if(height>visible)scroll.setVvalue(Math.max(0,Math.min(1,(top-60)/(height-visible))));
+        }
+    }
+    private void invalid(Control field){if(!field.getStyleClass().contains("field-invalid"))field.getStyleClass().add("field-invalid");}
+    public void clearProblems(){for(Control field:List.of(intention,phone,email,additionalDate,customTime,schedule,date,type,plan,payment))field.getStyleClass().remove("field-invalid");}
+    private void configureForm(){
+        var count=ref("intentionCount",Label.class);
+        Runnable update=()->{int length=intention.getText()==null?0:intention.getText().trim().length();count.setText(length+" / 500 caractères"+(length<10?" — 10 au minimum":length>500?" — texte trop long":""));};
+        intention.textProperty().addListener((o,a,b)->update.run());update.run();
+        for(TextInputControl field:List.of(intention,phone,email,customTime))field.textProperty().addListener((o,a,b)->field.getStyleClass().remove("field-invalid"));
+        for(ComboBoxBase<?> field:List.of(additionalDate,schedule,date,type,plan,payment))field.valueProperty().addListener((o,a,b)->field.getStyleClass().remove("field-invalid"));
+        severalDates(false);slotsSummary.managedProperty().bind(slotsSummary.textProperty().isNotEmpty());
+        // Tab quitte le texte de l'intention au lieu d'y insérer une tabulation.
+        intention.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED,e->{if(e.getCode()==javafx.scene.input.KeyCode.TAB&&!e.isControlDown()&&!e.isShiftDown()){(finalizeRequest.isVisible()?finalizeRequest:save).requestFocus();e.consume();}});
+    }
+    private void configureShortcuts(){
+        root.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED,e->{
+            if(!workspaceOpen||workspace.isDisabled())return;Runnable action=null;
+            if(e.getCode()==javafx.scene.input.KeyCode.F5)action=()->press(refresh);
+            else if(e.isShortcutDown()&&!e.isAltDown())action=switch(e.getCode()){
+                case N->()->press(ref("navRequest",Button.class));
+                case F->()->{tabs.getSelectionModel().select(1);demandSearch.requestFocus();demandSearch.selectAll();};
+                case S->tabs.getSelectionModel().getSelectedIndex()==0?()->press(save):null;
+                default->null;};
+            if(action!=null){e.consume();action.run();}
+        });
+        ref("navRequest",Button.class).setTooltip(new Tooltip("Nouvelle demande (Ctrl+N)"));save.setTooltip(new Tooltip("Ctrl+S"));demandSearch.setTooltip(new Tooltip("Ctrl+F"));
+    }
+    private static void press(Button button){if(button.isVisible()&&!button.isDisabled())button.fire();}
     public void resetDemandFilters(){demandSearch.clear();demandStateFilter.getSelectionModel().selectFirst();paymentStateFilter.getSelectionModel().selectFirst();}
     public Button navigation(String id){return ref(id,Button.class);}
+    public void refreshNavigation(){groupTitles();}
     public boolean actionVisible(String id){return ref(id,javafx.scene.Node.class).isVisible();}
     public void showAction(String id,boolean visible){var node=ref(id,javafx.scene.Node.class);node.setVisible(visible);node.setManaged(visible);}
     private void configureNavigation(){
@@ -178,19 +226,31 @@ public final class WorkbenchView {
         ref("homeRequest",Button.class).setOnAction(e->tabs.getSelectionModel().select(0));ref("homeDemands",Button.class).setOnAction(e->tabs.getSelectionModel().select(1));ref("homeActivity",Button.class).setOnAction(e->tabs.getSelectionModel().select(2));
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{int index=b.intValue();if(index<0)return;title.setText(labels.get(index));((ScrollPane)workspaceContainer).setVvalue(0);for(int i=0;i<navigation.size();i++){var classes=navigation.get(i).getStyleClass();classes.remove("nav-active");if(i==index)classes.add("nav-active");}});
         root.widthProperty().addListener((o,a,b)->{
-            boolean compact=b.doubleValue()<1180;settingsLabel();sidebarContainer.setPrefWidth(compact?76:228);
+            boolean compact=b.doubleValue()<1180;settingsLabel();sidebarContainer.setPrefWidth(compact?76:244);
             ref("sidebarBrand",Label.class).setText("MISSANYE");ref("sidebarBrand",Label.class).setVisible(!compact);ref("sidebarBrand",Label.class).setManaged(!compact);
-            for(String id:List.of("sidebarCaption","sidebarHelp")){var node=ref(id,Region.class);node.setVisible(!compact);node.setManaged(!compact);}
+            groupTitles();
             for(int i=0;i<navigation.size();i++)navigation.get(i).setText(compact?"":labels.get(i));
             for(var entry:Map.of("navCalendar","Calendrier paroissial","navCatalog","Types et forfaits","navTreasury","Trésorerie et factures","navTeam","Équipe et chorales","navProfile","Mon profil").entrySet()){var button=ref(entry.getKey(),Button.class);button.setText(compact?"":entry.getValue());button.setTooltip(new Tooltip(entry.getValue()));}
         });
         root.heightProperty().addListener((o,a,b)->{root.getStyleClass().remove("compact-height");if(b.doubleValue()<800)root.getStyleClass().add("compact-height");});
         var tiles=ref("summaryTiles",TilePane.class);tiles.prefTileWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(()->{double width=tiles.getWidth();int columns=width>=680?3:width>=440?2:1;return Math.max(160,Math.floor((width-(columns-1)*14-4)/columns));},tiles.widthProperty()));
         @SuppressWarnings("unchecked") ListView<Row> recent=ref("recentDemands",ListView.class);
-        recent.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(Row row,boolean empty){super.updateItem(row,empty);setText(null);setGraphic(null);if(empty||row==null)return;var reference=new Label(ScreenFormats.reference(row.data()));reference.getStyleClass().add("field-label");var intention=new Label(row.data().path("intention").asText("Intention de messe"));intention.setWrapText(true);intention.setMaxWidth(Double.MAX_VALUE);var box=new VBox(4,reference,intention);box.setMinWidth(0);box.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(100,recent.widthProperty().subtract(50)));setGraphic(box);}});
+        recent.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(Row row,boolean empty){super.updateItem(row,empty);setText(null);setGraphic(null);if(empty||row==null)return;var reference=new Label(ScreenFormats.reference(row.data()));reference.getStyleClass().add("field-label");reference.setText(ScreenFormats.faithful(row.data())+" · "+ScreenFormats.dates(row.data()));var intention=new Label(row.data().path("intention").asText("Intention de messe"));intention.getStyleClass().add("muted");intention.setMaxWidth(Double.MAX_VALUE);var text=new VBox(3,reference,intention);text.setMinWidth(0);HBox.setHgrow(text,Priority.ALWAYS);var amount=new Label(ScreenFormats.money(row.data().path("montant")));amount.setMinWidth(Region.USE_PREF_SIZE);var line=new HBox(12,text,amount);line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);String paid=ScreenFormats.state(row.data().path("statutPaiement").asText(""));if(!paid.isBlank())line.getChildren().add(badge(paid));line.setMinWidth(0);line.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(100,recent.widthProperty().subtract(50)));setGraphic(line);setAccessibleText(reference.getText()+", "+intention.getText());}});
         demandRows.addListener((javafx.collections.ListChangeListener<Row>)change->recent.getItems().setAll(demandRows.subList(0,Math.min(5,demandRows.size()))));
-        recent.setOnMouseClicked(e->{if(e.getClickCount()==2&&recent.getSelectionModel().getSelectedItem()!=null){resetDemandFilters();tabs.getSelectionModel().select(1);demands.getSelectionModel().select(recent.getSelectionModel().getSelectedItem());}});
+        recent.setOnMouseClicked(e->{if(e.getButton()==javafx.scene.input.MouseButton.PRIMARY&&onFilledCell(e.getTarget())&&recent.getSelectionModel().getSelectedItem()!=null){resetDemandFilters();tabs.getSelectionModel().select(1);demands.getSelectionModel().select(recent.getSelectionModel().getSelectedItem());}});
         recent.setOnKeyPressed(e->{if(e.getCode()==javafx.scene.input.KeyCode.ENTER&&recent.getSelectionModel().getSelectedItem()!=null){resetDemandFilters();tabs.getSelectionModel().select(1);demands.getSelectionModel().select(recent.getSelectionModel().getSelectedItem());}});
+    }
+    private static boolean onFilledCell(Object target){for(var node=target instanceof javafx.scene.Node n?n:null;node!=null;node=node.getParent())if(node instanceof ListCell<?> cell)return !cell.isEmpty();return false;}
+    /** Les intitulés de groupe disparaissent avec le menu réduit ou quand aucun de leurs boutons n'est autorisé. */
+    private void groupTitles(){
+        boolean wide=root.getWidth()>=1180;
+        showAction("sidebarManage",wide&&List.of("navCalendar","navCatalog","navTreasury","navTeam").stream().anyMatch(this::actionVisible));showAction("sidebarAccount",wide);
+    }
+    private static Label badge(String value){
+        var badge=new Label(value);badge.setMinWidth(Region.USE_PREF_SIZE);badge.getStyleClass().addAll("status-pill",Set.of("Payé","Validée","Confirmée","Terminée").contains(value)?"status-success":Set.of("À corriger","Rejetée","Annulée","Échoué").contains(value)?"status-danger":Set.of("À régler","Bloquée","À rapprocher").contains(value)?"status-warning":"status-neutral");return badge;
+    }
+    private void metric(String card,String hint,long count,String quiet,String active){
+        var classes=ref(card,Button.class).getStyleClass();classes.remove("summary-quiet");if(count==0)classes.add("summary-quiet");ref(hint,Label.class).setText(count==0?quiet:active);
     }
     private void configureTables() {
         var visibleDemands=new FilteredList<>(demandRows);
@@ -199,14 +259,22 @@ public final class WorkbenchView {
         paymentStateFilter.getItems().add(new Choice("","Tous les paiements",com.fasterxml.jackson.databind.node.NullNode.getInstance()));for(String state:List.of("NON_PAYE","EN_ATTENTE","PAYE","ECHOUE"))paymentStateFilter.getItems().add(new Choice(state,ScreenFormats.state(state),com.fasterxml.jackson.databind.node.NullNode.getInstance()));
         demandStateFilter.getSelectionModel().selectFirst();paymentStateFilter.getSelectionModel().selectFirst();
         Runnable filter=()->visibleDemands.setPredicate(row->ScreenFormats.matchesDemand(row.data(),demandSearch.getText())&&(demandStateFilter.getValue()==null||demandStateFilter.getValue().id().isEmpty()||demandStateFilter.getValue().id().equals(row.data().path("statutDemande").asText()))&&(paymentStateFilter.getValue()==null||paymentStateFilter.getValue().id().isEmpty()||paymentStateFilter.getValue().id().equals(row.data().path("statutPaiement").asText())));
-        demandSearch.textProperty().addListener((o,a,b)->filter.run());demandStateFilter.valueProperty().addListener((o,a,b)->filter.run());paymentStateFilter.valueProperty().addListener((o,a,b)->filter.run());
+        var filterChoices=List.of(demandStateFilter,paymentStateFilter);
+        Runnable result=()->{
+            boolean filtered=!demandSearch.getText().isBlank()||filterChoices.stream().anyMatch(box->box.getValue()!=null&&!box.getValue().id().isEmpty());showAction("demandReset",filtered);
+            int shown=visibleDemands.size(),total=demandRows.size();ref("demandResult",Label.class).setText(filtered?shown+" sur "+total+" demande"+(total>1?"s":""):total+" demande"+(total>1?"s":""));
+            ref("demandEmptyTitle",Label.class).setText(filtered&&total>0?"Aucune demande ne correspond":"Aucune demande pour le moment");ref("demandEmptyHint",Label.class).setText(filtered&&total>0?"Modifiez la recherche ou effacez les filtres.":"Les demandes de la paroisse apparaîtront ici.");
+        };
+        demandSearch.textProperty().addListener((o,a,b)->{filter.run();result.run();});for(var box:filterChoices)box.valueProperty().addListener((o,a,b)->{filter.run();result.run();});
+        demandRows.addListener((javafx.collections.ListChangeListener<Row>)c->result.run());ref("demandReset",Button.class).setOnAction(e->resetDemandFilters());result.run();
+        for(var pair:Map.of("demandActions",demands,"activityActions",outbox).entrySet()){showAction(pair.getKey(),false);pair.getValue().getSelectionModel().selectedItemProperty().addListener((o,a,b)->showAction(pair.getKey(),b!=null));}
         var menu=new ContextMenu();for(var source:List.of(copyCode,copyPhone,copyDetails)){var item=new MenuItem(source.getText());item.setOnAction(e->source.fire());menu.getItems().add(item);}demands.setContextMenu(menu);
         demands.setRowFactory(table->{var row=new TableRow<Row>();row.setOnContextMenuRequested(e->{if(!row.isEmpty())table.getSelectionModel().select(row.getIndex());});return row;});
         demands.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED,e->{if(e.isShortcutDown()&&e.getCode()==javafx.scene.input.KeyCode.C){copyCode.fire();e.consume();}});
         var visibleActivity=new FilteredList<>(activityRows);
         var sortedActivity=new SortedList<>(visibleActivity);sortedActivity.comparatorProperty().bind(outbox.comparatorProperty());outbox.setItems(sortedActivity);
-        queueFilter.getItems().setAll("Toutes les opérations","Brouillons","Enregistrées","Confirmées","À corriger","Bloquées");queueFilter.getSelectionModel().selectFirst();
-        queueFilter.valueProperty().addListener((o,a,b)->visibleActivity.setPredicate(row->switch(b){case "Brouillons"->"DRAFT".equals(row.data().path("state").asText());case "Enregistrées"->"PENDING".equals(row.data().path("state").asText());case "Confirmées"->"SENT".equals(row.data().path("state").asText());case "À corriger"->"REJECTED".equals(row.data().path("state").asText());case "Bloquées"->"BLOCKED".equals(row.data().path("state").asText());default->true;}));
+        queueFilter.getItems().setAll("Toutes les opérations","Brouillons","Enregistrées","Confirmées","À corriger","Bloquées","À vérifier");queueFilter.getSelectionModel().selectFirst();
+        queueFilter.valueProperty().addListener((o,a,b)->visibleActivity.setPredicate(row->switch(b){case "Brouillons"->"DRAFT".equals(row.data().path("state").asText());case "Enregistrées"->"PENDING".equals(row.data().path("state").asText());case "Confirmées"->"SENT".equals(row.data().path("state").asText());case "À corriger"->"REJECTED".equals(row.data().path("state").asText());case "Bloquées"->"BLOCKED".equals(row.data().path("state").asText());case "À vérifier"->Set.of("REJECTED","BLOCKED").contains(row.data().path("state").asText());default->true;}));
         column("demandReference",ScreenFormats::reference);
         column("demandFaithful",ScreenFormats::faithful);
         column("demandDate",d->ScreenFormats.date(d.path("datesCelebration").path(0).asText()));
@@ -223,8 +291,12 @@ public final class WorkbenchView {
             table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
             table.widthProperty().addListener((o,a,b)->table.setColumnResizePolicy(b.doubleValue()<780?TableView.UNCONSTRAINED_RESIZE_POLICY:TableView.CONSTRAINED_RESIZE_POLICY));
         }
-        demandRows.addListener((javafx.collections.ListChangeListener<Row>)c->demandCount.setText(Integer.toString(demandRows.size())));
-        activityRows.addListener((javafx.collections.ListChangeListener<Row>)c->{pendingCount.setText(Long.toString(activityRows.stream().filter(r->"PENDING".equals(r.data().path("state").asText())).count()));rejectedCount.setText(Long.toString(activityRows.stream().filter(r->Set.of("REJECTED","BLOCKED").contains(r.data().path("state").asText())).count()));});
+        demandRows.addListener((javafx.collections.ListChangeListener<Row>)c->{demandCount.setText(Integer.toString(demandRows.size()));long unpaid=demandRows.stream().filter(r->"NON_PAYE".equals(r.data().path("statutPaiement").asText())).count();ref("demandHint",Label.class).setText(unpaid==0?"Aucune demande à régler":unpaid+" à régler");});
+        ref("cardDemands",Button.class).setOnAction(e->{resetDemandFilters();tabs.getSelectionModel().select(1);});
+        ref("cardPending",Button.class).setOnAction(e->{queueFilter.setValue("Enregistrées");tabs.getSelectionModel().select(2);});
+        ref("cardReview",Button.class).setOnAction(e->{queueFilter.setValue("À vérifier");tabs.getSelectionModel().select(2);});
+        metric("cardPending","pendingHint",0,"Tout est envoyé","");metric("cardReview","reviewHint",0,"Rien à corriger","");
+        activityRows.addListener((javafx.collections.ListChangeListener<Row>)c->{pendingCount.setText(Long.toString(activityRows.stream().filter(r->"PENDING".equals(r.data().path("state").asText())).count()));rejectedCount.setText(Long.toString(activityRows.stream().filter(r->Set.of("REJECTED","BLOCKED").contains(r.data().path("state").asText())).count()));metric("cardPending","pendingHint",Long.parseLong(pendingCount.getText()),"Tout est envoyé","Envoi automatique dès que possible");metric("cardReview","reviewHint",Long.parseLong(rejectedCount.getText()),"Rien à corriger","À corriger ou à renvoyer");});
     }
     @SuppressWarnings("unchecked")
     private void column(String id,Function<JsonNode,String> text) {
@@ -232,9 +304,8 @@ public final class WorkbenchView {
         column.setCellValueFactory(cell->new ReadOnlyStringWrapper(text.apply(cell.getValue().data())));
         if(id.equals("demandAmount"))column.setComparator(Comparator.comparing(value->{String digits=value.replaceAll("[^0-9]","");return digits.isEmpty()?java.math.BigInteger.ZERO:new java.math.BigInteger(digits);}));
         if(Set.of("demandDate","demandCreated","activityDate").contains(id))column.setComparator(Comparator.comparing(value->{try{return LocalDate.parse(value,java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"));}catch(Exception e){return LocalDate.MIN;}}));
-        if(Set.of("demandPayment","demandValidation","activityState").contains(id))column.setCellFactory(c->new TableCell<>(){
-            @Override protected void updateItem(String value,boolean empty){super.updateItem(value,empty);setText(null);if(empty||value==null){setGraphic(null);return;}
-                var badge=new Label(value);badge.getStyleClass().add("status-pill");badge.getStyleClass().add(Set.of("Payé","Validée","Confirmée").contains(value)?"status-success":Set.of("À corriger","Rejetée","Annulée").contains(value)?"status-danger":"status-neutral");setGraphic(badge);
+        if(Set.of("demandPayment","demandState","demandValidation","activityState").contains(id))column.setCellFactory(c->new TableCell<>(){
+            @Override protected void updateItem(String value,boolean empty){super.updateItem(value,empty);setText(null);setGraphic(empty||value==null||value.isBlank()?null:badge(value));
             }
         });
     }
@@ -248,7 +319,8 @@ public final class WorkbenchView {
         pane.getStyleClass().add("app-dialog");dialog.setResizable(true);
         dialog.setOnShowing(e->{
             openDialogs++;
-            for(var type:pane.getButtonTypes())if(pane.lookupButton(type) instanceof Button button){if(type==ButtonType.CANCEL)button.setText("Annuler");else if(type==ButtonType.OK)button.setText("Confirmer");}
+            for(var type:pane.getButtonTypes())if(pane.lookupButton(type) instanceof Button button){ButtonBar.setButtonUniformSize(button,false);button.setMinWidth(Region.USE_PREF_SIZE);if(type==ButtonType.CANCEL)button.setText("Annuler");else if(type==ButtonType.OK)button.setText("Confirmer");
+                if(type.getButtonData()==ButtonBar.ButtonData.OK_DONE&&!button.getStyleClass().contains("danger-button")&&!button.getStyleClass().contains("primary-button"))button.getStyleClass().add("primary-button");}
 
             var screen=javafx.stage.Screen.getPrimary();var owner=dialog.getOwner();
             if(owner!=null){var screens=javafx.stage.Screen.getScreensForRectangle(owner.getX(),owner.getY(),owner.getWidth(),owner.getHeight());if(!screens.isEmpty())screen=screens.get(0);}
@@ -273,6 +345,8 @@ public final class WorkbenchView {
         });
         dialog.setOnShown(e->{
             pane.applyCss();pane.layout();
+            // Message simple : Entrée agit sur le bouton mis en avant, jamais sur une suppression.
+            if(pane.getContent()==null)pane.getButtonTypes().stream().map(pane::lookupButton).filter(b->b instanceof Button button&&button.isDefaultButton()).findFirst().ifPresent(javafx.scene.Node::requestFocus);
             var window=pane.getScene().getWindow();var screens=javafx.stage.Screen.getScreensForRectangle(window.getX(),window.getY(),window.getWidth(),window.getHeight());
             var bounds=(screens.isEmpty()?javafx.stage.Screen.getPrimary():screens.get(0)).getVisualBounds();double limit=Math.max(240,bounds.getHeight()-48);
             if(pane.getContent() instanceof ScrollPane scroll){

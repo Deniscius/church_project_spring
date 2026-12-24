@@ -13,6 +13,8 @@ public final class DesktopApplication extends Application {
     private WorkbenchController controller;
     private ApplicationLock applicationLock;
     @Override public void start(Stage stage) {
+        // Dates, calendriers et boutons en français, même si Windows est dans une autre langue : 01/12 est le 1er décembre.
+        java.util.Locale.setDefault(java.util.Locale.FRANCE);
         try {
             Path directory = Path.of(System.getProperty("missanye.dataDir", Path.of(System.getProperty("user.home"), ".missanye-desktop").toString()));
             applicationLock=ApplicationLock.acquire(directory);

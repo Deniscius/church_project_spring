@@ -14,7 +14,7 @@ public final class WindowLayout {
     }
     private static final class Sizing {
         private final Stage stage;
-        private double workspaceWidth=1120,workspaceHeight=740,workspaceX=Double.NaN,workspaceY;
+        private double workspaceWidth=1280,workspaceHeight=800,workspaceX=Double.NaN,workspaceY;
         private boolean maximized,wasOpen;
         Sizing(Stage stage){this.stage=stage;}
         void apply(boolean open){

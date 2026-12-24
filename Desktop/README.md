@@ -102,7 +102,7 @@ Aucune clé Neon ou SasPay ne doit être ajoutée à ce fichier.
 
 ### Configuration de la paroisse sur le poste
 
-**Activer / configurer ce poste** vérifie l’API et les identifiants du compte,
+**Activer ce poste** vérifie l’API et les identifiants du compte,
 puis propose uniquement les paroisses autorisées et actives. Le choix est
 enregistré sans mot de passe ni cookie.
 Le profil peut être inclus dans l'installateur avec `-DeploymentFile` : voir
@@ -120,7 +120,7 @@ remplir les coordonnées ainsi que l'intention. Pour un forfait multi-célébrat
 ajouter les dates supplémentaires avec le calendrier ; le nombre total doit
 correspondre au forfait. Une date peut être retirée depuis la liste. Par défaut, un même horaire
 ou une même heure personnalisée est utilisé pour ces dates. Le bouton
-**Configurer chaque date et horaire** permet de choisir des créneaux distincts. Le serveur revalide
+**Choisir l’horaire de chaque date** permet de choisir des créneaux distincts. Le serveur revalide
 les jours, délais, tarifs et disponibilités à l'envoi.
 
 Sauvegarder crée un brouillon chiffré, même si des champs ne sont pas encore
@@ -150,7 +150,7 @@ Un conflit d'encaissement ne doit pas être rejoué
 aveuglément : actualiser le serveur et rapprocher la caisse avant de décider.
 Une session expirée arrête l'envoi et exige une reconnexion. Un refus de droits
 sur une opération la marque **Bloquée** sans interrompre les autres. Après
-rétablissement des accès, **Réexaminer l’opération** conserve son identifiant
+rétablissement des accès, **Réessayer l’envoi** conserve son identifiant
 initial ; une opération bloquée ne doit pas être recopiée comme un nouvel
 encaissement.
 
@@ -167,7 +167,7 @@ sur le serveur. Elle ne modifie pas les brouillons ni la file locale.
 ## Modifier les demandes serveur
 
 Dans **Demandes et paiements**, sélectionner une demande puis utiliser
-**Corriger l'intention**, **Valider / rejeter** ou **Supprimer la demande**,
+**Corriger l'intention**, **Valider ou rejeter** ou **Supprimer la demande**,
 selon les permissions du compte. Ces opérations peuvent être mises en attente
 hors ligne. Elles portent la version serveur consultée ; si le web ou un autre
 poste modifie la demande entre-temps, le serveur rejette la commande et conserve

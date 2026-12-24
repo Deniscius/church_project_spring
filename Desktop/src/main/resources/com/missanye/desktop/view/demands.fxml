@@ -5,8 +5,8 @@
   <VBox spacing="14">
     <VBox spacing="5"><Label text="Demandes de messes" styleClass="section-title"/><Label text="Consultez les intentions et suivez leur règlement." wrapText="true" minHeight="-Infinity" styleClass="muted"/></VBox>
 
-    <FlowPane hgap="10" vgap="8"><Label text="État de la demande"/><ComboBox fx:id="demandStateFilter" prefWidth="180"/><Label text="Paiement"/><ComboBox fx:id="paymentStateFilter" prefWidth="160"/></FlowPane>
-    <TextField fx:id="demandSearch" promptText="Rechercher un téléphone, un code, un nom, une intention…" prefWidth="310" maxWidth="Infinity"/>
+    <TextField fx:id="demandSearch" promptText="Rechercher un téléphone, un code, un nom, une intention…" prefWidth="310" maxWidth="Infinity" accessibleText="Rechercher une demande"/>
+    <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT"><Label text="État"/><ComboBox fx:id="demandStateFilter" prefWidth="170"/><Label text="Paiement"/><ComboBox fx:id="paymentStateFilter" prefWidth="210"/><Button fx:id="demandReset" text="Effacer les filtres" visible="false" managed="false" styleClass="link-button"/><Label fx:id="demandResult" styleClass="muted"/><Button fx:id="printIntention" text="Imprimer les intentions du jour" styleClass="secondary-button"/></FlowPane>
   </VBox>
   <TableView fx:id="demands" minHeight="120" prefHeight="240" VBox.vgrow="ALWAYS" styleClass="data-table">
     <columns>
@@ -15,14 +15,15 @@
       <TableColumn fx:id="demandDate" minWidth="100" text="Célébration" prefWidth="110"/>
       <TableColumn fx:id="demandAmount" minWidth="100" text="Montant" prefWidth="120"/>
       <TableColumn fx:id="demandPayment" minWidth="100" text="Paiement" prefWidth="120"/>
-      <TableColumn fx:id="demandState" minWidth="100" text="État de la demande" prefWidth="120"/>
-      <TableColumn fx:id="demandCreated" minWidth="100" text="Date de dépôt" prefWidth="110"/>
+      <TableColumn fx:id="demandState" minWidth="100" text="État" prefWidth="120"/>
+      <TableColumn fx:id="demandCreated" minWidth="100" text="Déposée le" prefWidth="110"/>
       <TableColumn fx:id="demandValidation" minWidth="100" text="Validation" prefWidth="110"/>
     </columns>
-    <placeholder><VBox alignment="CENTER" spacing="8"><Label text="Aucune demande à afficher" styleClass="empty-title"/><Label text="Actualisez la liste ou ajustez votre recherche." styleClass="muted"/></VBox></placeholder>
+    <placeholder><VBox alignment="CENTER" spacing="8"><Label fx:id="demandEmptyTitle" text="Aucune demande à afficher" styleClass="empty-title"/><Label fx:id="demandEmptyHint" text="Les demandes de la paroisse apparaîtront ici." styleClass="muted"/></VBox></placeholder>
   </TableView>
   <VBox spacing="6" styleClass="selection-panel"><Label text="LA DEMANDE SÉLECTIONNÉE" styleClass="eyebrow"/><Label fx:id="detail" maxWidth="Infinity" minHeight="-Infinity" text="Sélectionnez une demande pour consulter son intention et agir." wrapText="true"/></VBox>
-  <FlowPane hgap="8" vgap="8"><Button fx:id="cash" text="Encaisser en espèces" styleClass="primary-button"/><Button fx:id="printIntention" text="Feuille d’intentions du jour" styleClass="secondary-button"/><MenuButton fx:id="copyActions" text="Copier"><items><MenuItem fx:id="copyCode" text="Code de suivi"/><MenuItem fx:id="copyPhone" text="Téléphone du fidèle"/><MenuItem fx:id="copyDetails" text="Détails de la demande"/></items></MenuButton><Button fx:id="receipt" text="Imprimer / exporter le reçu" styleClass="secondary-button"/><Button fx:id="checkout" text="Paiement en ligne"/><Button fx:id="reconcile" text="Vérifier le règlement"/></FlowPane>
-  <FlowPane hgap="8" vgap="8"><Button fx:id="correct" text="Corriger l'intention"/><Button fx:id="validate" text="Valider / rejeter"/><Button fx:id="remove" text="Supprimer la demande" styleClass="danger-button"/></FlowPane>
-  <Label text="Retrouvez chaque demande avec son code de suivi." wrapText="true" minHeight="-Infinity" styleClass="help-text"/>
+  <VBox fx:id="demandActions" spacing="6" visible="false" managed="false">
+    <Label fx:id="actionHint" visible="false" managed="false" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="muted"/>
+    <FlowPane hgap="8" vgap="8"><Button fx:id="cash" text="Encaisser en espèces" styleClass="primary-button"/><Button fx:id="validate" text="Valider ou rejeter" styleClass="secondary-button"/><Button fx:id="receipt" text="Enregistrer le reçu (PDF)" styleClass="secondary-button"/><Button fx:id="correct" text="Corriger l'intention" styleClass="secondary-button"/><MenuButton fx:id="copyActions" text="Copier"><items><MenuItem fx:id="copyCode" text="Code de suivi"/><MenuItem fx:id="copyPhone" text="Téléphone du fidèle"/><MenuItem fx:id="copyDetails" text="Détails de la demande"/></items></MenuButton><Button fx:id="checkout" text="Paiement en ligne"/><Button fx:id="reconcile" text="Vérifier le règlement"/><Button fx:id="remove" text="Supprimer la demande" styleClass="danger-button"/></FlowPane>
+  </VBox>
 </VBox>

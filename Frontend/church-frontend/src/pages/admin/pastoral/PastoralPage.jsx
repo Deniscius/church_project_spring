@@ -6,6 +6,7 @@ import { PERMISSIONS } from '../../../constants/roles';
 import { pastoralRequest } from '../../../services/pastoral.service';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
+import AppDialog from '../../../components/ui/AppDialog';
 import AppCard from '../../../components/ui/AppCard';
 import PageHeader from '../../../components/ui/PageHeader';
 import './pastoral.css';
@@ -14,6 +15,7 @@ const STRUCTURES = { CPP: 'CPP', CPAE: 'CPAE', COMMISSION: 'Commission', ASSOCIA
 const FREQUENCIES = { ONCE: 'Une seule fois', WEEKLY: 'Chaque semaine', MONTHLY_DATE: 'Même jour du mois', FIRST_WEEKDAY: 'Premier jour choisi du mois', LAST_WEEKDAY: 'Dernier jour choisi du mois' };
 const DAYS = { MONDAY: 'Lundi', TUESDAY: 'Mardi', WEDNESDAY: 'Mercredi', THURSDAY: 'Jeudi', FRIDAY: 'Vendredi', SATURDAY: 'Samedi', SUNDAY: 'Dimanche' };
 const STATES = { DRAFT: 'Brouillon', CONFIRMED: 'Confirmé', CANCELLED: 'Annulé' };
+const day = value => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR') : null;
 const TABS = { ACTIVITY: ['activities', 'Activités'], PERSON: ['people', 'Personnes'], STRUCTURE: ['structures', 'Structures'], MANDATE: ['mandates', 'Mandats'], YEAR: ['years', 'Années pastorales'] };
 function Field({ label, children }) { const id = React.useId(); return <div className="pastoral-field"><label htmlFor={id}>{label}</label>{React.cloneElement(children, { id })}</div>; }
 function Choices({ values }) { return Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>); }
@@ -23,15 +25,17 @@ function blank(kind) {
 function Editor({ kind, initial, data, close, save, busy, imported }) {
   const [values, setValues] = useState(() => initial?.values || blank(kind));
   const [operationId] = useState(() => crypto.randomUUID());
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [entityId] = useState(() => initial?.id || crypto.randomUUID());
   const change = (key, value) => setValues(old => ({ ...old, [key]: value }));
   function text(key, label, type = 'text', required = false, maxLength = 150) { return <Field label={label}><AppInput type={type} required={required} maxLength={maxLength} value={values[key] ?? ''} onChange={e => change(key, e.target.value || (required ? '' : null))} /></Field>; }
   function select(key, label, options, required = true) { return <Field label={label}><select className="input" required={required} value={values[key] ?? ''} disabled={key === 'kind' && kind === 'PERSON' && Boolean(initial?.id)} onChange={e => change(key, e.target.value || null)}><option value="">Choisir</option><Choices values={options} /></select></Field>; }
   const refs = field => Object.fromEntries(data[field].map(r => [r.id, field === 'years' ? `${r.values.name} · ${r.values.zone}` : r.values.name || r.values.title]));
   const duplicate = ['PERSON', 'STRUCTURE'].includes(kind) && data[TABS[kind][0]].some(r => r.id !== initial?.id && r.values.name.trim().toLocaleLowerCase('fr') === values.name?.trim().toLocaleLowerCase('fr'));
+  const submit = () => save({ operationId, entityId, kind, version: initial?.version ?? 0, values }, close, imported);
   return <AppCard><h2>{imported ? 'Vérifier la fiche issue du document' : initial?.id ? 'Modifier la fiche' : 'Nouvelle fiche'}</h2>
     {imported && <p>Le texte extrait est une proposition. Complétez les références et les dates ; aucune publication n’est automatique.</p>}
-    <form onSubmit={e => { e.preventDefault(); if (duplicate && !window.confirm('Une fiche porte déjà ce nom. Vérifiez qu’il s’agit bien d’une autre personne ou structure. Créer malgré ce nom identique ?')) return; save({ operationId, entityId, kind, version: initial?.version ?? 0, values }, close, imported); }}>
+    <form onSubmit={e => { e.preventDefault(); if (duplicate) setConfirmDuplicate(true); else submit(); }}>
       <div className="pastoral-grid">
         {kind === 'STRUCTURE' && <>{text('name', 'Nom de la structure', 'text', true)}{select('kind', 'Type de structure', STRUCTURES)}{values.kind === 'CHOIR' && select('choirId', 'Chorale existante (facultative)', Object.fromEntries(data.choirs.map(c => [c.id, c.name])), false)}<Field label="Structure active"><input type="checkbox" checked={values.active} onChange={e => change('active', e.target.checked)} /></Field><p>Une chorale existante doit être rattachée par son identifiant, sans fusion par nom. Le registre Chorales conserve son nom officiel.</p></>}
         {kind === 'PERSON' && <>{text('name', 'Nom complet', 'text', true)}{select('kind', 'Type de personne ou de groupe', { PERSON: 'Personne', PRIEST: 'Prêtre', GROUP: 'Groupe' })}{data.contactsVisible && <>{text('email', 'E-mail privé', 'email', false, 200)}{text('phone', 'Téléphone privé', 'tel', false, 40)}</>}<p>Les responsabilités pastorales n’accordent aucun accès informatique ni service liturgique automatiquement.</p></>}
@@ -42,6 +46,9 @@ function Editor({ kind, initial, data, close, save, busy, imported }) {
       {duplicate && <p role="status" className="pastoral-warning">Un nom identique existe déjà. Comparez les fiches avant de créer un doublon.</p>}
       <div className="pastoral-actions"><AppButton type="submit" disabled={busy}>Enregistrer {kind === 'ACTIVITY' ? 'le brouillon' : 'la fiche'}</AppButton><AppButton variant="secondary" onClick={close}>Fermer</AppButton></div>
     </form>
+    <AppDialog open={confirmDuplicate} title="Ce nom existe déjà" confirmLabel="Enregistrer quand même" cancelLabel="Vérifier" onCancel={() => setConfirmDuplicate(false)} onConfirm={() => { setConfirmDuplicate(false); submit(); }}>
+      <p style={{ margin: 0 }}>Une autre fiche s’appelle « {values.name} ». Enregistrez seulement s’il s’agit bien d’une autre personne ou structure.</p>
+    </AppDialog>
   </AppCard>;
 }
 function WordPreview({ parishId, onTextSelected }) {
@@ -72,23 +79,23 @@ function Workspace({ parishId, month }) {
   }
   return <>
     <div className="pastoral-tabs" role="group" aria-label="Rubriques pastorales">{Object.entries(TABS).map(([key, [field, label]]) => <button key={key} aria-pressed={kind === key} onClick={() => { setKind(key); setEditor(null); setSearch(''); }}>{label}<span>{data[field].length}</span></button>)}</div>
-    <div className="pastoral-actions"><Field label="Rechercher dans la rubrique"><AppInput type="search" value={search} onChange={e => setSearch(e.target.value)} /></Field>{manage && <AppButton onClick={() => setEditor({ kind, initial: null })}>Ajouter</AppButton>}<AppButton variant="secondary" onClick={exportCsv}>Exporter CSV sans coordonnées</AppButton>{manage && <AppButton variant="secondary" onClick={() => setShowImport(v => !v)}>Import Word assisté</AppButton>}</div>
+    <div className="pastoral-actions"><Field label="Rechercher dans la rubrique"><AppInput type="search" value={search} onChange={e => setSearch(e.target.value)} /></Field>{manage && <AppButton onClick={() => setEditor({ kind, initial: null })}>Ajouter</AppButton>}<AppButton variant="secondary" onClick={exportCsv}>Exporter (Excel, sans coordonnées)</AppButton>{manage && <AppButton variant="secondary" onClick={() => setShowImport(v => !v)}>Reprendre un document Word</AppButton>}</div>
     {error && <p role="alert" className="pastoral-warning">{error}</p>}{notice && <p role="status">{notice}</p>}
     {showImport && <WordPreview parishId={parishId} onTextSelected={value => { if (!['PERSON', 'STRUCTURE', 'ACTIVITY'].includes(kind)) { setError('Choisissez Personnes, Structures ou Activités pour préparer cette reprise.'); return; } const values = { ...blank(kind), [kind === 'ACTIVITY' ? 'title' : 'name']: value }; setEditor({ kind, initial: { values }, imported: true, key: crypto.randomUUID() }); }} />}
     {editor && <Editor key={editor.key || editor.initial?.id || `${editor.kind}-new`} kind={editor.kind} initial={editor.initial} imported={editor.imported} data={data} save={save} busy={busy} close={() => setEditor(null)} />}
-    {kind === 'ACTIVITY' && <AppCard><h2>Agenda du mois</h2><div className="pastoral-agenda">{data.occurrences.length ? data.occurrences.map((o, i) => <div key={`${o.activityId}-${i}`}><time>{o.date}</time><strong>{o.title}</strong><span>{o.startsAt?.slice(11, 16) || 'Heure à préciser'}{o.endsAt && o.endsAt.slice(0, 10) !== o.date ? ` — ${o.endsAt.slice(0, 10)}` : ''} · {o.place}</span><small>{o.timing} · {STATES[o.state]}</small></div>) : <p>Aucune occurrence datée sur ce mois.</p>}</div></AppCard>}
+    {kind === 'ACTIVITY' && <AppCard><h2>Agenda du mois</h2><div className="pastoral-agenda">{data.occurrences.length ? data.occurrences.map((o, i) => <div key={`${o.activityId}-${i}`}><time dateTime={o.date}>{day(o.date)}</time><strong>{o.title}</strong><span>{o.startsAt?.slice(11, 16) || 'Heure à préciser'}{o.endsAt && o.endsAt.slice(0, 10) !== o.date ? ` — ${day(o.endsAt)}` : ''} · {o.place}</span><small>{o.timing} · {STATES[o.state]}</small></div>) : <p>Rien de prévu ce mois-ci.</p>}</div></AppCard>}
     <div className="pastoral-cards">{rows.filter(r => JSON.stringify(r.values).toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))).map(row => { const v = row.values; return <AppCard key={row.id}><h2>{v.name || v.title || v.responsibility}</h2>
       {kind === 'STRUCTURE' && <p>{STRUCTURES[v.kind]} · {v.active ? 'Active' : 'Archivée'}</p>}
       {kind === 'PERSON' && <><p>{({ PRIEST: 'Prêtre', PERSON: 'Personne', GROUP: 'Groupe' })[v.kind]}</p>{data.contactsVisible && <p>{v.email || 'E-mail non renseigné'}<br />{v.phone || 'Téléphone non renseigné'}</p>}</>}
-      {kind === 'MANDATE' && <p>{name(data.people, v.participantId)} · {name(data.structures, v.structureId)}<br />Du {v.startsOn} au {v.endsOn || 'terme non fixé'}</p>}
-      {kind === 'YEAR' && <p>{v.startsOn} — {v.endsOn}<br />{v.zone}</p>}
-      {kind === 'ACTIVITY' && <p>{STATES[v.state]} · {v.startsOn || 'Date à fixer'}{v.endsOn ? ` — ${v.endsOn}` : ''}<br />{FREQUENCIES[v.frequency]} · {v.place}</p>}
+      {kind === 'MANDATE' && <p>{name(data.people, v.participantId)} · {name(data.structures, v.structureId)}<br />{v.endsOn ? `Du ${day(v.startsOn)} au ${day(v.endsOn)}` : `Depuis le ${day(v.startsOn)}`}</p>}
+      {kind === 'YEAR' && <p>Du {day(v.startsOn)} au {day(v.endsOn)}</p>}
+      {kind === 'ACTIVITY' && <p>{STATES[v.state]} · {day(v.startsOn) || 'Date à fixer'}{v.endsOn ? ` — ${day(v.endsOn)}` : ''}<br />{FREQUENCIES[v.frequency]} · {v.place}</p>}
       <div className="pastoral-actions">{manage && (kind !== 'ACTIVITY' || v.state === 'DRAFT') && <AppButton variant="secondary" disabled={busy} onClick={() => setEditor({ kind, initial: row })}>Modifier</AppButton>}{publish && kind === 'ACTIVITY' && Object.keys(STATES).filter(s => s !== v.state).map(s => <AppButton key={s} variant="secondary" disabled={busy || (s === 'CONFIRMED' && !v.startsOn)} onClick={() => transition(row, s)}>{({ DRAFT: 'Repasser en brouillon', CONFIRMED: 'Confirmer en ligne', CANCELLED: 'Annuler' })[s]}</AppButton>)}</div>
     </AppCard>; })}</div>
-    {!rows.length && <AppCard><h2>Commencez votre {TABS[kind][1].toLowerCase()}</h2><p>Ajoutez des fiches réelles ou préparez une reprise depuis vos documents, sans inventer de dates ou de responsables.</p></AppCard>}
+    {!rows.length && <AppCard><h2>{TABS[kind][1]} : rien pour l’instant</h2><p>Ajoutez une première fiche, ou reprenez un document Word existant.</p></AppCard>}
   </>;
 }
 export default function PastoralPage() {
   const { activeParish } = useTenant();const [month, setMonth] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' }).slice(0, 7));
-  return <div className="pastoral-page"><PageHeader title="Vie pastorale" subtitle="Les personnes, les équipes et les rendez-vous de votre paroisse." /><p>Actualisation toutes les 30 secondes. Vos formulaires en cours restent ouverts. Les coordonnées sont privées.</p><Field label="Mois de l’agenda"><AppInput type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></Field>{activeParish?.id ? <Workspace key={`${activeParish.id}-${month}`} parishId={activeParish.id} month={month} /> : <p>Sélectionnez une paroisse.</p>}</div>;
+  return <div className="pastoral-page"><PageHeader title="Vie pastorale" subtitle="Les personnes, les équipes et les rendez-vous de votre paroisse." /><Field label="Mois de l’agenda"><AppInput type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value); }} /></Field>{activeParish?.id ? <Workspace key={`${activeParish.id}-${month}`} parishId={activeParish.id} month={month} /> : <p>Sélectionnez une paroisse.</p>}</div>;
 }

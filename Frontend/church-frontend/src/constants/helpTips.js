@@ -36,13 +36,13 @@ export const HELP = {
     paroisse: 'Tapez le nom de la paroisse. Si elle n’apparaît pas, utilisez la saisie manuelle.',
     adresse: 'Indiquez le lieu précis (quartier, rue, ville) pour localiser la paroisse.',
     telephone: 'Choisissez le pays, puis le numéro national sans l’indicatif.',
-    emailParoisse: 'Optionnel. Adresse de contact de la paroisse (secrétariat). Ce n’est pas l’adresse qui reçoit le code OTP.',
-    adminEmail: 'Obligatoire. Adresse personnelle de l’administrateur : le code OTP et les identifiants y sont envoyés.',
+    emailParoisse: 'Facultatif. Adresse de contact du secrétariat. Le code de vérification n’est pas envoyé ici.',
+    adminEmail: 'Obligatoire. Adresse personnelle de l’administrateur : le code à 6 chiffres et les identifiants y sont envoyés.',
     documents: 'Scannez ou photographiez le mandat du curé et la pièce d’identité du premier administrateur (PDF, JPEG ou PNG, max 5 Mo).',
     otp: 'Le code à 6 chiffres part uniquement vers l’e-mail personnel de l’administrateur (pas l’e-mail paroisse). Après validation, Missanye génère vos identifiants de connexion.',
   },
   admin: {
     recu: 'Personnalisez le reçu PDF (logo et téléphone). Le document tient sur une page A4 avec les informations essentielles : code de suivi, intention, célébration et paiement.',
-    tresorerie: 'Le solde en ligne correspond aux intentions payées via la plateforme, distinct de la caisse espèces locale.',
+    tresorerie: 'Les espèces restent au secrétariat. L’argent payé en ligne est gardé pour vous : vous demandez son virement ici.',
   },
 };

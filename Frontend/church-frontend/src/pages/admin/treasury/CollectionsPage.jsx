@@ -7,12 +7,15 @@ import { collectionRequest } from '../../../services/collections.service';
 import { liturgyRequest } from '../../../services/liturgy.service';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
+import AppDialog from '../../../components/ui/AppDialog';
 import AppCard from '../../../components/ui/AppCard';
 import PageHeader from '../../../components/ui/PageHeader';
 import './collections.css';
 
 const STATUS = { DRAFT: 'Brouillon', SUBMITTED: 'À valider', VALIDATED: 'Validé', CANCELLED: 'Annulé' };
 const money = value => value == null ? 'À renseigner' : `${new Intl.NumberFormat('fr-FR').format(value)} F CFA`;
+const monthLabel = value => new Date(`${value.slice(0, 7)}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+const dayLabel = value => new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR');
 function Field({ label, children }) { const id = useId(); return <div className="collection-field"><label htmlFor={id}>{label}</label>{React.cloneElement(children, { id })}</div>; }
 const blankLine = () => ({ categoryCode: 'FIRST', amount: '', eventId: '', celebrationTime: '', place: '' });
 function Editor({ initial, categories, save, close, busy, events, defaultDate }) {
@@ -46,7 +49,7 @@ function Register({ parishId, month }) {
   const write = has(PERMISSIONS.COLLECTION_WRITE), validate = has(PERMISSIONS.COLLECTION_VALIDATE), closeMonth = has(PERMISSIONS.COLLECTION_CLOSE);
   const [page, setPage] = useState(0), [editor, setEditor] = useState(undefined), [action, setAction] = useState(null);
   const [reason, setReason] = useState(''), [postedOn, setPostedOn] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' }));
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [annual, setAnnual] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [annual, setAnnual] = useState(false), [closing, setClosing] = useState(false);
   const first = `${month}-01`, last = `${month}-${new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate()}`;
   const [reportFrom, setReportFrom] = useState(`${month.slice(0, 4)}-01-01`);
   const [reportTo, setReportTo] = useState(`${month.slice(0, 4)}-12-31`);
@@ -70,16 +73,20 @@ function Register({ parishId, month }) {
   if (listing.error) return <div role="alert"><p>{listing.error.message}</p><AppButton onClick={() => listing.refetch()}>Réessayer</AppButton></div>;
   const { entries, total, categories, closed } = listing.data;
   return <>
-    <div className="collection-summary"><span>Mois {closed ? 'clôturé' : 'ouvert'}</span><strong>{total} comptage(s)</strong><strong>Total validé du rapport : {report.data ? money(report.data.total) : 'Chargement…'}</strong></div>
-    <p>Les recettes locales sont distinctes des paiements et reversements SasPay. Actualisation toutes les 30 secondes ; votre saisie en cours est conservée.</p>
-    <div className="collection-actions"><AppButton variant="secondary" onClick={refresh}>Actualiser</AppButton>{write && !closed && <AppButton onClick={() => { setEditor(null); setError(''); }}>Nouveau comptage</AppButton>}{closeMonth && !closed && <AppButton variant="secondary" disabled={busy} onClick={() => { if (window.confirm('Clôturer ce mois ? Les comptages devront être validés ou annulés. Cette clôture est définitive.')) save(`/cloture?month=${first}`, 'POST'); }}>Clôturer le mois</AppButton>}</div>
+    <div className="collection-summary"><span>Mois {closed ? 'clôturé' : 'ouvert'}</span><strong>{total} comptage{total > 1 ? 's' : ''}</strong><strong>Total validé du rapport : {report.data ? money(report.data.total) : 'Chargement…'}</strong></div>
+    <p>Ces recettes en espèces sont distinctes des paiements en ligne.</p>
+    <div className="collection-actions"><AppButton variant="secondary" onClick={refresh}>Actualiser</AppButton>{write && !closed && <AppButton onClick={() => { setEditor(null); setError(''); }}>Nouveau comptage</AppButton>}{closeMonth && !closed && <AppButton variant="secondary" disabled={busy} onClick={() => setClosing(true)}>Clôturer le mois</AppButton>}</div>
+    <AppDialog open={closing} title="Clôturer le mois" confirmLabel="Clôturer définitivement" danger busy={busy} onCancel={() => setClosing(false)}
+      onConfirm={async () => { await save(`/cloture?month=${first}`, 'POST'); setClosing(false); }}>
+      <p style={{ margin: 0 }}>Clôturer {monthLabel(month)} ? Tous les comptages doivent être validés ou annulés. Cette action est définitive : plus aucune saisie ne sera possible sur ce mois.</p>
+    </AppDialog>
     {error && <p className="collection-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {editor !== undefined && <Editor key={editor?.id || 'new'} initial={editor} categories={categories} busy={busy} save={save} close={() => setEditor(undefined)} events={liturgy.data?.events || []} defaultDate={month === postedOn.slice(0, 7) ? postedOn : first} />}
     {action && <AppCard><h2>{action.type === 'contre-ecriture' ? 'Préparer une contre-écriture' : 'Confirmer le contrôle du comptage'}</h2><p>{action.entry.title} · {money(action.entry.computedTotal)}</p><form onSubmit={e => { e.preventDefault(); save(`/${action.entry.id}/${action.type}`, 'POST', action.type === 'contre-ecriture' ? { operationId: action.operationId, postedOn, reason } : { version: action.entry.version, reason }, () => { setAction(null); setReason(''); }); }}>
       {action.type === 'contre-ecriture' && <><p>Les lignes opposées seront soumises à une autre personne. Saisissez ensuite le comptage correct séparément.</p><Field label="Date de comptabilisation"><AppInput type="date" required value={postedOn} onChange={e => setPostedOn(e.target.value)} /></Field></>}
       <Field label="Motif du contrôle ou de la correction"><AppInput required maxLength={250} value={reason} onChange={e => setReason(e.target.value)} /></Field><div className="collection-actions"><AppButton type="submit" disabled={busy}>Confirmer</AppButton><AppButton variant="secondary" onClick={() => setAction(null)}>Fermer</AppButton></div>
     </form></AppCard>}
-    <div className="collection-entries">{entries.length === 0 && <AppCard><h2>Aucun comptage ce mois-ci</h2><p>Commencez par saisir un comptage réel, sans recopier les totaux non rapprochés des documents Word.</p></AppCard>}{entries.map(entry => <AppCard key={entry.id}>
+    <div className="collection-entries">{entries.length === 0 && <AppCard><h2>Aucun comptage ce mois-ci</h2><p>Commencez par saisir le premier comptage du mois.</p></AppCard>}{entries.map(entry => <AppCard key={entry.id}>
       <div className="collection-heading"><div><span className={`collection-state collection-state-${entry.status.toLowerCase()}`}>{STATUS[entry.status]}</span><h2>{entry.title}</h2><p>{new Date(`${entry.collectedOn}T12:00:00`).toLocaleDateString('fr-FR')}{entry.reversalOf ? ' · Contre-écriture' : ''}</p></div><strong>{money(entry.computedTotal)}</strong></div>
       <ul>{entry.lines.map((line, i) => <li key={i}>{categories.find(c => c.code === line.categoryCode)?.label || line.categoryCode} · {line.celebrationTime?.slice(0, 5) || 'Sans horaire'} · {line.place} : <strong>{money(line.amount)}</strong></li>)}</ul>
       <p>Total physique : {money(entry.declaredTotal)}{entry.complete && entry.declaredTotal != null ? ` · Écart : ${money(entry.declaredTotal - entry.computedTotal)}` : ' · Comptage incomplet'}</p>
@@ -88,10 +95,10 @@ function Register({ parishId, month }) {
         {[...(write && !closed && entry.status === 'DRAFT' ? ['soumettre'] : []), ...(validate && !closed && entry.status === 'SUBMITTED' ? entry.reversalOf ? ['valider'] : ['valider', 'retour'] : []), ...(write && !closed && ['DRAFT', 'SUBMITTED'].includes(entry.status) ? ['annuler'] : []), ...(write && entry.status === 'VALIDATED' && !entry.reversalOf ? ['contre-ecriture'] : [])].map(type => <AppButton key={type} variant="secondary" disabled={busy} onClick={() => { setAction({ entry, type, operationId: crypto.randomUUID() }); setReason(''); }}>{({ soumettre: 'Soumettre au contrôle', valider: 'Valider', retour: 'Renvoyer en brouillon', annuler: 'Annuler', 'contre-ecriture': 'Contre-écriture' })[type]}</AppButton>)}
       </div>
     </AppCard>)}</div>
-    <div className="collection-actions"><AppButton variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</AppButton><span>Page {page + 1} · {total} comptage(s)</span><AppButton variant="secondary" disabled={(page + 1) * 30 >= total} onClick={() => setPage(page + 1)}>Suivant</AppButton></div>
-    <AppCard><h2>Rapport des recettes validées</h2><label><input type="checkbox" checked={annual} onChange={e => setAnnual(e.target.checked)} /> Rapport annuel ou période personnalisée</label>{annual && <div className="collection-grid"><Field label="Début du rapport"><AppInput type="date" required value={reportFrom} onChange={e => { if (e.target.value) setReportFrom(e.target.value); }} /></Field><Field label="Fin du rapport"><AppInput type="date" required min={reportFrom} value={reportTo} onChange={e => { if (e.target.value) setReportTo(e.target.value); }} /></Field></div>}<p>{from} — {to} · XOF. Les brouillons et comptages soumis sont exclus des montants.</p>
-      {report.error && <p role="alert">{report.error.message}</p>}{report.data && <><p>{report.data.draftCount} brouillon(s), {report.data.submittedCount} comptage(s) en attente de validation sur cette période.</p><div className="collection-report"><table><thead><tr><th>Mois</th><th>Catégorie</th><th>Heure</th><th>Lieu</th><th>Montant validé</th></tr></thead><tbody>{report.data.rows.map((r, i) => <tr key={i}><td>{r.month}</td><td>{r.category}</td><td>{r.celebrationTime?.slice(0, 5) || '—'}</td><td>{r.place}</td><td>{money(r.total)}</td></tr>)}</tbody></table></div><p><strong>Total : {money(report.data.total)}</strong></p></>}
-      <AppButton variant="secondary" onClick={download}>Exporter le rapport CSV</AppButton>
+    {(total > 30 || page > 0) && <div className="collection-actions"><AppButton variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Précédent</AppButton><span>Page {page + 1}</span><AppButton variant="secondary" disabled={(page + 1) * 30 >= total} onClick={() => setPage(page + 1)}>Suivant</AppButton></div>}
+    <AppCard><h2>Rapport des recettes validées</h2><label><input type="checkbox" checked={annual} onChange={e => setAnnual(e.target.checked)} /> Rapport annuel ou période personnalisée</label>{annual && <div className="collection-grid"><Field label="Début du rapport"><AppInput type="date" required value={reportFrom} onChange={e => { if (e.target.value) setReportFrom(e.target.value); }} /></Field><Field label="Fin du rapport"><AppInput type="date" required min={reportFrom} value={reportTo} onChange={e => { if (e.target.value) setReportTo(e.target.value); }} /></Field></div>}<p>Du {dayLabel(from)} au {dayLabel(to)}, comptages validés uniquement.</p>
+      {report.error && <p role="alert">{report.error.message}</p>}{report.data && <><p>En attente sur cette période : {report.data.draftCount} en brouillon, {report.data.submittedCount} à valider.</p><div className="collection-report"><table><thead><tr><th>Mois</th><th>Catégorie</th><th>Heure</th><th>Lieu</th><th>Montant validé</th></tr></thead><tbody>{report.data.rows.map((r, i) => <tr key={i}><td>{/^\d{4}-\d{2}/.test(r.month) ? monthLabel(r.month) : r.month}</td><td>{r.category}</td><td>{r.celebrationTime?.slice(0, 5) || '—'}</td><td>{r.place}</td><td>{money(r.total)}</td></tr>)}</tbody></table></div><p><strong>Total : {money(report.data.total)}</strong></p></>}
+      <AppButton variant="secondary" onClick={download}>Exporter le rapport (Excel)</AppButton>
     </AppCard>
     {write && <CategoryForm busy={busy} save={save} />}
   </>;

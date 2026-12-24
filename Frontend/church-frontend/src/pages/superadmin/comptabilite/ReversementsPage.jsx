@@ -120,7 +120,7 @@ export default function ReversementsPage() {
     <div className="stack">
       <PageHeader
         title="Reversements"
-        subtitle="Les intentions payées créditent le solde de chaque paroisse. La paroisse demande son virement, le comptable l’exécute en banque puis le confirme ici."
+        subtitle="Les virements demandés par les paroisses. Faites-les en banque, puis confirmez-les ici."
         actions={(
           <button type="button" className="btn btn-secondary" onClick={load} disabled={loading}>
             {loading ? 'Actualisation…' : 'Actualiser'}

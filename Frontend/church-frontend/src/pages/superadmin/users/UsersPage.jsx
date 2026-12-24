@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../../../components/ui/PageHeader';
+import { formatRole } from '../../../utils/roleMapper';
 import AppTable from '../../../components/ui/AppTable';
 import AppBadge from '../../../components/ui/AppBadge';
 import AppDialog from '../../../components/ui/AppDialog';
@@ -11,7 +12,7 @@ import { useAuth } from '../../../hooks/useAuth';
 const columns = [
   { key: 'firstName', label: 'Prénom' },
   { key: 'lastName', label: 'Nom' },
-  { key: 'username', label: 'Username' },
+  { key: 'username', label: 'Identifiant' },
   { key: 'contact', label: 'Contact' },
   { key: 'role', label: 'Rôle' },
   { key: 'active', label: 'État' },
@@ -197,10 +198,12 @@ export default function UsersPage() {
     });
   };
 
+  const pendingRow = rows.find((row) => row.id === pendingDeactivate);
+
   return (
     <div className="stack">
       <div className="button-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <PageHeader title="Utilisateurs" subtitle="Gestion complète" />
+        <PageHeader title="Utilisateurs" subtitle="Les comptes de la plateforme et des paroisses." />
         <button
           type="button"
           className={showForm ? 'btn btn-secondary' : 'btn btn-primary'}
@@ -225,8 +228,8 @@ export default function UsersPage() {
 
           {editingId ? (
             <div className="alert alert-info" role="status">
-              Identité, coordonnées et mot de passe appartiennent au titulaire du compte : il les met
-              à jour lui-même depuis « Mon profil ». Cet écran pilote le rôle, le périmètre et l’activation.
+              La personne met à jour elle-même son nom, ses coordonnées et son mot de passe dans
+              « Mon profil ». Ici, vous réglez son rôle et l’activation du compte.
             </div>
           ) : null}
 
@@ -266,7 +269,7 @@ export default function UsersPage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="sa-user-username">Username *</label>
+              <label htmlFor="sa-user-username">Identifiant *</label>
               <input
                 id="sa-user-username"
                 className="input"
@@ -278,12 +281,12 @@ export default function UsersPage() {
                 minLength={3}
                 maxLength={100}
                 pattern="[A-Za-z0-9._-]+"
-                title="Lettres, chiffres, point, tiret et underscore uniquement"
+                title="Lettres, chiffres, point, tiret et tiret bas uniquement"
                 disabled={Boolean(editingId)}
                 readOnly={Boolean(editingId)}
               />
               {editingId ? (
-                <small className="muted">Identifiant immuable après création.</small>
+                <small className="muted">L’identifiant ne peut plus être changé.</small>
               ) : null}
             </div>
 
@@ -340,7 +343,7 @@ export default function UsersPage() {
             ) : (
               <div className="form-field">
                 <p className="muted" style={{ margin: '0.5rem 0 0' }}>
-                  Le mot de passe n’est pas modifiable depuis cet écran (sécurité plateforme).
+                  Chaque personne change son mot de passe depuis « Mon profil ».
                 </p>
               </div>
             )}
@@ -357,7 +360,7 @@ export default function UsersPage() {
               >
                 <option value="SECRETAIRE">Secrétaire</option>
                 <option value="CURE">Curé</option>
-                <option value="ADMIN">Admin Local</option>
+                <option value="ADMIN">Administrateur de paroisse</option>
                 <option
                   value="COMPTABLE"
                   disabled={Boolean(editingId) && editingIsGlobal === false}
@@ -368,7 +371,7 @@ export default function UsersPage() {
                   value="SUPER_ADMIN"
                   disabled={Boolean(editingId) && editingIsGlobal === false}
                 >
-                  Super Admin
+                  Super administrateur
                 </option>
               </select>
             </div>
@@ -395,7 +398,7 @@ export default function UsersPage() {
               checked={formData.isGlobal}
               disabled
             />
-            <span>Accès global (SUPER_ADMIN / COMPTABLE)</span>
+            <span>Accès à toute la plateforme (selon le rôle)</span>
           </label>
 
           {!formData.isGlobal && !editingId ? (
@@ -428,10 +431,10 @@ export default function UsersPage() {
                   value={formData.roleParoisse}
                   onChange={handleInputChange}
                 >
-                  <option value="ADMIN">Admin Paroisse</option>
+                  <option value="ADMIN">Administrateur</option>
                   <option value="GESTIONNAIRE">Gestionnaire</option>
                   <option value="SECRETAIRE">Secrétaire</option>
-                  <option value="CONSULTATION">Consultation</option>
+                  <option value="CONSULTATION">Consultation seule</option>
                 </select>
               </div>
             </div>
@@ -456,7 +459,7 @@ export default function UsersPage() {
 
       {loading && !error ? <p className="muted">Chargement…</p> : null}
 
-      <AppTable
+      {loading && !rows.length ? null : <AppTable
         columns={[
           ...columns,
           { key: 'actions', label: 'Actions' }
@@ -489,10 +492,11 @@ export default function UsersPage() {
         }))}
         renderCell={(row, column) => {
           if (column.key === 'active') return <AppBadge value={row.active} />;
+          if (column.key === 'role') return formatRole(row.role);
           if (column.key === 'actions') return row.actions;
           return row[column.key];
         }}
-      />
+      />}
 
       <AppDialog
         open={Boolean(pendingDeactivate)}
@@ -505,7 +509,8 @@ export default function UsersPage() {
         onConfirm={handleDelete}
       >
         <p style={{ margin: 0 }}>
-          Êtes-vous sûr de vouloir désactiver cet utilisateur ?
+          {pendingRow ? `Désactiver le compte de ${pendingRow.firstName} ${pendingRow.lastName} (${pendingRow.username}) ? ` : ''}
+          Cette personne ne pourra plus se connecter.
         </p>
       </AppDialog>
     </div>

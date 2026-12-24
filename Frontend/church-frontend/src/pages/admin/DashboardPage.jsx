@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import AppCard from '../../components/ui/AppCard';
@@ -21,6 +21,7 @@ import './DashboardPage.css';
 
 const UPCOMING_DAYS = 14;
 const PAST_DAYS = 14;
+const ROWS_SHOWN = 8;
 
 function formatProgrammeDate(iso) {
   if (!iso) return '—';
@@ -77,6 +78,68 @@ function CelebrationStatusStack({ item, includeCelebrated = false }) {
   );
 }
 
+/** Les premières célébrations, puis la suite à la demande : le tableau de bord reste court. */
+function CelebrationsTable({ items, emptyMessage, history = false }) {
+  const [all, setAll] = useState(false);
+  const visible = all ? items : items.slice(0, ROWS_SHOWN);
+  if (!items.length) return <p className="muted" style={{ margin: 0 }}>{emptyMessage}</p>;
+  return (
+    <>
+      <div className="table-card">
+        <table className="app-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Heure</th>
+              <th>Intention</th>
+              <th>Demande</th>
+              <th>Statuts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((item) => (
+              <tr key={item.demandeDatePublicId || `${item.demandePublicId}-${item.dateCelebration}-${item.heureCelebration}`}>
+                <td data-label="Date">
+                  <Link
+                    className={`dashboard-day-link${history ? ' is-history' : ''}`}
+                    to={dayProgrammeUrl(item.dateCelebration)}
+                    title="Ouvrir cette journée"
+                  >
+                    {formatProgrammeDate(item.dateCelebration)}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </td>
+                <td data-label="Heure">
+                  <strong>{item.heureCelebration ? formatParishTimeInUserZone(item.heureCelebration) : '—'}</strong>
+                </td>
+                <td data-label="Intention" className="dashboard-upcoming-intention">
+                  {item.intention || '—'}
+                </td>
+                <td data-label="Demande">
+                  <span>
+                    <Link to={`/admin/demandes/${item.demandePublicId}`}>{item.codeSuivie || 'Voir'}</Link>
+                    <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>
+                      {[item.fidele, item.typeDemandeLibelle].filter(Boolean).join(' · ') || '—'}
+                    </span>
+                  </span>
+                </td>
+                <td data-label="Statuts">
+                  <CelebrationStatusStack item={item} includeCelebrated={history} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {items.length > ROWS_SHOWN ? (
+        <button type="button" className="btn btn-secondary list-more" onClick={() => setAll((v) => !v)}>
+          {all ? 'Réduire la liste' : `Voir les ${items.length - ROWS_SHOWN} autres célébrations`}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export default function DashboardPage() {
   const { activeParish } = useTenant();
   const { data, isLoading, error } = useParishDemandeStats(activeParish?.id);
@@ -128,8 +191,8 @@ export default function DashboardPage() {
   return (
     <div className="stack">
       <PageHeader
-        title="Dashboard paroisse"
-        subtitle="Indicateurs, célébrations programmées et programme des messes de votre paroisse."
+        title="Tableau de bord"
+        subtitle="Ce qui demande votre attention et les prochaines célébrations."
       />
       {error ? <p className="text-red-600">{error.message || 'Erreur'}</p> : null}
       {isLoading ? <p className="muted">Chargement…</p> : null}
@@ -143,8 +206,8 @@ export default function DashboardPage() {
               {stats.impayeesProches > 1 ? 's' : ''} à venir
             </strong>
             <p>
-              Première célébration dans les 3 jours. Un rappel e-mail part toutes les 6 h ;
-              annulation automatique 6 h avant la messe si le paiement manque.
+              La messe a lieu dans moins de 3 jours. Sans paiement, la demande est annulée
+              automatiquement 6 h avant.
             </p>
             <div className="unpaid-alert-actions">
               <Link className="btn btn-primary btn-sm" to={`${ROUTES.REQUESTS}?paiement=NON_PAYE`}>
@@ -162,176 +225,90 @@ export default function DashboardPage() {
 
       <div className="card-grid dashboard-kpi-grid">
         <DashboardKpiCard
-          title="Demandes totales"
+          title="Toutes les demandes"
           value={stats.total}
-          subtitle="Enregistrées pour cette paroisse"
+          subtitle="Depuis le début"
           to={ROUTES.REQUESTS}
-          action="Voir toutes les demandes"
+          action="Voir la liste"
         />
         <DashboardKpiCard
           title="En attente"
           value={stats.pending}
-          subtitle="Demandes à examiner"
+          subtitle="À examiner"
           to={`${ROUTES.REQUESTS}?statut=EN_ATTENTE`}
-          action="Traiter les demandes"
+          action="Examiner"
         />
         <DashboardKpiCard
           title="Validées"
           value={stats.validated}
-          subtitle="Demandes acceptées pour célébration"
+          subtitle="Acceptées"
           to={`${ROUTES.REQUESTS}?statut=VALIDEE`}
-          action="Voir les demandes validées"
+          action="Voir la liste"
         />
         <DashboardKpiCard
-          title="Impayées proches"
+          title="Impayées urgentes"
           value={stats.impayeesProches}
-          subtitle="Célébration ≤ 3 jours"
+          subtitle="Messe sous 3 jours"
           to={`${ROUTES.PAYMENTS}?statut=NON_PAYE`}
-          action="Voir les paiements non réglés"
+          action="Voir les paiements"
         />
       </div>
 
       <AppCard
-        title={`Célébrations programmées${upcomingCelebrations.length ? ` (${upcomingCelebrations.length})` : ''}`}
-        subtitle={`${UPCOMING_DAYS} prochains jours — cliquez sur une journée pour voir et ajuster ses programmations.`}
+        title={`Prochaines célébrations${upcomingCelebrations.length ? ` (${upcomingCelebrations.length})` : ''}`}
+        subtitle={`${UPCOMING_DAYS} prochains jours. Choisissez une date pour ouvrir la journée.`}
       >
         {upcomingError ? (
           <p className="text-red-600">{upcomingError.message || 'Erreur de chargement des programmations'}</p>
         ) : null}
         {upcomingLoading ? <p className="muted">Chargement des célébrations à venir…</p> : null}
         {!upcomingLoading && !upcomingError ? (
-          <div className="table-card">
-            <table className="app-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Heure</th>
-                  <th>Demande</th>
-                  <th>Intention</th>
-                  <th>Fidèle</th>
-                  <th>Statuts</th>
-                </tr>
-              </thead>
-              <tbody>
-                {upcomingCelebrations.map((item) => (
-                  <tr key={item.demandeDatePublicId || `${item.demandePublicId}-${item.dateCelebration}-${item.heureCelebration}`}>
-                    <td data-label="Date">
-                      <Link
-                        className="dashboard-day-link"
-                        to={dayProgrammeUrl(item.dateCelebration)}
-                        title="Ouvrir les programmations de cette journée"
-                      >
-                        {formatProgrammeDate(item.dateCelebration)}
-                        <span aria-hidden="true">→</span>
-                      </Link>
-                    </td>
-                    <td data-label="Heure">
-                      <strong>{item.heureCelebration ? formatParishTimeInUserZone(item.heureCelebration) : '—'}</strong>
-                      {item.horaireLibelle ? (
-                        <span className="muted" style={{ display: 'block', fontSize: '0.82em' }}>
-                          {item.horaireLibelle}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td data-label="Demande">
-                      <Link to={`/admin/demandes/${item.demandePublicId}`}>
-                        {item.codeSuivie || 'Voir'}
-                      </Link>
-                      <span className="muted" style={{ display: 'block', fontSize: '0.82em' }}>
-                        {item.typeDemandeLibelle || '—'}
-                      </span>
-                    </td>
-                    <td data-label="Intention" className="dashboard-upcoming-intention">
-                      {item.intention || '—'}
-                    </td>
-                    <td data-label="Fidèle">{item.fidele || '—'}</td>
-                    <td data-label="Statuts">
-                      <CelebrationStatusStack item={item} />
-                    </td>
-                  </tr>
-                ))}
-                {!upcomingCelebrations.length ? (
-                  <tr>
-                    <td colSpan={6} className="muted" data-label="">
-                      Aucune célébration enregistrée sur les {UPCOMING_DAYS} prochains jours.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </AppCard>
-
-      <AppCard
-        title={`Célébrations passées${pastCelebrations.length ? ` (${pastCelebrations.length})` : ''}`}
-        subtitle={`${PAST_DAYS} derniers jours — historique des demandes dont l'heure de célébration est déjà passée.`}
-      >
-        {pastError ? (
-          <p className="text-red-600">{pastError.message || 'Erreur de chargement de l’historique'}</p>
-        ) : null}
-        {pastLoading ? <p className="muted">Chargement de l’historique…</p> : null}
-        {!pastLoading && !pastError ? (
-          <div className="table-card">
-            <table className="app-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Heure</th>
-                  <th>Demande</th>
-                  <th>Intention</th>
-                  <th>Fidèle</th>
-                  <th>Statuts</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pastCelebrations.map((item) => (
-                  <tr key={item.demandeDatePublicId || `${item.demandePublicId}-${item.dateCelebration}-${item.heureCelebration}`}>
-                    <td data-label="Date">
-                      <Link
-                        className="dashboard-day-link is-history"
-                        to={dayProgrammeUrl(item.dateCelebration)}
-                        title="Consulter l'historique de cette journée"
-                      >
-                        {formatProgrammeDate(item.dateCelebration)}
-                        <span aria-hidden="true">→</span>
-                      </Link>
-                    </td>
-                    <td data-label="Heure">
-                      {item.heureCelebration ? formatParishTimeInUserZone(item.heureCelebration) : '—'}
-                    </td>
-                    <td data-label="Demande">
-                      <Link to={`/admin/demandes/${item.demandePublicId}`}>
-                        {item.codeSuivie || 'Voir'}
-                      </Link>
-                    </td>
-                    <td data-label="Intention" className="dashboard-upcoming-intention">
-                      {item.intention || '—'}
-                    </td>
-                    <td data-label="Fidèle">{item.fidele || '—'}</td>
-                    <td data-label="Statuts">
-                      <CelebrationStatusStack item={item} includeCelebrated />
-                    </td>
-                  </tr>
-                ))}
-                {!pastCelebrations.length ? (
-                  <tr>
-                    <td colSpan={6} className="muted" data-label="">
-                      Aucune célébration passée sur les {PAST_DAYS} derniers jours.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+          <CelebrationsTable
+            items={upcomingCelebrations}
+            emptyMessage={`Aucune célébration prévue sur les ${UPCOMING_DAYS} prochains jours.`}
+          />
         ) : null}
       </AppCard>
 
       <DashboardUnpaidRequests key={activeParish?.id || 'none'} parishId={activeParish?.id} />
 
+      <AppCard title="Demandes récentes" subtitle="Les 5 derniers dépôts.">
+        <div className="table-card">
+          <table className="app-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Demandeur</th>
+                <th>Type</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((item) => (
+                <tr key={item.id}>
+                  <td data-label="Code">
+                    <Link to={`/admin/demandes/${item.id}`}>{item.trackingCode}</Link>
+                  </td>
+                  <td data-label="Demandeur">{item.applicant}</td>
+                  <td data-label="Type">{item.requestType}</td>
+                  <td data-label="Statut"><AppBadge value={item.requestStatus} /></td>
+                </tr>
+              ))}
+              {!recent.length && !isLoading ? (
+                <tr>
+                  <td colSpan={4} className="muted" data-label="">
+                    Aucune demande pour cette paroisse.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </AppCard>
+
       <AppCard
         title="Programme des messes"
-        subtitle="14 prochains jours — cliquez sur une date pour ouvrir le pilotage de la journée."
+        subtitle="14 prochains jours. Choisissez une date pour ouvrir la journée."
       >
         {programmeError ? (
           <p className="text-red-600">{programmeError.message || 'Erreur programme'}</p>
@@ -370,12 +347,8 @@ export default function DashboardPage() {
                         ))}
                       </ul>
                     </td>
-                    <td data-label="Note">
-                      {day.messeUnique ? (
-                        <span className="text-red-600">Messe unique</span>
-                      ) : (
-                        '—'
-                      )}
+                    <td data-label="Note" className={day.messeUnique ? undefined : 'is-empty'}>
+                      {day.messeUnique ? <strong>Seule messe du jour</strong> : '—'}
                     </td>
                   </tr>
                 ))}
@@ -393,38 +366,21 @@ export default function DashboardPage() {
         ) : null}
       </AppCard>
 
-      <AppCard title="Demandes récentes" subtitle="Les 5 derniers dépôts.">
-        <div className="table-card">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Demandeur</th>
-                <th>Type</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((item) => (
-                <tr key={item.id}>
-                  <td data-label="Code">
-                    <Link to={`/admin/demandes/${item.id}`}>{item.trackingCode}</Link>
-                  </td>
-                  <td data-label="Demandeur">{item.applicant}</td>
-                  <td data-label="Type">{item.requestType}</td>
-                  <td data-label="Statut">{item.requestStatus}</td>
-                </tr>
-              ))}
-              {!recent.length && !isLoading ? (
-                <tr>
-                  <td colSpan={4} className="muted" data-label="">
-                    Aucune demande pour cette paroisse.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+      <AppCard
+        title={`Célébrations passées${pastCelebrations.length ? ` (${pastCelebrations.length})` : ''}`}
+        subtitle={`${PAST_DAYS} derniers jours.`}
+      >
+        {pastError ? (
+          <p className="text-red-600">{pastError.message || 'Erreur de chargement de l’historique'}</p>
+        ) : null}
+        {pastLoading ? <p className="muted">Chargement de l’historique…</p> : null}
+        {!pastLoading && !pastError ? (
+          <CelebrationsTable
+            history
+            items={pastCelebrations}
+            emptyMessage={`Aucune célébration sur les ${PAST_DAYS} derniers jours.`}
+          />
+        ) : null}
       </AppCard>
     </div>
   );

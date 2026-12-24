@@ -271,7 +271,7 @@ export default function DailyProgrammePage() {
           : 'Pilotez les intentions enregistrées et le programme disponible pour cette date.'}
         actions={(
           <Link className="btn btn-secondary" to={ROUTES.DASHBOARD}>
-            Retour au dashboard
+            Retour au tableau de bord
           </Link>
         )}
       />

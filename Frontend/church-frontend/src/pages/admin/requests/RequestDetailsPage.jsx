@@ -88,7 +88,7 @@ export default function RequestDetailsPage() {
       await paymentService.encaisserCaisse(id);
       const updated = await requestService.getById(id);
       setRequest(updated);
-      setInfo('Encaissement espèces enregistré en caisse locale (encaisseur et horodatage tracés).');
+      setInfo('Paiement en espèces enregistré dans la caisse de la paroisse, à votre nom.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Encaissement impossible');
     } finally {
@@ -133,18 +133,18 @@ export default function RequestDetailsPage() {
   return (
     <div className="stack">
       <PageHeader
-        title="Détail d'une demande"
-        subtitle="Intention, célébration et dépôt sont présentés séparément."
+        title="Demande de messe"
+        subtitle={request ? `${request.codeSuivie} · ${applicant}` : undefined}
       />
       {loading ? <p className="muted">Chargement…</p> : null}
       {error ? <div className="alert-danger" role="alert">{error}</div> : null}
       {info ? <div className="alert-success" role="status">{info}</div> : null}
       {request?.statusDel ? (
         <div className="alert-danger" role="status">
-          Demande archivée (soft delete)
+          Demande archivée
           {request.deletedAt ? ` le ${formatDate(request.deletedAt)}` : ''}
           {request.deletedByNom ? ` par ${request.deletedByNom}` : ''}.
-          Elle reste consultable pour traçabilité.
+          Elle reste consultable pour garder une trace.
         </div>
       ) : null}
       {request ? (
@@ -234,7 +234,7 @@ export default function RequestDetailsPage() {
             </div>
           </AppCard>
 
-          <AppCard title="Statuts & facturation">
+          <AppCard title="Statut et paiement">
             <div className="info-list">
               <div className="info-row">
                 <span>Demande</span>
@@ -327,7 +327,7 @@ export default function RequestDetailsPage() {
               >
                 {!paymentAvailable
                   ? paymentUnavailableReason || 'Cette demande ne peut plus être encaissée.'
-                  : 'L’encaissement espèces reste dans la caisse de la paroisse et n’alimente pas le solde à reverser en ligne.'}
+                  : 'Les espèces restent dans la caisse de la paroisse : elles ne s’ajoutent pas au solde en ligne à reverser.'}
               </p>
             ) : null}
           </AppCard>
@@ -367,7 +367,7 @@ export default function RequestDetailsPage() {
         {request ? (
           <p style={{ margin: 0 }}>
             Encaisser {formatCurrency(Number(request.montant) || 0)} en espèces pour « {request.codeSuivie} » ?
-            Votre nom et l’horodatage seront enregistrés pour le contrôle comptable.
+            Votre nom, la date et l’heure seront enregistrés.
           </p>
         ) : null}
       </AppDialog>

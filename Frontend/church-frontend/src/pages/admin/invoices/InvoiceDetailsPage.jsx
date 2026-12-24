@@ -54,8 +54,8 @@ export default function InvoiceDetailsPage() {
   return (
     <div className="stack">
       <PageHeader
-        title={invoice?.refFacture ? `Facture ${invoice.refFacture}` : 'Détail facture'}
-        subtitle="Montant facturé, règlement de l’agrégateur et part revenant à la paroisse."
+        title={invoice?.refFacture ? `Facture ${invoice.refFacture}` : 'Facture'}
+        subtitle="Montant facturé, frais de paiement et part de la paroisse."
         actions={
           invoice?.demandePublicId ? (
             <Link className="btn btn-secondary" to={`/admin/demandes/${invoice.demandePublicId}`}>

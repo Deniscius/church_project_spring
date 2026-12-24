@@ -22,7 +22,7 @@
   --accent-light: #f7f0d8;
   --success: #166534;
   --success-light: #dcfce7;
-  --warning: #a16207;
+  --warning: #8f5606;
   --warning-light: #fef3c7;
   --danger: #b91c1c;
   --danger-light: #fee2e2;
@@ -378,7 +378,7 @@ button, input, select, textarea {
   justify-content: center;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: var(--primary-light);
   color: var(--primary);
@@ -417,7 +417,7 @@ button, input, select, textarea {
 
 .app-table th {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1056,7 +1056,7 @@ a.btn-ghost-light:focus {
 
 .unpaid-alert-date {
   font-weight: 650;
-  color: #b45309;
+  color: var(--warning);
 }
 
 .form-error-banner .alert {
@@ -1254,7 +1254,7 @@ a.btn-ghost-light:focus {
 }
 
 .brand-tag {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -2179,7 +2179,7 @@ a.btn-ghost-light:focus {
 
 .sidebar-footer-note {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: rgba(248, 250, 252, 0.42);
   letter-spacing: 0.02em;
 }
@@ -2206,7 +2206,7 @@ a.btn-ghost-light:focus {
 }
 
 .sidebar-brand-mode {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: rgba(248, 250, 252, 0.72);
   overflow: visible;
   text-overflow: unset;
@@ -2218,7 +2218,7 @@ a.btn-ghost-light:focus {
 
 .sidebar-brand-role {
   flex: 0 0 auto;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: rgba(248, 250, 252, 0.45);
@@ -2246,7 +2246,7 @@ a.btn-ghost-light:focus {
 .sidebar-section-label {
   margin: 0 10px 6px;
   padding: 0;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -2257,7 +2257,7 @@ a.btn-ghost-light:focus {
   display: inline-block;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 0.62rem !important;
+  font-size: 0.75rem !important;
   font-weight: 700;
   line-height: 1.4;
   color: #0f172a !important;
@@ -2323,7 +2323,7 @@ a.btn-ghost-light:focus {
   margin-top: 1px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2507,7 +2507,7 @@ a.btn-ghost-light:focus {
   flex: 0 0 auto;
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -3149,7 +3149,7 @@ a.btn-ghost-light:focus {
   position: absolute;
   top: 10px;
   right: 10px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3613,7 +3613,7 @@ a.btn-ghost-light:focus {
 }
 
 .home-day-tab-month {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: capitalize;
   opacity: 0.8;
@@ -3674,7 +3674,7 @@ a.btn-ghost-light:focus {
 
 .home-day-badge {
   font-family: var(--font-sans);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -4638,7 +4638,7 @@ a.btn-ghost-light:focus {
   }
 
   .form-stepper-label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.2;
   }
 
@@ -4672,15 +4672,21 @@ a.btn-ghost-light:focus {
     min-height: 48px;
   }
 
+  /* Même règle dans l’admin : le secrétariat travaille aussi sur téléphone. */
   .admin-shell .select,
   .admin-shell .input,
   .admin-shell .app-select-trigger {
-    font-size: 0.875rem;
-    min-height: var(--control-h);
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .admin-shell .textarea,
+  .dialog-panel .input,
+  .dialog-panel .select {
+    font-size: 16px;
   }
 
   .admin-shell .textarea {
-    font-size: 0.875rem;
     min-height: 5rem;
   }
 
@@ -5112,7 +5118,7 @@ button.form-stepper-button:hover .form-stepper-circle {
 }
 
 .schedules-time-day {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
@@ -5216,7 +5222,7 @@ button.form-stepper-button:hover .form-stepper-circle {
 .schedules-week.is-full-week .schedules-day-label {
   margin: 0;
   padding-top: 7px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -5490,7 +5496,7 @@ button.form-stepper-button:hover .form-stepper-circle {
 
 .inscription-stage-chip {
   flex-shrink: 0;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
@@ -5772,7 +5778,7 @@ button.form-stepper-button:hover .form-stepper-circle {
 }
 
 .formule-choice-badge {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -5857,7 +5863,7 @@ button.form-stepper-button:hover .form-stepper-circle {
 }
 
 .multi-schedule-day {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -6472,3 +6478,182 @@ button.form-stepper-button:hover .form-stepper-circle {
 .desktop-download-eyebrow { color: var(--primary); font-size: .78rem; font-weight: 700; letter-spacing: .08em; }
 .desktop-update-note { padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-alt); line-height: 1.7; }
 @media (max-width: 640px) { .desktop-download-card { flex-direction: column; } .desktop-download-card .btn { width: 100%; text-align: center; white-space: normal; } }
+
+/* ── Confort : cibles tactiles, tableaux lisibles, actions discrètes ── */
+
+/* La bulle d’aide garde sa taille visuelle ; sa zone de clic, elle, fait 32 à 44 px. */
+.help-tip-trigger { position: relative; width: 24px; height: 24px; min-width: 24px; }
+.help-tip-trigger::after { content: ""; position: absolute; inset: -4px; }
+
+.auth-text-link,
+.auth-shell nav a,
+.dashboard-day-link,
+.app-table-sort {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.linkish,
+.link-button {
+  border: 0;
+  padding: 0;
+  min-height: 28px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.alert-info:not(.alert) {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Un code, une date, une heure, un montant ou un statut se lisent d’un bloc. */
+.badge { white-space: nowrap; }
+.dashboard-day-link { white-space: nowrap; }
+.auth-shell p > a { display: inline-flex; align-items: center; min-height: 28px; }
+.linkish { text-align: left; }
+.app-table td a:not(.btn) { display: inline-flex; align-items: center; min-height: 26px; }
+.collections-page label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+
+@media (min-width: 961px) {
+  .app-table td[data-label="Code"],
+  .app-table td[data-label="Heure"],
+  .app-table td[data-label="Montant"],
+  .app-table td[data-label="Déposée le"],
+  .app-table td[data-label="Célébration"] { white-space: nowrap; }
+}
+
+/* Planning, quêtes, pastorale : mêmes titres et mêmes marges que le reste de l’admin. */
+.liturgy-page h2,
+.collections-page h2,
+.pastoral-page h2 { margin: 0 0 8px; font-size: 1.1rem; }
+
+.liturgy-page p,
+.collections-page p,
+.pastoral-page p { margin: 0 0 8px; }
+
+.liturgy-page input[type="month"],
+.collections-page input[type="month"],
+.pastoral-page input[type="month"] { max-width: 260px; }
+
+.list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.list-tools > .form-field { flex: 1 1 260px; }
+.list-tools > .filter-chips { flex: 1 1 100%; }
+
+@media (max-width: 720px) {
+  .list-tools { flex-direction: column; align-items: stretch; }
+  .list-tools > .form-field,
+  .list-tools > .filter-chips { flex: 0 0 auto; }
+}
+
+/* Dans une ligne de tableau, supprimer reste possible sans dominer l’écran. */
+.app-table .btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.app-table .btn-danger:hover:not(:disabled) {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+.app-table td .button-row { flex-wrap: nowrap; }
+
+.app-table-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 14px;
+}
+
+.filters-search { grid-column: 1 / -1; }
+
+.list-more { margin-top: 12px; }
+
+.text-prewrap { white-space: pre-wrap; }
+
+.audit-changes { margin: 8px 0 0; font-size: 0.85rem; }
+.audit-changes div { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0; }
+.audit-changes dt { font-weight: 600; }
+.audit-changes dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 960px) {
+  .admin-shell .admin-topbar { flex-wrap: nowrap; align-items: flex-start; padding-block: 6px; }
+  .admin-shell .topbar-left { flex: 1 1 0; min-width: 0; flex-wrap: wrap; }
+  .admin-shell .topbar-title-block { flex: 1 1 0; min-width: 0; min-height: 44px; }
+  .admin-shell .topbar-title { max-width: 100%; }
+  .admin-shell .topbar-parish-picker { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+  .admin-shell .topbar-parish-picker .select { min-width: 0; width: auto; flex: 1 1 0; }
+  .admin-shell .topbar-parish-picker .topbar-tenant-search { flex: 0 1 38%; width: auto; min-width: 0; }
+  /* Un seul champ dans la barre : la recherche complète est sur l’écran Paroisses. */
+  .admin-shell .topbar-parish-picker:has(.select) .topbar-tenant-search { display: none; }
+}
+
+@media (max-width: 720px) {
+  .btn,
+  .chip,
+  .back-button,
+  .nav-toggle,
+  .mobile-menu-btn,
+  .theme-toggle-trigger,
+  .sidebar-link,
+  .sidebar-close,
+  .public-header .brand,
+  .footer-links a { min-height: 44px; }
+
+  .back-button,
+  .nav-toggle,
+  .mobile-menu-btn,
+  .theme-toggle-trigger,
+  .topbar-logout,
+  .sidebar-close { min-width: 44px; }
+
+  .chip { display: inline-flex; align-items: center; }
+  .footer-links a { display: inline-flex; align-items: center; }
+  .help-tip-trigger::after { inset: -10px; }
+  .auth-text-link,
+  .auth-shell nav a,
+  .dashboard-day-link,
+  .linkish,
+  .link-button { min-height: 44px; }
+
+  /* Chiffres clés : deux par ligne, pour voir la suite sans défiler. */
+  .admin-shell .card-grid:has(.kpi) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-shell .card-grid:has(.kpi-money) { grid-template-columns: 1fr; }
+  .admin-shell .card-grid .kpi strong { font-size: 1.5rem; }
+
+  /* Fiches de tableau : compactes, sans les rubriques vides. */
+  .app-table td { padding: 6px 0; overflow-wrap: anywhere; min-width: 0; }
+  .app-table td.is-empty { display: none; }
+  .app-table tbody tr > td:last-child { border-bottom: 0; }
+  .app-table .cell-truncate { max-width: 100%; white-space: normal; }
+  .app-table td a:not(.btn),
+  .admin-shell .app-table-sort { display: inline-flex; align-items: center; min-height: 32px; }
+  .card.table-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
+  .public-header .theme-toggle-trigger,
+  .admin-topbar .theme-toggle-trigger { height: 44px; min-height: 44px; }
+
+  /* Recherche en pleine largeur, puis les filtres deux par deux. */
+  .admin-shell .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-shell .filters > :first-child,
+  .admin-shell .filters > :last-child:nth-child(even) { grid-column: 1 / -1; }
+  .admin-shell .card-grid.stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .app-table td::before { flex: 0 0 auto; max-width: 45%; text-transform: none; letter-spacing: 0; }
+  .app-table td[data-label=""]::before,
+  .app-table td[data-label="Actions"]::before { display: none; }
+  .app-table td[data-label="Actions"] .button-row { width: 100%; flex-direction: row; gap: 8px; }
+  .app-table td[data-label="Actions"] .button-row .btn { flex: 1 1 0; }
+  .app-table td[data-label="Actions"] { flex-wrap: wrap; }
+  .app-table td[data-label="Actions"] .button-row:has(> :nth-child(3)) { flex-wrap: wrap; }
+  .app-table td[data-label="Actions"] .button-row:has(> :nth-child(3)) .btn { flex: 1 1 40%; }
+}

@@ -22,7 +22,9 @@ const BADGE_LABELS = {
   REJETE: 'Rejetée',
   ANNULEE: 'Annulée',
   TERMINEE: 'Terminée',
-  SUPPRIMEE: 'Supprimée',
+  SUPPRIMEE: 'Archivée',
+  ACTIVE: 'Actif',
+  INACTIVE: 'Inactif',
 };
 
 export function badgeLabel(status) {

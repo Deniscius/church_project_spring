@@ -99,8 +99,8 @@ export default function ParishAccessPage() {
   return (
     <div className="stack">
       <PageHeader
-        title="Accès paroisses"
-        subtitle="Qui accède à quelle paroisse, avec les coordonnées permettant de joindre chaque responsable."
+        title="Accès aux paroisses"
+        subtitle="Qui peut ouvrir quelle paroisse, et comment joindre chaque responsable."
       />
 
       {error ? <div className="alert-error" role="alert">{error}</div> : null}

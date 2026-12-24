@@ -8,8 +8,15 @@ function compareValues(a, b) {
   return String(a).localeCompare(String(b), 'fr', { numeric: true, sensitivity: 'base' });
 }
 
+/** Une rubrique vide (« — ») est masquée sur mobile, où chaque ligne devient une fiche. */
+function isEmptyCell(content) {
+  if (content == null || content === '' || content === '—') return true;
+  return React.isValidElement(content) && content.props?.children === '—';
+}
+
 /**
  * Tableau fonctionnel : tri optionnel par colonne (sortable: true).
+ * Au-delà de `pageSize` lignes, la suite s’affiche à la demande.
  */
 export default function AppTable({
   columns = [],
@@ -21,7 +28,9 @@ export default function AppTable({
   rowClassName,
   defaultSortKey = null,
   defaultSortDir = 'asc',
+  pageSize = 50,
 }) {
+  const [shown, setShown] = useState(pageSize);
   const [sortKey, setSortKey] = useState(defaultSortKey);
   const [sortDir, setSortDir] = useState(defaultSortDir);
 
@@ -41,6 +50,9 @@ export default function AppTable({
     });
     return sortDir === 'desc' ? sorted.reverse() : sorted;
   }, [rows, sortKey, sortDir, sortableColumns, columns]);
+
+  const visibleRows = sortedRows.slice(0, shown);
+  const remaining = sortedRows.length - visibleRows.length;
 
   function toggleSort(key) {
     if (!sortableColumns.has(key)) return;
@@ -94,7 +106,7 @@ export default function AppTable({
           </tr>
         </thead>
         <tbody>
-          {sortedRows.map((row) => {
+          {visibleRows.map((row) => {
             const clickable = typeof onRowClick === 'function';
             const extraClass = typeof rowClassName === 'function' ? rowClassName(row) : rowClassName;
             return (
@@ -111,16 +123,31 @@ export default function AppTable({
                 tabIndex={clickable ? 0 : undefined}
                 role={clickable ? 'button' : undefined}
               >
-                {columns.map((column) => (
-                  <td key={column.key} data-label={column.label}>
-                    {renderCell ? renderCell(row, column) : row[column.key]}
-                  </td>
-                ))}
+                {columns.map((column) => {
+                  const content = renderCell ? renderCell(row, column) : row[column.key];
+                  return (
+                    <td
+                      key={column.key}
+                      data-label={column.label}
+                      className={isEmptyCell(content) ? 'is-empty' : undefined}
+                    >
+                      {content}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
         </tbody>
       </table>
+      {remaining > 0 ? (
+        <div className="app-table-more">
+          <span className="muted">{visibleRows.length} sur {sortedRows.length}</span>
+          <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + pageSize)}>
+            Afficher {Math.min(pageSize, remaining)} de plus
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

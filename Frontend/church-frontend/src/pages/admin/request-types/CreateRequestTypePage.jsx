@@ -5,7 +5,7 @@ import RequestTypeForm from './RequestTypeForm';
 export default function CreateRequestTypePage() {
   return (
     <div className="stack">
-      <PageHeader title="Créer un type de demande" subtitle="Formulaire de création pour les catégories liturgiques et assimilées." />
+      <PageHeader title="Créer un type de demande" subtitle="Un nouveau choix proposé aux fidèles." />
       <RequestTypeForm />
     </div>
   );

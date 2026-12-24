@@ -3,18 +3,17 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import { PUBLIC_INDEXABLE_ROUTES } from '../../seo/siteMeta';
 
-const AGENT_LINKS = [
-  { href: '/llms.txt', label: 'llms.txt', hint: 'Guide pour assistants IA' },
-  { href: '/sitemap.xml', label: 'sitemap.xml', hint: 'Index des URLs publiques' },
-  { href: '/robots.txt', label: 'robots.txt', hint: 'Règles d’exploration' },
-];
+// Les démarches des fidèles d’abord, le téléchargement Windows en dernier.
+const pages = PUBLIC_INDEXABLE_ROUTES
+  .filter((route) => route.path !== '/plan-du-site')
+  .sort((a, b) => Number(a.path === '/telechargement') - Number(b.path === '/telechargement'));
 
 export default function SiteMapPage() {
   return (
     <div className="container stack site-map-page">
       <PageHeader
         title="Plan du site"
-        subtitle="Pages publiques utiles aux fidèles, aux paroisses et aux outils de découverte (SEO, agents)."
+        subtitle="Toutes les pages, pour les fidèles et les paroisses."
       />
 
       <section aria-labelledby="pages-publiques-title" className="site-map-section">
@@ -22,7 +21,7 @@ export default function SiteMapPage() {
           Pages publiques
         </h2>
         <ul className="site-map-list">
-          {PUBLIC_INDEXABLE_ROUTES.map((route) => (
+          {pages.map((route) => (
             <li key={route.path}>
               <Link to={route.path}>{route.label}</Link>
               <p className="muted">{route.description}</p>
@@ -38,22 +37,8 @@ export default function SiteMapPage() {
         <ul className="site-map-list">
           <li>
             <Link to="/admin/login">Connexion</Link>
-            <p className="muted">Accès réservé aux équipes paroissiales (non indexé).</p>
+            <p className="muted">Réservé aux équipes des paroisses.</p>
           </li>
-        </ul>
-      </section>
-
-      <section aria-labelledby="decouverte-title" className="site-map-section">
-        <h2 id="decouverte-title" className="site-map-heading">
-          Découverte technique
-        </h2>
-        <ul className="site-map-list">
-          {AGENT_LINKS.map((item) => (
-            <li key={item.href}>
-              <a href={item.href}>{item.label}</a>
-              <p className="muted">{item.hint}</p>
-            </li>
-          ))}
         </ul>
       </section>
     </div>

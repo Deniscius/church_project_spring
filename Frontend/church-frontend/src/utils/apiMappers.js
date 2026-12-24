@@ -155,6 +155,7 @@ export function mapTypePaiementToRow(t) {
 import { formatAllowedDays } from './schedulingUtils';
 import { formatFideleName } from './personName';
 import { formatDateShort } from './formatDate';
+import { formatTimeFr } from './formatTime';
 import {
   NATURE_FORFAIT_LABELS,
   PRIMARY_REQUEST_TYPE_LABELS,
@@ -175,19 +176,19 @@ export function mapTypeDemandeToRow(t) {
 
 export function mapHoraireToRow(h) {
   const dateLabel = h.dateSpecifique
-    ? h.dateSpecifique
+    ? formatDateShort(h.dateSpecifique)
     : (WEEK_DAY_LABELS[h.jourSemaine] || h.jourSemaine || '—');
   const nature = h.natureHonoraire
     ? (NATURE_FORFAIT_LABELS[h.natureHonoraire] || h.natureHonoraire)
     : null;
   return {
     id: h.publicId,
-    label: h.libelle || (h.dateSpecifique ? 'Événement solennel' : h.jourSemaine) || '—',
+    label: h.libelle || (h.dateSpecifique ? 'Messe à date précise' : 'Messe') || '—',
     day: dateLabel,
-    hour: h.heureCelebration,
+    hour: formatTimeFr(h.heureCelebration) || '—',
     flags: [
-      h.uniqueSurParoisse ? 'Unique' : null,
-      h.dateSpecifique ? (nature ? `Solennel · ${nature}` : 'Date précise') : 'Hebdo',
+      h.uniqueSurParoisse ? 'Seule messe du jour' : null,
+      h.dateSpecifique ? (nature ? `Fête · ${nature}` : 'Date précise') : 'Chaque semaine',
     ].filter(Boolean).join(' · '),
     active: h.isActive ? 'ACTIVE' : 'INACTIVE',
   };
@@ -201,7 +202,9 @@ export function mapForfaitToRow(f) {
     nature: NATURE_FORFAIT_LABELS[f.natureForfait] || f.natureForfait || '—',
     amount: f.montantForfait != null ? Number(f.montantForfait) : null,
     celebrations: f.nombreCelebration != null
-      ? `${f.nombreCelebration} (${getForfaitDureeLabel(f.nombreCelebration)})`
+      ? (Number(f.nombreCelebration) === 1
+        ? '1 messe'
+        : `${f.nombreCelebration} (${getForfaitDureeLabel(f.nombreCelebration)})`)
       : '—',
     allowedDays: formatAllowedDays(f.joursCelebrationAutorises),
     customHour: Boolean(f.heurePersonnalise),

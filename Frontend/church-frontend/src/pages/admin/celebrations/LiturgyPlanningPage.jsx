@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../../../constants/roles';
 import { liturgyRequest } from '../../../services/liturgy.service';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
+import AppDialog from '../../../components/ui/AppDialog';
 import AppCard from '../../../components/ui/AppCard';
 import PageHeader from '../../../components/ui/PageHeader';
 import './liturgy-planning.css';
@@ -55,6 +56,7 @@ function Planning({ parishId, month }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState(null);
+  const [toCancel, setToCancel] = useState(null);
   const [role, setRole] = useState(() => ({ code: `S_${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`, label: '' }));
   const [absence, setAbsence] = useState({ participantId: '', startsAt: '', endsAt: '' });
   const from = `${month}-01`;
@@ -81,23 +83,27 @@ function Planning({ parishId, month }) {
   const service = code => roles.find(r => r.code === code)?.label || code;
   return <>
     <div className="liturgy-summary"><span><strong>{events.length}</strong> célébrations et offices</span><span><strong>{events.filter(e => e.status === 'PUBLISHED').length}</strong> publiés</span><span><strong>{participants.length}</strong> intervenants</span></div>
-    <p>Les messes à venir proviennent automatiquement des horaires de la paroisse, y compris les messes uniques et les journées personnalisées. Les équipes sont conservées lors des changements ; les horaires modifiés repassent en brouillon pour vérification.</p>
-    <p className="muted">Heures de la paroisse (Africa/Lome). Actualisation toutes les 30 secondes ; les formulaires en cours sont conservés. La publication est visible aux utilisateurs autorisés de la paroisse.</p>
+    <p className="muted">Les messes viennent des horaires de la paroisse. Si un horaire change, l’équipe est conservée et la messe repasse en brouillon pour vérification.</p>
     <div className="liturgy-actions"><AppButton variant="secondary" disabled={isFetching} onClick={() => refetch()}>Actualiser</AppButton>{editable && <AppButton onClick={() => { setError(''); setEditor({ title: '', kind: 'OTHER', startsAt: `${from}T06:00`, endsAt: `${from}T07:00`, place: '', version: 0 }); }}>Ajouter un office hors programme</AppButton>}</div>
     {error && <p className="liturgy-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {editor && <EventEditor key={editor.id || 'new'} event={editor} participants={participants} roles={roles} save={save} busy={busy} close={() => setEditor(null)} />}
     <div className="liturgy-events">{events.length === 0 && <AppCard><h2>Le mois est encore libre</h2><p>Configurez les horaires de la paroisse ; les messes à venir apparaîtront ici pour préparer leurs équipes.</p></AppCard>}{events.map(event => <AppCard key={event.id}>
-      <div className="liturgy-event-heading"><div><span className={`liturgy-state liturgy-state-${event.status.toLowerCase()}`}>{STATES[event.status]}</span><h2>{event.title}</h2><p>{KINDS[event.kind]} · {event.place}</p></div><div><strong>{dateLabel(event.startsAt)}</strong><p>jusqu’au {dateLabel(event.endsAt)}</p></div></div>
-      {event.sourceHoraireId && <p className={event.sourceState === 'SYNCED' ? 'muted' : 'liturgy-error'}>{event.sourceState === 'REMOVED' ? 'Créneau retiré du programme. L’équipe et son historique sont conservés.' : event.sourceState === 'REVIEW' ? 'Le programme a changé : vérifiez les conflits ou indisponibilités de cette équipe.' : 'Messe liée au programme paroissial.'}</p>}
+      <div className="liturgy-event-heading"><div><span className={`liturgy-state liturgy-state-${event.status.toLowerCase()}`}>{STATES[event.status]}</span><h2>{event.title}</h2><p>{KINDS[event.kind]} · {event.place}</p></div><div><strong>{dateLabel(event.startsAt)}</strong><p>jusqu’{event.endsAt.slice(0, 10) === event.startsAt.slice(0, 10) ? `à ${event.endsAt.slice(11, 16)}` : `au ${dateLabel(event.endsAt)}`}</p></div></div>
+      {event.sourceHoraireId && <p className={event.sourceState === 'SYNCED' ? 'muted' : 'liturgy-error'}>{event.sourceState === 'REMOVED' ? 'Créneau retiré du programme. L’équipe et son historique sont conservés.' : event.sourceState === 'REVIEW' ? 'Le programme a changé : vérifiez les conflits ou indisponibilités de cette équipe.' : ''}</p>}
       {!event.sourceHoraireId && event.kind === 'MASS' && <p className="liturgy-error">Ancienne messe non reliée : vérifiez son créneau avec le programme paroissial avant publication.</p>}
       <ul>{event.assignments.map(a => <li key={`${a.roleCode}-${a.participantId}`}><strong>{service(a.roleCode)}</strong> : {name(a.participantId)}</li>)}</ul>
       {!event.assignments.length && <p>Aucune équipe affectée.</p>}
       <div className="liturgy-actions"><AppButton variant="secondary" onClick={() => viewHistory(event.id)}>Historique</AppButton>
-        {editable && event.status === 'DRAFT' && event.sourceState !== 'REMOVED' && <><AppButton disabled={busy} onClick={() => setEditor(event)}>Horaires et équipe</AppButton><AppButton disabled={busy} onClick={() => save(`/evenements/${event.id}/statut`, 'PUT', { version: event.version, status: 'PUBLISHED' })}>Publier</AppButton></>}
+        {editable && event.status === 'DRAFT' && event.sourceState !== 'REMOVED' && <><AppButton disabled={busy} variant="secondary" onClick={() => setEditor(event)}>Horaires et équipe</AppButton><AppButton disabled={busy} variant="secondary" onClick={() => save(`/evenements/${event.id}/statut`, 'PUT', { version: event.version, status: 'PUBLISHED' })}>Publier</AppButton></>}
         {editable && event.status === 'PUBLISHED' && <AppButton disabled={busy} variant="secondary" onClick={() => save(`/evenements/${event.id}/statut`, 'PUT', { version: event.version, status: 'DRAFT' })}>Repasser en brouillon</AppButton>}
-        {editable && event.status !== 'CANCELLED' && !event.sourceHoraireId && <AppButton disabled={busy} variant="secondary" onClick={() => { if (window.confirm('Annuler cet événement ? Son historique sera conservé.')) save(`/evenements/${event.id}/statut`, 'PUT', { version: event.version, status: 'CANCELLED' }); }}>Annuler l’événement</AppButton>}
+        {editable && event.status !== 'CANCELLED' && !event.sourceHoraireId && <AppButton disabled={busy} variant="secondary" onClick={() => setToCancel(event)}>Annuler l’événement</AppButton>}
       </div>
     </AppCard>)}</div>
+    <AppDialog open={Boolean(toCancel)} title="Annuler l’événement" confirmLabel="Annuler l’événement" cancelLabel="Garder l’événement" danger busy={busy}
+      onCancel={() => setToCancel(null)}
+      onConfirm={async () => { await save(`/evenements/${toCancel.id}/statut`, 'PUT', { version: toCancel.version, status: 'CANCELLED' }); setToCancel(null); }}>
+      <p style={{ margin: 0 }}>Annuler « {toCancel?.title} » du {toCancel ? dateLabel(toCancel.startsAt) : ''} ? Son historique sera conservé.</p>
+    </AppDialog>
     {history && <AppCard><h2>Historique des affectations</h2><AppButton variant="secondary" onClick={() => setHistory(null)}>Fermer l’historique</AppButton>{!history.length && <p>Aucune révision.</p>}{history.map(h => <div key={h.version}><h3>Version {h.version} · {dateLabel(h.createdAt)}</h3><p>{h.reason}</p><p>Avant : {h.before.map(a => `${service(a.roleCode)} — ${name(a.participantId)}`).join(' ; ') || 'Aucune affectation'}</p><p>Après : {h.after.map(a => `${service(a.roleCode)} — ${name(a.participantId)}`).join(' ; ') || 'Aucune affectation'}</p></div>)}</AppCard>}
     {editable && <div className="liturgy-tools">
       <LiturgicalParticipants parishId={parishId} participants={participants} roles={roles} busy={busy} save={save} canReadChoirs={has(PERMISSIONS.CHOIR_READ)} />

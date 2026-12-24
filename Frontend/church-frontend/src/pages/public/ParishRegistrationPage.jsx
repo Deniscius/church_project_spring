@@ -21,8 +21,8 @@ import { DEFAULT_PHONE_COUNTRY_ISO } from '../../utils/phone';
 const STEPS = [
   { id: 1, label: 'Paroisse', short: 'Paroisse' },
   { id: 2, label: 'Formule', short: 'Formule' },
-  { id: 3, label: 'Administrateur', short: 'Admin' },
-  { id: 4, label: 'Documents', short: 'Docs' },
+  { id: 3, label: 'Administrateur', short: 'Responsable' },
+  { id: 4, label: 'Documents', short: 'Documents' },
   { id: 5, label: 'Envoi', short: 'Envoi' },
 ];
 
@@ -450,7 +450,7 @@ export default function ParishRegistrationPage() {
         <p className="onboard-kicker">Inscription paroisse · Missanye</p>
         <h1>Ouvrir l’espace de votre paroisse</h1>
         <p className="muted">
-          Cinq étapes courtes. Aucun paiement maintenant — validation puis activation.
+          Cinq étapes courtes. Vous ne payez rien maintenant : nous vérifions d’abord votre dossier.
         </p>
       </header>
 
@@ -493,6 +493,7 @@ export default function ParishRegistrationPage() {
         {step === 1 ? (
           <section className="stack">
             <PageHeader
+              level={2}
               title="Votre paroisse"
               subtitle="Identifiez la paroisse et son adresse de rattachement."
             />
@@ -611,7 +612,7 @@ export default function ParishRegistrationPage() {
 
               <div className="form-field">
                 <FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>
-                  E-mail de contact paroisse
+                  E-mail de la paroisse (facultatif)
                 </FieldLabel>
                 <AppInput
                   id="reg-email"
@@ -620,11 +621,10 @@ export default function ParishRegistrationPage() {
                   maxLength={150}
                   value={form.email}
                   onChange={(e) => setField('email', e.target.value)}
-                  placeholder="Optionnel — ex. secretariat@paroisse.tg"
+                  placeholder="ex. secretariat@paroisse.tg"
                 />
                 <span className="muted text-sm">
-                  Ce n’est pas l’adresse de vérification. Le code OTP part à l’étape suivante
-                  vers l’e-mail personnel de l’administrateur.
+                  L’adresse du secrétariat, si elle existe.
                 </span>
               </div>
 
@@ -653,6 +653,7 @@ export default function ParishRegistrationPage() {
         {step === 2 ? (
           <section className="stack">
             <PageHeader
+              level={2}
               title="Formule d’abonnement"
               subtitle="Choisissez la durée. Vous pourrez changer au renouvellement."
             />
@@ -692,6 +693,7 @@ export default function ParishRegistrationPage() {
         {step === 3 ? (
           <section className="stack">
             <PageHeader
+              level={2}
               title="Administrateur"
               subtitle="Compte du premier responsable. L’e-mail personnel est obligatoire : c’est là que part le code de vérification."
             />
@@ -829,6 +831,7 @@ export default function ParishRegistrationPage() {
         {step === 4 ? (
           <section className="stack">
             <PageHeader
+              level={2}
               title="Documents officiels"
               subtitle="Scannez ou photographiez les pièces (PDF, JPEG ou PNG, max 5 Mo)."
             />
@@ -856,6 +859,7 @@ export default function ParishRegistrationPage() {
         {step === 5 ? (
           <section className="stack">
             <PageHeader
+              level={2}
               title="Vérification avant envoi"
               subtitle="Contrôlez les informations. Vous pouvez revenir à une étape pour corriger."
             />

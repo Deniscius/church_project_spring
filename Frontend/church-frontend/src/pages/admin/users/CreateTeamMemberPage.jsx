@@ -7,7 +7,7 @@ export default function CreateTeamMemberPage() {
     <div className="stack">
       <PageHeader
         title="Nouveau membre"
-        subtitle="Création d’un compte rattaché à la paroisse active."
+        subtitle="Un compte pour travailler dans votre paroisse."
       />
       <TeamMemberForm />
     </div>

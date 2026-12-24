@@ -448,8 +448,8 @@ export default function SaasPricingPage() {
   return (
     <div className="stack saas-pricing-page">
       <PageHeader
-        title="Tarification SaaS"
-        subtitle="Créez, ordonnez et pilotez les formules proposées aux paroisses depuis une source de vérité unique."
+        title="Formules d’abonnement"
+        subtitle="Les prix et les durées proposés aux paroisses."
         actions={(
           <div className="button-row">
             <AppButton variant="secondary" onClick={requestRefresh} disabled={loading || Boolean(savingId) || createBusy}>
@@ -462,53 +462,45 @@ export default function SaasPricingPage() {
         )}
       />
 
-      <section className="saas-pricing-hero" aria-label="Règle de tarification">
-        <div>
-          <span className="saas-pricing-kicker">Catalogue commercial dynamique</span>
-          <h2>Faites évoluer les offres sans redéployer l’application</h2>
-          <p>
-            Créez de nouvelles durées, activez ou masquez une formule et choisissez celle à recommander.
-            Les montants et durées déjà vendus restent figés dans l’historique des abonnements.
-          </p>
-        </div>
-        <div className="saas-pricing-hero-chip">Source de vérité backend</div>
-      </section>
+      <p className="muted" style={{ margin: 0 }}>
+        Un changement s’applique aux prochains abonnements. Ceux déjà payés gardent leur prix et leur durée.
+      </p>
 
       {error ? <AppAlert variant="danger">{error}</AppAlert> : null}
       {info ? <AppAlert variant="success">{info}</AppAlert> : null}
 
-      <section className="saas-pricing-summary" aria-label="Résumé des plans SaaS">
+      <section className="saas-pricing-summary" aria-label="Résumé des formules">
         <div className="saas-pricing-summary-item">
-          <span>Plans configurés</span>
+          <span>Formules créées</span>
           <strong>{plans.length}</strong>
         </div>
         <div className="saas-pricing-summary-item">
-          <span>Plans actifs</span>
+          <span>Formules visibles</span>
           <strong>{activePlans.length}</strong>
         </div>
         <div className="saas-pricing-summary-item is-featured">
-          <span>Plan recommandé</span>
-          <strong>{featuredPlan?.nom || 'Aucun'}</strong>
+          <span>Formule recommandée</span>
+          <strong>{featuredPlan?.nom || 'Aucune'}</strong>
         </div>
       </section>
 
       {loading ? (
         <div className="saas-pricing-loading" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
-          Chargement du catalogue…
+          Chargement des formules…
         </div>
       ) : null}
 
       {!loading && plans.length === 0 ? (
         <div className="card empty-state" role="status">
-          <h3>Aucun plan SaaS configuré</h3>
+          <h3>Aucune formule</h3>
           <p>Créez la première formule commerciale à proposer aux paroisses.</p>
           <AppButton onClick={openCreate}>Créer une formule</AppButton>
         </div>
       ) : null}
 
       {!loading && plans.length > 0 ? (
-        <section className="saas-plan-grid" aria-label="Plans disponibles">
+        <section className="saas-plan-grid" aria-label="Formules disponibles">
           {plans.map((plan, index) => (
             <PricingPlanCard
               key={plan.publicId}
@@ -632,7 +624,7 @@ export default function SaasPricingPage() {
 
               <label className={`saas-pricing-switch-row${!selectedForm.actif ? ' is-disabled' : ''}`}>
                 <span>
-                  <strong>Plan recommandé</strong>
+                  <strong>Formule recommandée</strong>
                   <small>Met cette formule visuellement en avant. Un seul plan à la fois.</small>
                 </span>
                 <span className="saas-pricing-switch">
@@ -681,7 +673,7 @@ export default function SaasPricingPage() {
 
       <AppDialog
         open={createOpen}
-        title="Créer une formule SaaS"
+        title="Créer une formule"
         confirmLabel="Créer la formule"
         cancelLabel="Annuler"
         onConfirm={createPlan}

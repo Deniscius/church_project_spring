@@ -236,7 +236,7 @@ export default function CelebrationSheetPage() {
     <div className="stack">
       <PageHeader
         title="Feuille d'intentions"
-        subtitle="Cliquez une ligne pour modifier l’intention. Marquez célébrée après la messe (ou laissez l’auto-confirmation après l’heure)."
+        subtitle="Les intentions à lire à chaque messe. Touchez une ligne pour la corriger."
         actions={(
           <AppButton
             variant="primary"

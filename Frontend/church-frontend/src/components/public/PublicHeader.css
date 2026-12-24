@@ -19,7 +19,7 @@
 .nav-dropdown-intro > span {
   display: block;
   color: var(--accent);
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -78,7 +78,7 @@
 .nav-dropdown-item-copy small {
   display: block;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 450;
   line-height: 1.4;
 }
@@ -202,7 +202,7 @@
   }
 
   .nav-dropdown-item-copy small {
-    font-size: 0.71rem;
+    font-size: 0.75rem;
   }
 }
 

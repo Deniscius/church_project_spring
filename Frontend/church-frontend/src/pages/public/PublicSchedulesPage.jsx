@@ -290,7 +290,7 @@ export default function PublicSchedulesPage() {
         <p className="onboard-kicker">Missanye</p>
         <PageHeader
           title="Horaires des messes"
-          subtitle="Programme de la semaine en cours (créneaux habituels et messes ponctuelles). Cherchez votre paroisse, choisissez un jour, puis cliquez une heure pour démarrer une demande."
+          subtitle="Cherchez votre paroisse, puis touchez une heure pour demander une messe."
         />
       </header>
 

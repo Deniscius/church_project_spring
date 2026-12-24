@@ -27,7 +27,10 @@ export default function PageHeader({
   actions = null,
   backTo,
   backLabel = 'Retour',
+  /** 2 quand la page a déjà son titre principal (étapes d’un formulaire). */
+  level = 1,
 }) {
+  const Heading = level === 2 ? 'h2' : 'h1';
   const { pathname } = useLocation();
   const resolvedBackTo = backTo === false ? null : (backTo || inferBackRoute(pathname));
 
@@ -36,7 +39,7 @@ export default function PageHeader({
       <div className="page-header-content">
         {resolvedBackTo ? <BackButton to={resolvedBackTo} label={backLabel} /> : null}
         <div>
-          <h1 className="page-title">{title}</h1>
+          <Heading className="page-title">{title}</Heading>
           {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
         </div>
       </div>

@@ -149,7 +149,7 @@ export default function InvoicesPage() {
         <input
           type="search"
           className="input"
-          style={{ minWidth: 240, marginLeft: 'auto' }}
+          style={{ flex: '1 1 240px', width: 'auto' }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Réf. facture, code de suivi, demandeur…"
@@ -157,7 +157,7 @@ export default function InvoicesPage() {
         />
       </div>
 
-      <AppTable
+      {isLoading ? null : <AppTable
         columns={columns}
         rows={pagedRows}
         ariaLabel="Factures de la paroisse"
@@ -201,7 +201,7 @@ export default function InvoicesPage() {
               return row[column.key];
           }
         }}
-      />
+      />}
 
       {visible.length > PAGE_SIZE ? (
         <div className="button-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>

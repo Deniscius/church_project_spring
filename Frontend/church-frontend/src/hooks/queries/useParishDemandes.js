@@ -53,6 +53,39 @@ export function useParishDemandesPage(
   });
 }
 
+const ALL_PAGE_SIZE = 100;
+const ALL_MAX_PAGES = 20;
+
+/**
+ * Toutes les demandes d'une paroisse, page après page. L'API ne filtre ni par
+ * statut ni par paiement : filtrer la seule page affichée ferait croire qu'il
+ * n'y a aucun résultat alors qu'il en existe plus loin.
+ */
+export function useParishDemandesAll(parishId, { enabled = true, includeDeleted = false, search = '' } = {}) {
+  const query = search.trim();
+  return useQuery({
+    queryKey: [...parishDemandeKeys.page(parishId, 'all', ALL_PAGE_SIZE, includeDeleted, query)],
+    queryFn: async ({ signal }) => {
+      const content = [];
+      let page = 0;
+      let totalPages = 1;
+      while (page < totalPages && page < ALL_MAX_PAGES) {
+        const options = { page, size: ALL_PAGE_SIZE, includeDeleted, signal };
+        const data = query
+          ? await requestService.searchByParish(parishId, { ...options, query })
+          : await requestService.getByParish(parishId, options);
+        content.push(...(data?.content || []));
+        totalPages = data?.totalPages ?? 1;
+        page += 1;
+      }
+      return { content, truncated: totalPages > ALL_MAX_PAGES };
+    },
+    enabled: Boolean(parishId) && enabled,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useParishUnpaidApproaching(parishId, page = 0, size = 10) {
   return useQuery({
     queryKey: parishDemandeKeys.unpaid(parishId, page, size),

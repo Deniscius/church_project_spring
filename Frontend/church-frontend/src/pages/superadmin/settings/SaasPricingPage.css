@@ -46,7 +46,7 @@
 .saas-pricing-kicker {
   display: inline-block;
   margin-bottom: 0.35rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.075em;
   text-transform: uppercase;
@@ -198,7 +198,7 @@
   border-radius: 7px;
   background: var(--surface-alt);
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.055em;
 }
@@ -236,7 +236,7 @@
   border-radius: 999px;
   background: var(--accent-light);
   color: var(--pricing-accent-text);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -293,7 +293,7 @@
 
 .saas-plan-meta span {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .saas-plan-meta strong {
@@ -319,7 +319,7 @@
 .saas-plan-contract-note {
   max-width: 10rem;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   line-height: 1.35;
 }
 
@@ -352,7 +352,7 @@
   border-radius: 999px;
   background: var(--warning-light);
   color: var(--pricing-warning-text);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -366,7 +366,7 @@
 .saas-pricing-char-count {
   align-self: flex-end;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .saas-pricing-options {
@@ -409,7 +409,7 @@
 
 .saas-pricing-switch-row small {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -487,7 +487,7 @@
 
 .saas-pricing-preview > span {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.045em;
@@ -501,7 +501,7 @@
 
 .saas-pricing-preview small {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .saas-pricing-editor-actions {

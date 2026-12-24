@@ -91,7 +91,7 @@ export default function Topbar() {
                 placeholder="Rechercher…"
                 value={tenantQuery}
                 onChange={(e) => setTenantQuery(e.target.value)}
-                aria-label="Rechercher un tenant"
+                aria-label="Rechercher une paroisse"
               />
             ) : null}
             <select
@@ -99,10 +99,10 @@ export default function Topbar() {
               className="select topbar-parish-select"
               value={activeParish?.isSystem ? '' : (activeParish?.id || '')}
               onChange={(e) => onPick(e.target.value)}
-              aria-label={isPlatformStaff ? 'Intervenir sur un tenant' : 'Paroisse active'}
+              aria-label={isPlatformStaff ? 'Intervenir sur une paroisse' : 'Paroisse active'}
             >
               {isPlatformStaff ? (
-                <option value="">Plateforme</option>
+                <option value="">{isIntervening ? 'Revenir à la plateforme' : 'Choisir une paroisse…'}</option>
               ) : null}
               {filteredOptions.map((p) => (
                 <option key={p.id} value={p.id}>

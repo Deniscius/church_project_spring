@@ -76,7 +76,9 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
     }
     let message = response.status >= 500
       ? 'Une erreur interne est survenue. Veuillez réessayer plus tard.'
-      : `La requête a échoué (HTTP ${response.status}).`;
+      : response.status === 403
+        ? 'Votre compte n’a pas le droit de faire cette action. Rien n’a été modifié.'
+        : `La requête a échoué (erreur ${response.status}).`;
     let traceId = response.headers.get('x-request-id') || null;
     try {
       const err = await response.json();

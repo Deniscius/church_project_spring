@@ -285,7 +285,7 @@ export default function ParishTreasuryPage() {
       ) : null}
       {canManageCashOps && !canRequestReversement ? (
         <div className="alert-info" role="status">
-          Caisse locale : encaissement depuis les demandes ; journal ci-dessous pour le suivi.
+          Pour encaisser des espèces, ouvrez la demande concernée. La liste ci-dessous garde la trace.
         </div>
       ) : null}
 
@@ -301,7 +301,7 @@ export default function ParishTreasuryPage() {
               {loading ? '…' : formatCurrency(cashTotal)}
             </p>
             <p className="muted" style={{ margin: 0 }}>
-              Total encaissé au secrétariat (hors reversement plateforme).
+              Total encaissé au secrétariat.
             </p>
           </div>
           <div className="treasury-cash-kpis">

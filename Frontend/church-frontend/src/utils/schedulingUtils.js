@@ -17,7 +17,7 @@ export function isDateAllowedForDays(dateStr, allowedDays) {
 }
 
 export function formatAllowedDays(allowedDays) {
-  if (!allowedDays?.length) return 'Tous les jours';
+  if (!allowedDays?.length || new Set(allowedDays).size === 7) return 'Tous les jours';
   return [...allowedDays]
     .sort((a, b) => WEEK_DAYS.indexOf(a) - WEEK_DAYS.indexOf(b))
     .map((day) => WEEK_DAY_LABELS[day] || day)

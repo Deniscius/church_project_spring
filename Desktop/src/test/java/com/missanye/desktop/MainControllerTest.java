@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MainControllerTest {
     @TempDir Path temp;
     @BeforeAll static void startToolkit()throws Exception{
-        System.setProperty("missanye.disableAutomaticUpdateChecks","true");
+        java.util.Locale.setDefault(java.util.Locale.FRANCE);System.setProperty("missanye.disableAutomaticUpdateChecks","true");
         System.setProperty("glass.platform","Monocle");System.setProperty("monocle.platform","Headless");System.setProperty("prism.order","sw");System.setProperty("quantum.multithreaded","false");System.setProperty("prism.dirtyopts","false");
         System.setProperty("headless.geometry","2200x1400-32");
         var started=new CountDownLatch(1);Platform.startup(started::countDown);assertTrue(started.await(10,TimeUnit.SECONDS));Platform.setImplicitExit(false);
@@ -439,5 +439,55 @@ class MainControllerTest {
             fx(()->{assertTrue(views[0].workspace.isDisabled());assertTrue(views[0].password.getText().isEmpty());assertTrue(views[0].localPassword.getText().isEmpty());});
         }finally{fx(()->{if(controllers[0]!=null)controllers[0].close();if(stage[0]!=null)stage[0].close();});server.stop(0);}
     }
-
+    private static javafx.scene.control.DialogPane openDialog(){
+        for(var window:java.util.List.copyOf(javafx.stage.Window.getWindows()))if(window.getScene()!=null&&window.getScene().getRoot() instanceof javafx.scene.control.DialogPane pane)return pane;return null;
+    }
+    private static void inDialog(java.util.function.Consumer<javafx.scene.control.DialogPane> action){Platform.runLater(()->{var pane=openDialog();assertNotNull(pane,"Dialogue attendu");action.accept(pane);});}
+    private static void press(javafx.scene.control.DialogPane pane,javafx.scene.control.ButtonBar.ButtonData data){((javafx.scene.control.Button)pane.lookupButton(pane.getButtonTypes().stream().filter(b->b.getButtonData()==data).findFirst().orElseThrow())).fire();}
+    @Test void dailyWorkIsReadableAndOnlyShowsWhatApplies()throws Exception{
+        var json=new ObjectMapper();var info=identity();
+        var permissions=((com.fasterxml.jackson.databind.node.ObjectNode)info.path("user")).put("role","SECRETAIRE").putArray("permissions");
+        for(String p:java.util.List.of("demand:read","demand:edit","demand:validate","demand:delete","payment:manage","payment:read","invoice:read","treasury:read","schedule:read","schedule:manage","request-type:read","request-type:manage","pricing:read","pricing:manage","user:manage","choir:read","profile:read","dashboard:view"))permissions.add(p);
+        var c=catalogue();String type=TestRequests.complete().path("typeDemandePublicId").asText();
+        var plans=(com.fasterxml.jackson.databind.node.ArrayNode)c.path("forfaits").path(type);var novena=((com.fasterxml.jackson.databind.node.ObjectNode)plans.get(0)).deepCopy();novena.put("publicId","731c7ab4-2fae-4d78-a17b-0ff7653f4599").put("nomForfait","Neuvaine").put("nombreCelebration",9).put("nombreJour",9).put("montantForfait",18000);plans.add(novena);
+        String[][] people={{"Claire","Mensah","Action de grâce pour la famille","PAYE","VALIDEE"},{"Ama","Amega","Pour l'anniversaire de mariage de nos parents","NON_PAYE","VALIDEE"},{"Pierre","Dossou","Repos de l'âme de Marie Dossou","NON_PAYE","EN_ATTENTE"},{"","","Pour les malades de la paroisse","ECHOUE","VALIDEE"}};
+        var rows=json.createArrayNode();for(int i=0;i<people.length;i++){var p=people[i];var row=rows.addObject().put("publicId","demo-"+i).put("codeSuivie","MS-SP-AB12CD34E"+i).put("prenomFidele",p[0]).put("nomFidele",p[1]).put("telFidele","+2289012345"+i).put("intention",p[2]).put("montant",2000+i*1500).put("statutPaiement",p[3]).put("statutValidation",p[4]).put("statutDemande",p[4]).put("createdAt","2026-12-2"+i+"T09:00:00").put("validationRequise",i==2).put("paiementDisponible",i!=2);row.putArray("datesCelebration").add("2027-01-1"+i);}
+        var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",e->reply(e,200,"[]"));server.createContext("/auth/login-multi-tenant",e->reply(e,200,"{}"));server.createContext("/auth/me",e->reply(e,200,info.toString()));
+        server.createContext("/type-demandes/",e->reply(e,200,c.path("types").toString()));server.createContext("/horaires/",e->reply(e,200,c.path("horaires").toString()));server.createContext("/type-paiement",e->reply(e,200,c.path("paiements").toString()));server.createContext("/forfait-tarifs/",e->reply(e,200,plans.toString()));
+        server.createContext("/demandes/",e->reply(e,200,"{\"content\":"+rows+",\"last\":true}"));server.createContext("/desktop/",e->reply(e,200,"{\"revision\":\""+"a".repeat(64)+"\",\"parishJournalVersion\":1}"));server.start();
+        String address="http://127.0.0.1:"+server.getAddress().getPort()+"/";Path file=temp.resolve("daily.sqlite");var binding=new com.missanye.desktop.config.ParishDeployment(address,TestRequests.PARISH,"Saint Paul");
+        var views=new WorkbenchView[1];var controllers=new WorkbenchController[1];var stage=new javafx.stage.Stage[1];
+        try{
+            fx(()->{views[0]=new WorkbenchView();controllers[0]=new WorkbenchController(views[0],file,null,binding,new com.missanye.desktop.service.DeviceCredentials(temp.resolve("daily-device"),DeviceCredentialsTest.testProtector()));stage[0]=new javafx.stage.Stage();stage[0].setScene(new javafx.scene.Scene(views[0].root,1280,768));stage[0].show();views[0].username.setText("alice");views[0].password.setText("normal password");views[0].login.fire();});
+            await(()->!views[0].workspace.isDisabled()&&views[0].plan.getValue()!=null&&views[0].demands.getItems().size()==4);
+            fx(()->{
+                var v=views[0];assertEquals("alice · Secrétaire",v.session.getText());assertFalse(v.actionVisible("toolbar"));assertEquals("2 à régler",((javafx.scene.control.Label)v.root.lookup("#demandHint")).getText());capture(v,"desktop-daily-home.png");
+                ((javafx.scene.control.Button)v.root.lookup("#cardDemands")).fire();assertEquals(1,v.tabs.getSelectionModel().getSelectedIndex());
+                assertFalse(v.actionVisible("demandActions"));assertFalse(v.actionVisible("demandReset"));capture(v,"desktop-daily-demands.png");
+                v.demandSearch.setText("dossou");assertEquals("1 sur 4 demandes",((javafx.scene.control.Label)v.root.lookup("#demandResult")).getText());assertTrue(v.actionVisible("demandReset"));
+                v.demands.getSelectionModel().selectFirst();assertTrue(v.actionVisible("demandActions"));assertTrue(v.cash.isDisabled());assertEquals("Cette demande doit être validée avant l’encaissement.",((javafx.scene.control.Label)v.root.lookup("#actionHint")).getText());assertTrue(v.detail.getText().contains("+22890123452"));
+                capture(v,"desktop-daily-selected.png");
+                inDialog(pane->{assertEquals(3,pane.getButtonTypes().size());captureNode(pane,"desktop-daily-decision.png");press(pane,javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);});v.validate.fire();assertEquals(0,v.activityRows.size());
+                inDialog(pane->{var delete=(javafx.scene.control.Button)pane.lookupButton(pane.getButtonTypes().stream().filter(b->b.getButtonData()==javafx.scene.control.ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow());assertFalse(delete.isDefaultButton(),"Entrée ne doit pas supprimer");assertTrue(delete.getStyleClass().contains("danger-button"));captureNode(pane,"desktop-daily-delete.png");press(pane,javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);});v.remove.fire();assertEquals(0,v.activityRows.size());
+                ((javafx.scene.control.Button)v.root.lookup("#demandReset")).fire();assertEquals(4,v.demands.getItems().size());
+                v.root.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,"","",javafx.scene.input.KeyCode.N,false,true,false,false));assertEquals(0,v.tabs.getSelectionModel().getSelectedIndex(),"Ctrl+N ouvre une nouvelle demande");
+                assertFalse(v.actionVisible("extraDatesBox"));assertTrue(v.schedule.getValue().label().startsWith("08:00"));capture(v,"desktop-daily-form.png");
+                var pay=v.finalizeRequest;assertTrue(pay.localToScene(pay.getBoundsInLocal()).getMaxY()<v.root.getHeight()-20,"Finaliser reste visible sans défiler");
+                v.plan.getSelectionModel().select(1);assertTrue(v.actionVisible("extraDatesBox"));assertEquals(8,v.extraDates.getItems().size());v.plan.getSelectionModel().select(0);
+                v.phone.setText("90 12 34 56");v.finalizeRequest.fire();assertTrue(v.intention.getStyleClass().contains("field-invalid"));capture(v,"desktop-daily-error.png");
+                v.surname.setText("Mensah");v.firstname.setText("Claire");v.intention.setText("Action de grâce pour la famille");assertFalse(v.intention.getStyleClass().contains("field-invalid"));
+                inDialog(pane->{assertTrue(pane.getContentText().contains("+22890123456"));assertTrue(pane.getContentText().contains("à 08:00"));captureNode(pane,"desktop-daily-recap.png");press(pane,javafx.scene.control.ButtonBar.ButtonData.OK_DONE);});v.finalizeRequest.fire();
+            });
+            await(()->!views[0].workspace.isDisabled()&&views[0].demands.getItems().size()==5);fx(()->{views[0].tabs.getSelectionModel().select(2);views[0].outbox.getSelectionModel().selectFirst();capture(views[0],"desktop-daily-activity.png");});
+            for(String nav:java.util.List.of("navTreasury","navTeam","navCatalog","navCalendar")){
+                fx(()->{
+                    var wait=new javafx.animation.PauseTransition(javafx.util.Duration.millis(900));
+                    wait.setOnFinished(e->{var pane=openDialog();try{assertNotNull(pane);assertTrue(pane.lookupAll(".section-tab").size()>=2);assertNull(pane.lookup("#administrationModule"));captureNode(pane,"desktop-daily-"+nav+".png");}finally{if(pane!=null)press(pane,javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);}});
+                    wait.play();views[0].navigation(nav).fire();
+                });
+                await(()->!views[0].hasOpenDialog()&&!views[0].workspace.isDisabled());
+            }
+        }finally{fx(()->{if(controllers[0]!=null)controllers[0].close();if(stage[0]!=null)stage[0].close();});server.stop(0);}
+    }
 }

@@ -58,7 +58,7 @@ Son UUID n’est pas raccourci : la référence remise avant transmission demeur
 utilisable après synchronisation. Les anciennes références restent acceptées.
 Le PDF garde ORIGINAL et DUPLICATA sur une seule feuille A4.
 
-**Feuille d’intentions du jour** reprend le document du web : date de célébration,
+**Imprimer les intentions du jour** reprend le document du web : date de célébration,
 sélection d’une ou plusieurs messes et regroupement des intentions par heure.
 Par défaut, seules les demandes validées et payées sont retenues ; une option
 permet d’inclure les demandes validées non payées. La progression des séries

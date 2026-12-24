@@ -46,7 +46,7 @@ et référentiels complets du web restent sur le web.
 3. Indiquer l’API commune et s’authentifier avec un compte autorisé. La liste
    contient les paroisses permises pour ce compte. Les identifiants ne sont pas
    enregistrés dans le profil de déploiement.
-4. Choisir une paroisse active et cliquer **Rattacher ce poste**.
+4. Choisir une paroisse active et cliquer **Activer ce poste**.
 5. Les utilisateurs saisissent ensuite leurs identifiants web habituels.
 
 Le nom de paroisse apparaît sur la connexion et dans l'espace métier. Les

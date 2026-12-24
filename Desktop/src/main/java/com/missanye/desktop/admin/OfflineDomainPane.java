@@ -16,12 +16,12 @@ public final class OfflineDomainPane extends VBox {
     private final PastoralWorkspace service;private final JsonNode snapshot;private final String domain;private final Runnable dirty;private final Runner runner;
     private final VBox fields=new VBox(10),lineBox=new VBox(10);private final Map<String,Supplier<JsonNode>> values=new LinkedHashMap<>();
     private final ComboBox<Choice> type=new ComboBox<>(),records=new ComboBox<>();private final Label notice=new Label();
-    private boolean building,queued;private final Button submit=new Button("Conserver et transmettre au retour de la connexion");private final VBox journal=new VBox(8);private JsonNode selected;private String rejectedId;private final List<Supplier<ObjectNode>> lines=new ArrayList<>();
+    private boolean building,queued;private final Button submit=new Button("Enregistrer");private final VBox journal=new VBox(8);private JsonNode selected;private String rejectedId;private final List<Supplier<ObjectNode>> lines=new ArrayList<>();
     public OfflineDomainPane(PastoralWorkspace service,String domain,JsonNode snapshot,Runnable dirty,Runner runner){
         super(12);this.service=service;this.snapshot=snapshot;this.domain=domain;this.dirty=dirty;this.runner=runner;getStyleClass().add("administration-editor");
-        var title=new Label(domain.equals("pastoral")?"Vie pastorale et annuaire":domain.equals("collections")?"Préparer un comptage":"Préparer l’équipe liturgique");title.getStyleClass().add("section-title");
-        notice.setWrapText(true);if(snapshot.hasNonNull("cachedAt")){var stamp=new Label("Dernière copie du serveur : "+com.missanye.desktop.model.ScreenFormats.date(snapshot.path("cachedAt").asText()));stamp.getStyleClass().add("muted");getChildren().add(stamp);}
-        var hint=new Label("Enregistrement dans le journal chiffré de ce poste. Transmission avec contrôle des droits et des versions au retour de la connexion. La validation, la clôture et la publication restent sur le web.");hint.setWrapText(true);
+        var title=new Label(domain.equals("pastoral")?"Fiches":domain.equals("collections")?"Préparer un comptage":"Préparer l’équipe liturgique");title.getStyleClass().add("section-title");
+        notice.setWrapText(true);if(snapshot.hasNonNull("cachedAt")){var stamp=new Label("Informations reçues le "+com.missanye.desktop.model.ScreenFormats.date(snapshot.path("cachedAt").asText()));stamp.getStyleClass().add("muted");getChildren().add(stamp);}
+        var hint=new Label("Vos fiches sont enregistrées sur ce poste, puis envoyées dès que la connexion est disponible. La validation et la publication se font sur le site web.");hint.setWrapText(true);
         if(domain.equals("pastoral"))type.getItems().addAll(new Choice("ACTIVITY","Activités"),new Choice("PERSON","Personnes"),new Choice("STRUCTURE","Structures"),new Choice("MANDATE","Mandats"),new Choice("YEAR","Années pastorales"));
         else type.getItems().add(new Choice(domain,"collections".equals(domain)?"Quêtes":"Équipes"));
         var fresh=new Button("Nouvelle fiche");fresh.setOnAction(e->{records.getSelectionModel().clearSelection();selected=null;rejectedId=null;render(null);});fresh.setDisable(domain.equals("liturgy"));
@@ -29,8 +29,8 @@ public final class OfflineDomainPane extends VBox {
         try{submit.setDisable(!service.writable(domain));}catch(Exception e){submit.setDisable(true);notice.setText(e.getMessage());}
         records.setPromptText("Choisir une fiche existante");records.setMaxWidth(Double.MAX_VALUE);type.setMaxWidth(Double.MAX_VALUE);
         type.setOnAction(e->loadRecords());records.setOnAction(e->{var choice=records.getValue();if(choice==null)return;for(var r:rows())if(choice.id().equals(r.path("id").asText())){selected=r;rejectedId=null;render(r);break;}});
-        var export=new Button("Exporter la rubrique sans coordonnées");export.setOnAction(e->exportCsv());
-        var refreshJournal=new Button("Actualiser le journal local");refreshJournal.setOnAction(e->pending());var toolbar=new FlowPane(8,8,fresh,export,refreshJournal);
+        var export=new Button("Exporter (sans coordonnées)");export.setOnAction(e->exportCsv());
+        var refreshJournal=new Button("Voir les envois en attente");refreshJournal.setOnAction(e->pending());var toolbar=new FlowPane(8,8,fresh,export,refreshJournal);
         if(domain.equals("pastoral")){var word=new Button("Examiner un document Word");word.setDisable(!service.online());word.setOnAction(e->wordPreview());toolbar.getChildren().add(word);}
         getChildren().addAll(title,hint,type,records,toolbar,fields,submit,notice,journal);type.getSelectionModel().selectFirst();loadRecords();pending();
     }
@@ -91,23 +91,23 @@ public final class OfflineDomainPane extends VBox {
                 if(selected==null||!"DRAFT".equals(selected.path("status").asText())||"REMOVED".equals(selected.path("sourceState").asText()))throw new IllegalArgumentException("Sélectionnez une célébration active en brouillon.");var items=body.putArray("assignments");for(var line:lines)items.add(line.get());
             }
             String target=id;long expected=version;String rejected=rejectedId;var payload=body;
-            runner.run(()->service.queue(domain,target,expected,payload,rejected),result->{queued=true;submit.setDisable(true);fields.setDisable(true);pending();notice.setText("Opération conservée localement. La confirmation du serveur apparaîtra dans le journal après synchronisation.");changed();});
+            runner.run(()->service.queue(domain,target,expected,payload,rejected),result->{queued=true;submit.setDisable(true);fields.setDisable(true);pending();notice.setText("C’est enregistré sur ce poste. L’envoi se fera dès que la connexion est disponible.");changed();});
         }catch(Exception ex){notice.setText(ex.getMessage()==null?"Vérifiez les champs saisis.":ex.getMessage());}
     }
     private void pending(){
-        try{journal.getChildren().clear();var entries=service.pending(domain);if(entries.isEmpty())return;var box=journal;box.getChildren().add(new Label("Votre journal de cette rubrique"));
-            for(var e:entries){String state=e.path("state").asText();var label=new Label((switch(state){case "REJECTED"->"À rapprocher";case "BLOCKED"->"Droits à vérifier";default->"En attente de transmission";})+" · "+com.missanye.desktop.model.ScreenFormats.date(e.path("createdAt").asText())+"\n"+e.path("error").asText(""));label.setWrapText(true);box.getChildren().add(label);
-                if(state.equals("REJECTED")){var compare=new Button("Comparer ma saisie avec le serveur");compare.setOnAction(event->compare(e));box.getChildren().add(compare);}
+        try{journal.getChildren().clear();var entries=service.pending(domain);if(entries.isEmpty())return;var box=journal;box.getChildren().add(new Label("Vos envois en cours"));
+            for(var e:entries){String state=e.path("state").asText();var label=new Label((switch(state){case "REJECTED"->"À corriger";case "BLOCKED"->"Bloqué : droits à vérifier";default->"En attente d’envoi";})+" · "+com.missanye.desktop.model.ScreenFormats.date(e.path("createdAt").asText())+"\n"+e.path("error").asText(""));label.setWrapText(true);box.getChildren().add(label);
+                if(state.equals("REJECTED")){var compare=new Button("Comparer les deux versions");compare.setOnAction(event->compare(e));box.getChildren().add(compare);}
             }
         }catch(Exception ex){notice.setText(ex.getMessage());}
     }
     private void compare(JsonNode entry){
         var local=entry.path("payload");if(domain.equals("pastoral")){String k=local.path("values").path("kind").asText();for(var c:type.getItems())if(c.id().equals(k)){type.setValue(c);break;}}
         JsonNode server=null;for(var r:rows())if(r.path("id").asText().equals(local.path("entityId").asText()))server=r;
-        if(server==null){notice.setText("La fiche n’est pas dans la copie de ce mois. Actualisez en ligne avant de rapprocher le conflit.");return;}
+        if(server==null){notice.setText("Cette fiche n’est pas chargée pour ce mois. Actualisez une fois connecté, puis réessayez.");return;}
         var localValues=domain.equals("pastoral")?local.path("values").path("values"):local.path("values");var serverValues=server.has("values")?server.path("values"):server;
-        var dialog=new Dialog<ButtonType>();dialog.setTitle("Rapprocher le conflit sans écraser le serveur");var content=new VBox(10,new Label("Comparez les deux versions. Reprendre la saisie ouvre le formulaire avec la version serveur affichée ; aucun envoi n’a lieu avant votre nouvel enregistrement."));
-        var a=new TextArea(readable(localValues));var b=new TextArea(readable(serverValues));a.setEditable(false);b.setEditable(false);a.setWrapText(true);b.setWrapText(true);content.getChildren().addAll(new Label("Votre saisie locale"),a,new Label("Version du serveur : "+server.path("version").asLong()),b);dialog.getDialogPane().setContent(content);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);dialog.setHeaderText("Reprendre votre saisie pour la corriger ?");
+        var dialog=new Dialog<ButtonType>();dialog.setTitle("Deux versions différentes");var content=new VBox(10,new Label("Cette fiche a été modifiée ailleurs entre-temps. Comparez, puis reprenez votre saisie si elle est toujours valable. Rien n’est envoyé avant votre prochain enregistrement."));
+        var a=new TextArea(readable(localValues));var b=new TextArea(readable(serverValues));a.setEditable(false);b.setEditable(false);a.setWrapText(true);b.setWrapText(true);content.getChildren().addAll(new Label("Votre saisie"),a,new Label("Version déjà enregistrée"),b);dialog.getDialogPane().setContent(content);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);dialog.setHeaderText("Reprendre votre saisie pour la corriger ?");
         if(dialog.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){selected=server;rejectedId=entry.path("id").asText();var reviewed=(ObjectNode)server.deepCopy();if(domain.equals("pastoral"))reviewed.set("values",localValues.deepCopy());else{reviewed=(ObjectNode)localValues.deepCopy();reviewed.set("id",server.path("id"));reviewed.set("version",server.path("version"));reviewed.set("status",server.path("status"));}render(reviewed);changed();}
     }
     private void wordPreview(){

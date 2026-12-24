@@ -11,7 +11,7 @@ public final class RequestValidation {
     public static ObjectNode forSubmission(JsonNode stored) {
         if(!(stored instanceof ObjectNode))throw new IllegalArgumentException("Le brouillon est introuvable.");
         ObjectNode request=stored.deepCopy();request.put("intention",request.path("intention").asText().trim());
-        request.put("telFidele",request.path("telFidele").asText().replaceAll("[\\s().-]",""));
+        request.put("telFidele",phone(request.path("telFidele").asText()));
         String rawTime=request.path("_customTimeText").asText(request.path("heurePersonnalisee").asText(""));
         int expected=request.path("_expectedCelebrations").asInt(0);
         request.remove(List.of("_customTimeText","_expectedCelebrations","_invalidDateText"));
@@ -26,10 +26,17 @@ public final class RequestValidation {
         if(expected>0&&request.path("datesCelebration").size()!=expected)fail("Le forfait exige "+expected+" date(s) distincte(s).");
         readyToSend(request);return request;
     }
+    /** Comme sur le site, le Togo est le pays par défaut : 90 12 34 56 devient +22890123456. */
+    public static String phone(String typed){
+        String number=typed.replaceAll("[\\s().-]","");
+        if(number.startsWith("00"))number="+"+number.substring(2);
+        if(number.matches("\\d{8}"))return "+228"+number;
+        return number.matches("228\\d{8}")?"+"+number:number;
+    }
     public static void readyToSend(JsonNode request) {
         String intention=request.path("intention").asText().trim();
         if(intention.length()<10||intention.length()>500)fail("L'intention doit contenir entre 10 et 500 caractères.");
-        if(!request.path("telFidele").asText().matches("\\+[1-9]\\d{6,14}"))fail("Renseignez un téléphone international, par exemple +22890123456.");
+        if(!request.path("telFidele").asText().matches("\\+[1-9]\\d{6,14}"))fail("Renseignez le téléphone du fidèle, par exemple 90 12 34 56 ou +228 90 12 34 56.");
         for(String field:List.of("paroissePublicId","typeDemandePublicId","forfaitTarifPublicId","typePaiementPublicId"))uuid(request.path(field).asText(),switch(field){case "paroissePublicId"->"paroisse";case "typeDemandePublicId"->"type de demande";case "forfaitTarifPublicId"->"forfait";default->"mode de paiement";});
         limit(request,"nomFidele",100,"nom");limit(request,"prenomFidele",100,"prénom");limit(request,"nomCoursier",100,"coursier");limit(request,"emailFidele",150,"adresse e-mail");
         String email=request.path("emailFidele").asText();if(!email.isBlank()&&!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))fail("Vérifiez l'adresse e-mail.");

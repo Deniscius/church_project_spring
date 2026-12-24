@@ -74,4 +74,10 @@ class CelebrationPlannerTest {
     @Test void phoneLookupAndDefaultNameMatchBusinessPresentation(){
         var demand=json.createObjectNode().put("telFidele","+22890123456");assertTrue(ScreenFormats.matchesDemand(demand,"90 12 34 56"));assertTrue(ScreenFormats.matchesDemand(demand,"+228 90-12-34-56"));assertFalse(ScreenFormats.matchesDemand(demand,"99999999"));assertEquals("Un(e) chrétien(ne)",ScreenFormats.faithful(demand.putNull("nomFidele").putNull("prenomFidele")));
     }
+    @Test void labelsNeverExposeInternalCodesAndLocalPhonesAreAccepted(){
+        assertEquals("Échoué",ScreenFormats.state("ECHOUE"));assertEquals("06:30",ScreenFormats.time("06:30:00"));assertEquals("midi",ScreenFormats.time("midi"));
+        assertEquals("À régler",com.missanye.desktop.admin.ParishModules.label("NON_PAYE"));assertEquals("En attente",com.missanye.desktop.admin.ParishModules.label("EN_ATTENTE"));assertEquals("Carte bancaire",com.missanye.desktop.admin.ParishModules.label("CARTE_BANCAIRE"));
+        for(String typed:new String[]{"90 12 34 56","+228 90-12-34-56","00228 90123456","22890123456"})assertEquals("+22890123456",com.missanye.desktop.model.RequestValidation.phone(typed));
+        assertEquals("+33612345678",com.missanye.desktop.model.RequestValidation.phone("+33 6 12 34 56 78"));assertEquals("9012",com.missanye.desktop.model.RequestValidation.phone("90 12"));
+    }
 }

@@ -6,7 +6,6 @@
   <Label text="Ouverture de votre espace" styleClass="login-title"/>
   <Label fx:id="preparationParish" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="section-title"/>
   <ProgressIndicator prefWidth="46" prefHeight="46"/>
-  <Label text="Nous ouvrons vos informations et vos demandes paroissiales." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="muted"/>
+  <Label text="Cela peut prendre jusqu’à deux minutes au premier démarrage. Ne fermez pas la fenêtre." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="muted"/>
   <VBox spacing="9" styleClass="preparation-checklist"><Label text="Vérification du compte et de la paroisse" styleClass="step-complete"/><Label text="• Chargement des offres, horaires et demandes"/><Label text="• Enregistrement protégé sur ce poste"/><Label text="• Application de vos accès paroissiaux"/></VBox>
-  <Label text="Nous vérifions vos accès et ouvrons les informations de votre paroisse." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="help-text"/>
 </VBox>

@@ -1,0 +1,39 @@
+# Parcours et règles métier
+
+Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'intention, le code fait foi.
+
+## Fidèle
+
+**Déposer** (`/demande`, `NewRequestPage`) : 1. Intention + téléphone → 2. Paroisse, formule, date, heure → 3. Paiement → code de suivi.
+- Obligatoires : intention et téléphone. L'e-mail le devient pour une messe spéciale : le dire dès le choix de la formule, pas à l'envoi.
+- Le brouillon est gardé dans l'onglet (`publicDemandeDraft.context`). Ne pas casser cette conservation.
+- Arriver depuis un horaire pré-remplit la paroisse et le créneau. C'est le chemin le plus court : le favoriser.
+- Avant de confirmer, la personne relit sur le même écran : intention, paroisse, date, heure, montant.
+- Validation dans `utils/publicDemandeValidation.js`, alignée sur le backend. Délai minimum selon le type (24 h par défaut), fuseau Africa/Lome.
+
+**Suivre** (`/suivi`) : par code **ou** par téléphone. Beaucoup auront perdu le code : le téléphone n'est pas un second choix. Le résultat répond d'abord à « Où en est ma demande ? » et « Que dois-je faire ? », puis donne le détail.
+
+**Payer** (`/paiement`) : TMoney, Flooz ou carte, sur la page SasPay. Le comptant se choisit au dépôt et se règle à la paroisse ; il n'est pas proposé en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
+
+**À chaque étape**, un recours visible : appeler ou voir la paroisse, si ses coordonnées sont disponibles.
+
+## Paroisse (admin)
+
+Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au guichet, sortir la feuille d'intentions. Le tableau de bord mène directement à ces trois-là.
+- Une recherche unique (nom, téléphone, code) vaut mieux que quatre filtres ouverts : filtres repliés, avec leur nombre actif.
+- Menu long : regrouper par usage, sans changer les permissions. Exemple : *Au quotidien* (demandes, feuille d'intentions, planning), *Argent* (paiements, trésorerie, factures, quêtes), *Vie de la paroisse* (pastorale, chorales), *Réglages* (horaires, types, forfaits, reçu, équipe).
+- Sur mobile, une fiche montre d'abord qui, quand, payé ou non, puis l'action. Le reste s'ouvre à la demande.
+- Rôles et permissions : `constants/roles.js`, `docs/ROLES_TENANTS.md`. Tester l'écran avec chaque rôle concerné ; un menu vide ou un bouton interdit est un défaut.
+
+## Plateforme
+
+« Intervenir » dans une paroisse agit sur des données réelles : le bandeau d'intervention reste toujours visible et nomme la paroisse.
+
+## Tester avec de vraies personnes
+
+Cinq personnes suffisent pour voir les gros problèmes. Donner la tâche, se taire, noter où elles s'arrêtent :
+1. « Demandez une messe pour votre grand-mère, dimanche prochain. »
+2. « Vous avez perdu votre papier. Retrouvez votre demande. »
+3. (Secrétariat) « Une dame vient payer la messe de samedi en espèces. »
+
+Noter : terminé sans aide ou non, durée, erreurs. Demander ensuite « Qu'est-ce qui va se passer maintenant ? » : la réponse révèle si l'écran a été compris.

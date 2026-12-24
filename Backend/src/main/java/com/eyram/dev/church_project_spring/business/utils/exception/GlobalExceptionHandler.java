@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -203,6 +204,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorMessage> handleStorageUnavailable(ParishStorageUnavailableException ex, WebRequest request) {
         log.error("Missing or unsupported parish storage placement on {}", request.getDescription(false));
         return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
+
+    /** The client has already left (e.g. a closed event stream): no response can be written. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientDisconnected(AsyncRequestNotUsableException ex, WebRequest request) {
+        log.debug("Client disconnected on {}: {}", request.getDescription(false), ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

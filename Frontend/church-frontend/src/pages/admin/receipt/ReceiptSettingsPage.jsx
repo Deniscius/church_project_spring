@@ -201,7 +201,7 @@ export default function ReceiptSettingsPage() {
     <div className="stack">
       <PageHeader
         title="Personnalisation du reçu"
-        subtitle="Logo et contact affichés sur le reçu PDF A4 (ORIGINAL + DUPLICATA)."
+        subtitle="Le logo et le contact imprimés sur les reçus remis aux fidèles."
         actions={(
           unlocked && paroisseId ? (
             <AppButton type="button" variant="primary" onClick={openPdfSample} disabled={pdfLoading}>
@@ -291,7 +291,7 @@ export default function ReceiptSettingsPage() {
                 <AppInput id="receipt-email" value={parish?.email || ''} disabled readOnly />
               </div>
               <div className="form-field">
-                <FieldLabel htmlFor="receipt-phone" required={false}>
+                <FieldLabel htmlFor="receipt-phone-national" required={false}>
                   Téléphone / contact
                 </FieldLabel>
                 <PhoneField

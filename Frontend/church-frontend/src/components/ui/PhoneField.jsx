@@ -70,7 +70,8 @@ export default function PhoneField({
           onChange={(e) => apply(iso, e.target.value)}
           aria-invalid={hasDigits && !check.ok}
           aria-describedby={`${id}-hint`}
-          placeholder="Numéro sans indicatif"
+          aria-label="Numéro de téléphone"
+          placeholder="ex. 90 12 34 56"
         />
       </div>
       <small

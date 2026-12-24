@@ -41,7 +41,7 @@ export const PUBLIC_INDEXABLE_ROUTES = [
   {
     path: '/',
     label: 'Accueil',
-    description: 'Présentation de la plateforme et accès aux démarches fidèles.',
+    description: 'Demander une messe, suivre une demande, voir les horaires.',
     changefreq: 'daily',
     priority: '1.0',
   },
@@ -55,14 +55,14 @@ export const PUBLIC_INDEXABLE_ROUTES = [
   {
     path: '/suivi',
     label: 'Suivre une demande',
-    description: 'Consulter le statut via le code de suivi reçu lors du dépôt.',
+    description: 'Savoir où en est votre demande, avec votre code ou votre téléphone.',
     changefreq: 'monthly',
     priority: '0.8',
   },
   {
     path: '/horaires',
     label: 'Horaires des messes',
-    description: 'Programmation des messes des paroisses actives, par doyenné.',
+    description: 'Les messes de la semaine, paroisse par paroisse.',
     changefreq: 'daily',
     priority: '0.85',
   },
@@ -76,14 +76,14 @@ export const PUBLIC_INDEXABLE_ROUTES = [
   {
     path: '/inscription-paroisse',
     label: 'Inscrire ma paroisse',
-    description: 'Demande d’inscription d’une paroisse à la plateforme SaaS.',
+    description: 'Ouvrir l’espace de votre paroisse sur Missanye.',
     changefreq: 'monthly',
     priority: '0.7',
   },
   {
     path: '/plan-du-site',
     label: 'Plan du site',
-    description: 'Liste des pages publiques pour la navigation humaine et agentique.',
+    description: 'La liste de toutes les pages du site.',
     changefreq: 'monthly',
     priority: '0.4',
   },

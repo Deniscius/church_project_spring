@@ -16,7 +16,7 @@ const columns = [
   { key: 'label', label: 'Libellé' },
   { key: 'day', label: 'Jour / date' },
   { key: 'hour', label: 'Heure' },
-  { key: 'flags', label: 'Type' },
+  { key: 'flags', label: 'Fréquence' },
   { key: 'active', label: 'État' },
   { key: 'actions', label: 'Actions' },
 ];
@@ -35,10 +35,10 @@ export default function SchedulesPage() {
   const remove = async () => {
     if (!pendingDelete) return;
     try {
-      setDeletingId(pendingDelete);
+      setDeletingId(pendingDelete.id);
       setError(null);
-      await scheduleService.remove(pendingDelete);
-      setRows((current) => current.filter((row) => row.id !== pendingDelete));
+      await scheduleService.remove(pendingDelete.id);
+      setRows((current) => current.filter((row) => row.id !== pendingDelete.id));
       setPendingDelete(null);
       await queryClient.invalidateQueries({ queryKey: qk.horairesPublicActives });
       if (activeParish?.id) {
@@ -77,11 +77,11 @@ export default function SchedulesPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Horaires" subtitle="Créneaux hebdomadaires et messes à date précise de la paroisse active."
+      <PageHeader title="Horaires" subtitle="Les messes de chaque semaine et celles à date précise."
         actions={canManage ? <Link className="btn btn-primary" to="/admin/horaires/nouveau">Nouvel horaire</Link> : null} />
       {error ? <p className="text-red-600">{error}</p> : null}
       {loading ? <p className="muted">Chargement…</p> : null}
-      <AppTable
+      {loading ? null : <AppTable
         columns={columns}
         rows={rows}
         renderCell={(row, column) => {
@@ -90,9 +90,10 @@ export default function SchedulesPage() {
             <div className="button-row">
               <Link className="btn btn-secondary" to={`/admin/horaires/${row.id}/modifier`}>Modifier</Link>
               <button
+                type="button"
                 className="btn btn-danger"
                 disabled={deletingId === row.id}
-                onClick={() => setPendingDelete(row.id)}
+                onClick={() => setPendingDelete(row)}
               >
                 {deletingId === row.id ? 'Suppression…' : 'Supprimer'}
               </button>
@@ -100,7 +101,7 @@ export default function SchedulesPage() {
           ) : '—';
           return row[column.key];
         }}
-      />
+      />}
 
       <AppDialog
         open={Boolean(pendingDelete)}
@@ -112,7 +113,8 @@ export default function SchedulesPage() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={remove}
       >
-        <p style={{ margin: 0 }}>Supprimer cet horaire ?</p>
+        <p style={{ margin: 0 }}>Supprimer « {pendingDelete?.label} » ({pendingDelete?.day}, {pendingDelete?.hour}) ? Les fidèles ne
+          pourront plus choisir ce créneau.</p>
       </AppDialog>
     </div>
   );

@@ -13,13 +13,12 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import { PERMISSIONS } from '../../../constants/roles';
 
 const columns = [
-  { key: 'code', label: 'Code' },
   { key: 'label', label: 'Forfait' },
   { key: 'nature', label: 'Nature' },
   { key: 'amount', label: 'Montant' },
   { key: 'celebrations', label: 'Célébrations' },
   { key: 'allowedDays', label: 'Jours autorisés' },
-  { key: 'customHour', label: 'Heure perso' },
+  { key: 'customHour', label: 'Heure au choix' },
   { key: 'active', label: 'État' },
   { key: 'actions', label: 'Actions' },
 ];
@@ -37,10 +36,10 @@ export default function PricingPage() {
   const remove = async () => {
     if (!pendingDelete) return;
     try {
-      setDeletingId(pendingDelete);
+      setDeletingId(pendingDelete.id);
       setError(null);
-      await pricingService.remove(pendingDelete);
-      setRows((current) => current.filter((row) => row.id !== pendingDelete));
+      await pricingService.remove(pendingDelete.id);
+      setRows((current) => current.filter((row) => row.id !== pendingDelete.id));
       setPendingDelete(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Suppression impossible');
@@ -81,11 +80,11 @@ export default function PricingPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Forfaits" subtitle="Forfaits dont le type de demande appartient à la paroisse active."
+      <PageHeader title="Forfaits" subtitle="Les montants proposés aux fidèles pour chaque type de demande."
         actions={canManage ? <Link className="btn btn-primary" to="/admin/forfaits/nouveau">Nouveau forfait</Link> : null} />
       {error ? <p className="text-red-600">{error}</p> : null}
       {loading ? <p className="muted">Chargement…</p> : null}
-      <AppTable
+      {loading ? null : <AppTable
         columns={columns}
         rows={rows}
         renderCell={(row, column) => {
@@ -96,9 +95,10 @@ export default function PricingPage() {
             <div className="button-row">
               <Link className="btn btn-secondary" to={`/admin/forfaits/${row.id}/modifier`}>Modifier</Link>
               <button
+                type="button"
                 className="btn btn-danger"
                 disabled={deletingId === row.id}
-                onClick={() => setPendingDelete(row.id)}
+                onClick={() => setPendingDelete(row)}
               >
                 {deletingId === row.id ? 'Suppression…' : 'Supprimer'}
               </button>
@@ -106,7 +106,7 @@ export default function PricingPage() {
           ) : '—';
           return row[column.key];
         }}
-      />
+      />}
 
       <AppDialog
         open={Boolean(pendingDelete)}
@@ -118,7 +118,8 @@ export default function PricingPage() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={remove}
       >
-        <p style={{ margin: 0 }}>Supprimer ce forfait ?</p>
+        <p style={{ margin: 0 }}>Supprimer « {pendingDelete?.label} » ({formatCurrency(pendingDelete?.amount || 0)}) ? Les fidèles ne
+          pourront plus le choisir.</p>
       </AppDialog>
     </div>
   );

@@ -236,8 +236,8 @@ export default function AbonnementsPage() {
   return (
     <div className="stack">
       <PageHeader
-        title="Abonnements SaaS"
-        subtitle="Une ligne par paroisse : payer, activer, prolonger, annuler un lien abandonné ou résilier."
+        title="Abonnements"
+        subtitle="L’état de l’abonnement de chaque paroisse et ce qu’il reste à régler."
         actions={(
           <button type="button" className="btn btn-secondary" onClick={load} disabled={loading || Boolean(busyId)}>
             {loading ? 'Actualisation…' : 'Actualiser'}
@@ -251,11 +251,7 @@ export default function AbonnementsPage() {
         <div className="alert-info" role="status">
           Consultation seule : aucune opération d’abonnement n’est autorisée pour ce compte.
         </div>
-      ) : (
-        <div className="alert-info" role="status">
-          Les actions affichées correspondent exactement à vos permissions : paiement, activation ou administration du cycle.
-        </div>
-      )}
+      ) : null}
 
       <div className="card-grid">
         <AppCard title="À relancer">
@@ -320,7 +316,7 @@ export default function AbonnementsPage() {
             <thead>
               <tr>
                 <th>Paroisse</th>
-                <th>Plan</th>
+                <th>Formule</th>
                 <th>Activation</th>
                 <th>Période</th>
                 <th>Échéance</th>
@@ -513,7 +509,7 @@ export default function AbonnementsPage() {
             ) : null}
             {confirmMode === 'resilier' ? (
               <>
-                Résilier « {confirmRow.paroisseNom} » : l’accès SaaS sera coupé.
+                Résilier « {confirmRow.paroisseNom} » : la paroisse perdra l’accès à son espace.
                 L’historique (demandes, comptes) est conservé.
               </>
             ) : null}

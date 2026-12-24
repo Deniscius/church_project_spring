@@ -10,7 +10,7 @@ export default function EditTeamMemberPage() {
     <div className="stack">
       <PageHeader
         title="Modifier un membre"
-        subtitle="Mise à jour du compte et de son rôle applicatif."
+        subtitle="Son rôle et l’activation de son compte."
       />
       <TeamMemberForm userId={id} />
     </div>

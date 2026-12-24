@@ -125,12 +125,14 @@ export default function PublicPaymentPage() {
         <div className={`alert alert-${returnBanner.tone}`} role="status" aria-live="polite">{returnBanner.text}</div>
       ) : null}
       {!codeSuivie && !loading ? (
-        <p className="muted">
-          Nous n’avons pas retrouvé votre demande.{' '}
-          <Link to="/suivi">Saisir mon code de suivi ou mon téléphone</Link>
-        </p>
+        <div className="card stack" style={{ alignItems: 'flex-start' }}>
+          <p style={{ margin: 0 }}>
+            Pour afficher votre demande, retrouvez d’abord votre demande avec son code de suivi ou votre téléphone.
+          </p>
+          <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
+        </div>
       ) : null}
-      <div className="grid-2">
+      {codeSuivie || loading ? <div className="grid-2">
         <PublicPaymentCard demande={demande} loading={loading} onStatusMaybeChanged={load} />
         <AppCard title="Détails">
           {loading ? (
@@ -166,7 +168,7 @@ export default function PublicPaymentPage() {
             </div>
           ) : null}
         </AppCard>
-      </div>
+      </div> : null}
     </div>
   );
 }

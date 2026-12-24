@@ -7,7 +7,7 @@ export default function EditRequestTypePage() {
   const { id } = useParams();
   return (
     <div className="stack">
-      <PageHeader title="Modifier un type de demande" subtitle="Version d'édition du référentiel type de demande." />
+      <PageHeader title="Modifier un type de demande" subtitle="Le changement concerne les prochaines demandes." />
       <RequestTypeForm requestTypeId={id} />
     </div>
   );

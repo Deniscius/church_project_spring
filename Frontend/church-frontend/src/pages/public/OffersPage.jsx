@@ -29,7 +29,7 @@ const PLATFORM_BENEFITS = [
     text: 'Retrouvez les indicateurs utiles, le suivi administratif et la trésorerie sans ressaisie.',
   },
   {
-    title: 'Données isolées',
+    title: 'Données protégées',
     text: 'Chaque paroisse travaille dans son propre espace, séparé des données des autres paroisses.',
   },
 ];

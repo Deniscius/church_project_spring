@@ -7,13 +7,14 @@ import { paymentStatusLabel } from '../../../utils/statusMapper';
 import AppDialog from '../../../components/ui/AppDialog';
 import { useTenant } from '../../../hooks/useTenant';
 import { requestService } from '../../../services/request.service';
-import { formatDate } from '../../../utils/formatDate';
+import { formatDateShort } from '../../../utils/formatDate';
 import { mapDemandeToRequestRow } from '../../../utils/apiMappers';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { PERMISSIONS } from '../../../constants/roles';
 import { useParishRevision } from '../../../hooks/useParishRevision';
 import {
   useInvalidateParishDemandes,
+  useParishDemandesAll,
   useParishDemandesPage,
 } from '../../../hooks/queries/useParishDemandes';
 
@@ -25,14 +26,20 @@ const columns = [
   { key: 'trackingCode', label: 'Code' },
   { key: 'applicant', label: 'Demandeur' },
   { key: 'requestType', label: 'Type' },
-  { key: 'requestStatus', label: 'Statut demande' },
-  { key: 'validationStatus', label: 'Validation' },
-  { key: 'paymentStatus', label: 'Statut paiement' },
-  { key: 'archive', label: 'Archive' },
-  { key: 'createdAt', label: 'Date de dépôt' },
   { key: 'celebrationDates', label: 'Célébration' },
+  { key: 'requestStatus', label: 'Demande' },
+  { key: 'paymentStatus', label: 'Paiement' },
+  { key: 'createdAt', label: 'Déposée le' },
   { key: 'actions', label: 'Actions' },
 ];
+
+/** « 25/12/2026 » ou « 25/12/2026 + 8 autres » : une trentaine ne remplit plus la ligne. */
+function celebrationSummary(row) {
+  const dates = row._raw?.datesCelebration || [];
+  if (!dates.length) return '—';
+  const others = dates.length - 1;
+  return `${formatDateShort(dates[0])}${others ? ` + ${others} autre${others > 1 ? 's' : ''}` : ''}`;
+}
 
 function normalizeSearchText(value) {
   return String(value ?? '').trim().toLocaleLowerCase('fr');
@@ -84,13 +91,20 @@ export default function RequestsPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const { data, isLoading, error, isFetching } = useParishDemandesPage(
-    showDeletedOnly ? null : activeParish?.id,
+  const filtering = Boolean(statusFilter || paymentFilter);
+  const paged = useParishDemandesPage(
+    showDeletedOnly || filtering ? null : activeParish?.id,
     page,
     PAGE_SIZE,
     includeDeleted,
     debouncedSearch
   );
+  const full = useParishDemandesAll(activeParish?.id, {
+    enabled: filtering && !showDeletedOnly,
+    includeDeleted,
+    search: debouncedSearch,
+  });
+  const { data, isLoading, error, isFetching } = filtering ? full : paged;
 
   useEffect(() => {
     if (!showDeletedOnly || !activeParish?.id) {
@@ -161,7 +175,7 @@ export default function RequestsPage() {
   };
 
   const totalPages = data?.totalPages ?? 0;
-  const totalElements = showDeletedOnly ? filteredRows.length : (data?.totalElements ?? 0);
+  const totalElements = showDeletedOnly || filtering ? filteredRows.length : (data?.totalElements ?? 0);
 
   return (
     <div className="stack">
@@ -169,8 +183,8 @@ export default function RequestsPage() {
         title="Demandes"
         subtitle={
           canAudit
-            ? 'Vue audit : demandes actives et archivées avec traçabilité.'
-            : 'Liste paginée des demandes de la paroisse active.'
+            ? 'Demandes en cours et archivées de la paroisse.'
+            : 'Retrouvez une demande par son code, le nom ou le téléphone.'
         }
       />
       {error || deletedError ? (
@@ -182,97 +196,108 @@ export default function RequestsPage() {
         <p className="muted">Chargement…</p>
       ) : null}
       <div className="card filters">
-        <select
-          className="select"
-          value={canAudit ? listScope : 'ACTIVE'}
-          onChange={(e) => {
-            setListScope(e.target.value);
-            setPage(0);
-          }}
-        >
-          {canAudit ? <option value="ALL">Toutes (actives + archivées)</option> : null}
-          <option value="ACTIVE">Demandes actives</option>
-          {canAudit ? <option value="DELETED">Demandes supprimées (trace)</option> : null}
-        </select>
+        <div className="form-field filters-search">
+          <label htmlFor="requests-search">Rechercher</label>
+          <input
+            id="requests-search"
+            type="search"
+            className="input"
+            placeholder="Code, nom ou téléphone"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
+          />
+        </div>
         {!showDeletedOnly ? (
           <>
-            <select
-              className="select"
-              value={statusFilter}
-              onChange={(e) => updateFilterParam('statut', e.target.value)}
-            >
-              <option value="">Tous les statuts</option>
-              <option value="EN_ATTENTE">En attente</option>
-              <option value="VALIDEE">Validée</option>
-              <option value="REJETEE">Rejetée</option>
-              <option value="ANNULEE">Annulée</option>
-            </select>
-            <select
-              className="select"
-              value={paymentFilter}
-              onChange={(e) => updateFilterParam('paiement', e.target.value)}
-            >
-              <option value="">Tous les paiements</option>
-              <option value="NON_PAYE">Non payé</option>
-              <option value="PAYE">Payé</option>
-              <option value="ECHOUE">Échoué</option>
-            </select>
+            <div className="form-field">
+              <label htmlFor="requests-status">Statut de la demande</label>
+              <select
+                id="requests-status"
+                className="select"
+                value={statusFilter}
+                onChange={(e) => updateFilterParam('statut', e.target.value)}
+              >
+                <option value="">Tous</option>
+                <option value="EN_ATTENTE">En attente</option>
+                <option value="VALIDEE">Validée</option>
+                <option value="REJETEE">Rejetée</option>
+                <option value="ANNULEE">Annulée</option>
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="requests-payment">Paiement</label>
+              <select
+                id="requests-payment"
+                className="select"
+                value={paymentFilter}
+                onChange={(e) => updateFilterParam('paiement', e.target.value)}
+              >
+                <option value="">Tous</option>
+                <option value="NON_PAYE">Non payée</option>
+                <option value="PAYE">Payée</option>
+                <option value="ECHOUE">Échouée</option>
+              </select>
+            </div>
           </>
         ) : null}
-        <input
-          className="input"
-          placeholder="Rechercher (code, demandeur ou téléphone)"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(0);
-          }}
-        />
+        {canAudit ? (
+          <div className="form-field">
+            <label htmlFor="requests-scope">Afficher</label>
+            <select
+              id="requests-scope"
+              className="select"
+              value={listScope}
+              onChange={(e) => {
+                setListScope(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="ALL">En cours et archivées</option>
+              <option value="ACTIVE">En cours</option>
+              <option value="DELETED">Archivées</option>
+            </select>
+          </div>
+        ) : null}
       </div>
-      <AppTable
+      {(showDeletedOnly ? deletedLoading : isLoading) ? null : <AppTable
         columns={columns}
         rows={filteredRows}
+        ariaLabel="Demandes de la paroisse"
+        emptyMessage="Aucune demande ne correspond. Élargissez la recherche ou les filtres."
         renderCell={(row, column) => {
           if (column.key === 'trackingCode') {
             return (
               <Link to={`/admin/demandes/${row.id}`}>{row.trackingCode}</Link>
             );
           }
-          if (column.key === 'requestStatus' || column.key === 'validationStatus' || column.key === 'paymentStatus') {
-            const status = row[column.key];
+          if (column.key === 'paymentStatus') {
+            return <AppBadge value={row.paymentStatus} label={paymentStatusLabel(row.paymentStatus)} />;
+          }
+          if (column.key === 'requestStatus') {
+            if (!row.statusDel) return <AppBadge value={row.requestStatus} />;
             return (
-              <AppBadge
-                value={status}
-                label={column.key === 'paymentStatus' ? paymentStatusLabel(status) : undefined}
-              />
+              <span>
+                <AppBadge value="SUPPRIMEE" />
+                {row.deletedAt ? (
+                  <small className="muted" style={{ display: 'block' }}>
+                    {formatDateShort(row.deletedAt)}{row.deletedByNom ? ` par ${row.deletedByNom}` : ''}
+                  </small>
+                ) : null}
+              </span>
             );
           }
-          if (column.key === 'archive') {
-            if (row.statusDel) {
-              return (
-                <span title={row.deletedByNom ? `Par ${row.deletedByNom}` : undefined}>
-                  <AppBadge value="SUPPRIMEE" />
-                  {row.deletedAt ? (
-                    <small className="muted" style={{ display: 'block' }}>{formatDate(row.deletedAt)}</small>
-                  ) : null}
-                </span>
-              );
-            }
-            return <span className="muted">—</span>;
-          }
-          if (column.key === 'createdAt' || column.key === 'deletedAt') {
-            return formatDate(row[column.key]);
-          }
-          if (column.key === 'celebrationDates') {
-            return row.celebrationDates || '—';
-          }
+          if (column.key === 'createdAt') return formatDateShort(row.createdAt) || '—';
+          if (column.key === 'celebrationDates') return celebrationSummary(row);
           if (column.key === 'actions') {
             return (
               <div className="button-row">
                 <Link className="btn btn-secondary" to={`/admin/demandes/${row.id}`}>Voir</Link>
                 {!row.statusDel && canDelete ? (
                   <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(row)}>
-                    Supprimer
+                    Archiver
                   </button>
                 ) : null}
               </div>
@@ -280,12 +305,17 @@ export default function RequestsPage() {
           }
           return row[column.key];
         }}
-      />
-      {!showDeletedOnly ? (
+      />}
+      {full.data?.truncated && filtering ? (
+        <p className="muted" role="status">
+          Les 2 000 demandes les plus récentes sont prises en compte. Recherchez un nom ou un code pour aller plus loin.
+        </p>
+      ) : null}
+      {!showDeletedOnly && !filtering ? (
         <div className="button-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <p className="muted" style={{ margin: 0 }}>
             {totalElements} demande{totalElements > 1 ? 's' : ''}
-            {includeDeleted ? ' (actives + archivées)' : ''}
+            {includeDeleted ? ', archives comprises' : ''}
             {isFetching && !isLoading ? ' · actualisation…' : ''}
           </p>
           <div className="button-row">
@@ -312,7 +342,9 @@ export default function RequestsPage() {
         </div>
       ) : (
         <p className="muted">
-          {totalElements} demande{totalElements > 1 ? 's' : ''} archivée{totalElements > 1 ? 's' : ''}
+          {totalElements} demande{totalElements > 1 ? 's' : ''}
+          {showDeletedOnly ? ` archivée${totalElements > 1 ? 's' : ''}` : ''}
+          {isFetching && !isLoading ? ' · actualisation…' : ''}
         </p>
       )}
 
@@ -328,8 +360,8 @@ export default function RequestsPage() {
       >
         {pendingDelete ? (
           <p style={{ margin: 0 }}>
-            Soft delete de « {pendingDelete.trackingCode} » : la demande disparaît des listes actives
-            mais reste consultable par les comptes disposant de la permission d’audit, avec votre identité et l’heure.
+            Archiver la demande « {pendingDelete.trackingCode} » de {pendingDelete.applicant} ? Elle disparaît
+            des listes courantes. Une trace reste consultable, avec votre nom et l’heure.
           </p>
         ) : null}
       </AppDialog>

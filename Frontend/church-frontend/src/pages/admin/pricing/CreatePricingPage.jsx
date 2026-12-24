@@ -5,7 +5,7 @@ import PricingForm from './PricingForm';
 export default function CreatePricingPage() {
   return (
     <div className="stack">
-      <PageHeader title="Créer un forfait" subtitle="Formulaire de création des tarifs associés aux types de demande." />
+      <PageHeader title="Créer un forfait" subtitle="Un montant proposé aux fidèles pour un type de demande." />
       <PricingForm />
     </div>
   );

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import PageHeader from '../../../components/ui/PageHeader';
+import AppDialog from '../../../components/ui/AppDialog';
 import AppButton from '../../../components/ui/AppButton';
 import AppCard from '../../../components/ui/AppCard';
 import AppInput from '../../../components/ui/AppInput';
@@ -16,6 +17,8 @@ export default function ChoirsPage() {
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [invitation, setInvitation] = useState(null);
+  const [toDisable, setToDisable] = useState(null);
+  const [disabling, setDisabling] = useState(false);
 
   const load = useCallback(async () => {
     if (!activeParish?.id) return;
@@ -52,18 +55,19 @@ export default function ChoirsPage() {
   }
 
   async function remove(choir) {
-    if (!window.confirm(`Désactiver la chorale « ${choir.nom} » ?`)) return;
+    setDisabling(true);
     try {
       await choirService.remove(choir.publicId);
       toast.success('La chorale a été désactivée.');
       await load();
-    } catch (error) { toast.error(error?.message || 'Suppression impossible.'); }
+    } catch (error) { toast.error(error?.message || 'Désactivation impossible.'); }
+    finally { setDisabling(false); setToDisable(null); }
   }
 
   return (
     <div>
       <PageHeader title="Chorales" subtitle={`Chorales rattachées à ${activeParish?.name || 'la paroisse'}.`} />
-      <AppCard title="Ajouter une chorale" subtitle="Elle restera rattachée au doyenné et à la paroisse sélectionnés.">
+      <AppCard title="Ajouter une chorale">
         <form onSubmit={create} className="form-grid">
           <label className="form-group">Nom de la chorale
             <AppInput value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={150} required />
@@ -90,14 +94,26 @@ export default function ChoirsPage() {
 
       <AppCard title="Chorales enregistrées">
         {choirs.length === 0 ? <p className="muted">Aucune chorale enregistrée.</p> : (
-          <div className="table-responsive"><table className="table"><thead><tr><th>Nom</th><th>Description</th><th>Actions</th></tr></thead><tbody>
-            {choirs.map((choir) => <tr key={choir.publicId}><td>{choir.nom}</td><td>{choir.description || '—'}</td><td className="form-row">
-              <AppButton size="sm" onClick={() => generate(choir)}>Générer une invitation</AppButton>
-              <AppButton size="sm" variant="danger" onClick={() => remove(choir)}>Désactiver</AppButton>
-            </td></tr>)}
+          <div className="table-card"><table className="app-table"><thead><tr><th>Nom</th><th>Description</th><th>Actions</th></tr></thead><tbody>
+            {choirs.map((choir) => <tr key={choir.publicId}><td data-label="Nom">{choir.nom}</td><td data-label="Description" className={choir.description ? undefined : 'is-empty'}>{choir.description || '—'}</td><td data-label="Actions"><div className="button-row">
+              <AppButton size="sm" variant="secondary" onClick={() => generate(choir)}>Inviter le responsable</AppButton>
+              <AppButton size="sm" variant="danger" onClick={() => setToDisable(choir)}>Désactiver</AppButton>
+            </div></td></tr>)}
           </tbody></table></div>
         )}
       </AppCard>
+
+      <AppDialog
+        open={Boolean(toDisable)}
+        title="Désactiver la chorale"
+        confirmLabel="Désactiver"
+        danger
+        busy={disabling}
+        onCancel={() => setToDisable(null)}
+        onConfirm={() => remove(toDisable)}
+      >
+        <p style={{ margin: 0 }}>Désactiver « {toDisable?.nom} » ? Elle n’apparaîtra plus dans la liste des chorales de la paroisse.</p>
+      </AppDialog>
     </div>
   );
 }

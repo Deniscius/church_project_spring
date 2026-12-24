@@ -42,7 +42,7 @@
 .offers-kicker {
   display: inline-block;
   margin-bottom: 0.6rem;
-  color: var(--accent);
+  color: var(--primary);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -113,7 +113,7 @@
 .offers-hero-card-label {
   display: inline-block;
   color: var(--primary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -152,7 +152,7 @@
   border-radius: 999px;
   background: var(--success-light);
   color: var(--success);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 900;
 }
 
@@ -264,13 +264,13 @@
   width: fit-content;
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
 .offers-plan-featured {
   background: var(--accent-light);
-  color: var(--accent-hover);
+  color: var(--text);
 }
 
 .offers-plan-saving {
@@ -334,7 +334,7 @@
 
 .offers-plan-monthly span {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .offers-plan-monthly strong {
@@ -380,7 +380,7 @@
 .offers-plan-footer small {
   color: var(--muted);
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .offers-benefits {

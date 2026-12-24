@@ -25,7 +25,7 @@ import { PERMISSIONS } from '../../../constants/roles';
 const columns = [
   { key: 'name', label: 'Paroisse' },
   { key: 'city', label: 'Doyenné' },
-  { key: 'email', label: 'Email' },
+  { key: 'email', label: 'E-mail' },
   { key: 'phone', label: 'Téléphone' },
   { key: 'active', label: 'État' },
   { key: 'subscription', label: 'Abonnement' },
@@ -285,7 +285,7 @@ export default function ParishesPage() {
     <div className="stack">
       <PageHeader
         title="Paroisses"
-        subtitle="Annuaire des tenants. Activez une fiche sans inscription, ou intervenez en support."
+        subtitle="Retrouvez une paroisse, activez son espace ou intervenez pour l’aider."
         actions={
           <div className="button-row">
             {canViewRegistrations ? (
@@ -300,32 +300,31 @@ export default function ParishesPage() {
         }
       />
 
-      <div className="card-grid">
+      <div className="card-grid stat-grid">
         <AppCard title="Annuaire"><strong style={{ fontSize: '1.5rem' }}>{stats.prospects}</strong></AppCard>
         <AppCard title="En attente de paiement"><strong style={{ fontSize: '1.5rem' }}>{stats.pending}</strong></AppCard>
         <AppCard title="Abonnées"><strong style={{ fontSize: '1.5rem' }}>{stats.active}</strong></AppCard>
         <AppCard title="À relancer"><strong style={{ fontSize: '1.5rem' }}>{stats.aRelancer}</strong></AppCard>
       </div>
 
-      <div className="button-row" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-        <label className="muted parish-search-field" style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px' }}>
-          <span className="sr-only">Rechercher un tenant</span>
+      <div className="list-tools">
+        <div className="form-field">
+          <label htmlFor="parish-search">Rechercher</label>
           <AppInput
             id="parish-search"
             type="search"
-            placeholder="Rechercher (nom, doyenné, email, tél.)…"
+            placeholder="Nom, doyenné, e-mail ou téléphone"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Rechercher un tenant"
           />
-        </label>
-        <label className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span>Doyenné</span>
+        </div>
+        <div className="form-field">
+          <label htmlFor="parish-deanery-filter">Doyenné</label>
           <select
+            id="parish-deanery-filter"
             className="select"
             value={doyenneFilter}
             onChange={(e) => applyDoyenneFilter(e.target.value)}
-            aria-label="Filtrer par doyenné"
           >
             <option value="">Tous les doyennés</option>
             {[...doyennes]
@@ -336,17 +335,18 @@ export default function ParishesPage() {
                 </option>
               ))}
           </select>
-        </label>
-        {FILTERS.map(([value, label]) => (
+        </div>
+        <div className="filter-chips" role="group" aria-label="État des paroisses">{FILTERS.map(([value, label]) => (
           <button
             key={value}
             type="button"
-            className={`btn ${filter === value ? 'btn-primary' : 'btn-secondary'}`}
+            className={`chip${filter === value ? ' is-active' : ''}`}
+            aria-pressed={filter === value}
             onClick={() => setFilter(value)}
           >
             {label}
           </button>
-        ))}
+        ))}</div>
       </div>
 
       {doyenneFilter ? (
@@ -369,8 +369,8 @@ export default function ParishesPage() {
       {showForm && canManageParishes ? (
         <AppCard title={editingId ? 'Modifier la paroisse' : 'Ajouter une paroisse à l’annuaire'}>
           <p className="muted" style={{ marginTop: 0 }}>
-            La fiche apparaît comme prospect dans le doyenné. Vous pourrez ensuite
-            l’activer depuis la liste (sans inscription publique).
+            La fiche apparaît dans l’annuaire, sans abonnement. Vous pourrez l’activer
+            ensuite depuis la liste.
           </p>
           <form onSubmit={submit}>
             <div className="form-grid">
@@ -473,11 +473,11 @@ export default function ParishesPage() {
       {!loading && visibleRows.length === 0 ? (
         <div className="card empty-state">
           {search.trim()
-            ? `Aucun tenant ne correspond à « ${search.trim()} ».`
+            ? `Aucune paroisse ne correspond à « ${search.trim()} ».`
             : 'Aucune paroisse pour ce filtre.'}
         </div>
       ) : (
-        <AppTable columns={columns} rows={visibleRows} renderCell={(row, column) => {
+        <AppTable key={`${filter}|${doyenneFilter}|${search}`} ariaLabel="Paroisses" pageSize={20} columns={columns} rows={visibleRows} renderCell={(row, column) => {
           if (column.key === 'active') {
             return <AppBadge value={row.active} label={tenantStatusLabel(row.active)} />;
           }
@@ -493,7 +493,7 @@ export default function ParishesPage() {
                 {showActivate ? (
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-secondary"
                     onClick={() => openActivate(row)}
                   >
                     Activer
@@ -501,7 +501,7 @@ export default function ParishesPage() {
                 ) : null}
                 <button
                   type="button"
-                  className={`btn ${showActivate ? 'btn-secondary' : 'btn-primary'}`}
+                  className="btn btn-secondary"
                   onClick={async () => {
                     try {
                       const full = await parishService.getById(row.id);
@@ -554,11 +554,11 @@ export default function ParishesPage() {
         {pendingActivate ? (
           <div className="stack" style={{ gap: 12 }}>
             <p style={{ margin: 0 }}>
-              Activer « <strong>{pendingActivate.name}</strong> » sans inscription publique ?
-              Le catalogue modèle sera cloné et l’abonnement démarrera immédiatement.
+              Activer « <strong>{pendingActivate.name}</strong> » ? L’abonnement démarre tout de suite
+              et la paroisse reçoit les horaires, types et forfaits par défaut.
             </p>
             <div className="form-field" style={{ margin: 0 }}>
-              <label htmlFor="activate-plan">Plan d’abonnement</label>
+              <label htmlFor="activate-plan">Formule d’abonnement</label>
               <AppSelect
                 id="activate-plan"
                 value={activatePlan}
@@ -567,7 +567,7 @@ export default function ParishesPage() {
               />
             </div>
             <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
-              Pensez à créer un compte ADMIN local pour cette paroisse si ce n’est pas déjà fait.
+              Pensez à créer un compte administrateur pour cette paroisse si ce n’est pas déjà fait.
             </p>
           </div>
         ) : null}
@@ -585,7 +585,7 @@ export default function ParishesPage() {
       >
         {pendingDelete ? (
           <p style={{ margin: 0 }}>
-            Désactiver la paroisse « {pendingDelete.name} » ?
+            Désactiver « {pendingDelete.name} » ? Elle n’apparaîtra plus dans la liste des paroisses.
           </p>
         ) : null}
       </AppDialog>

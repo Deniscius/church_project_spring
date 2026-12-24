@@ -36,7 +36,7 @@ export default function PaymentDetailsPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Détail paiement" subtitle="Informations de paiement portées par la demande." />
+      <PageHeader title="Paiement" />
       {loading ? <p className="muted">Chargement…</p> : null}
       {error ? <p className="text-red-600">{error}</p> : null}
       {demande ? (

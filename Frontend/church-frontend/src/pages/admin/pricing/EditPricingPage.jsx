@@ -7,7 +7,7 @@ export default function EditPricingPage() {
   const { id } = useParams();
   return (
     <div className="stack">
-      <PageHeader title="Modifier un forfait" subtitle="Formulaire d'édition d'un tarif existant." />
+      <PageHeader title="Modifier un forfait" subtitle="Le changement concerne les prochaines demandes." />
       <PricingForm pricingId={id} />
     </div>
   );

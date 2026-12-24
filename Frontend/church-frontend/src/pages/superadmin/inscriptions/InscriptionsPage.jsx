@@ -258,7 +258,7 @@ export default function InscriptionsPage() {
     <div className="stack">
       <PageHeader
         title="Inscriptions"
-        subtitle="Pipeline SaaS : validation → paiement abonnement → activation → connexion admin paroisse."
+        subtitle="Vérifiez le dossier, attendez le paiement, puis activez l’espace de la paroisse."
         actions={
           canViewParishes ? (
             <Link className="btn btn-secondary" to="/admin/paroisses" style={{ textDecoration: 'none' }}>

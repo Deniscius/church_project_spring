@@ -32,10 +32,10 @@ export default function RequestTypesPage() {
   const remove = async () => {
     if (!pendingDelete) return;
     try {
-      setDeletingId(pendingDelete);
+      setDeletingId(pendingDelete.id);
       setError(null);
-      await requestTypeService.remove(pendingDelete);
-      setRows((current) => current.filter((row) => row.id !== pendingDelete));
+      await requestTypeService.remove(pendingDelete.id);
+      setRows((current) => current.filter((row) => row.id !== pendingDelete.id));
       setPendingDelete(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Suppression impossible');
@@ -70,11 +70,11 @@ export default function RequestTypesPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Types de demande" subtitle="Référentiel pour la paroisse active."
+      <PageHeader title="Types de demandes" subtitle="Ce que les fidèles peuvent demander dans votre paroisse."
         actions={canManage ? <Link className="btn btn-primary" to="/admin/types-demandes/nouveau">Nouveau type</Link> : null} />
       {error ? <p className="text-red-600">{error}</p> : null}
       {loading ? <p className="muted">Chargement…</p> : null}
-      <AppTable
+      {loading ? null : <AppTable
         columns={columns}
         rows={rows}
         renderCell={(row, column) => {
@@ -83,9 +83,10 @@ export default function RequestTypesPage() {
             <div className="button-row">
               <Link className="btn btn-secondary" to={`/admin/types-demandes/${row.id}/modifier`}>Modifier</Link>
               <button
+                type="button"
                 className="btn btn-danger"
                 disabled={deletingId === row.id}
-                onClick={() => setPendingDelete(row.id)}
+                onClick={() => setPendingDelete(row)}
               >
                 {deletingId === row.id ? 'Suppression…' : 'Supprimer'}
               </button>
@@ -93,7 +94,7 @@ export default function RequestTypesPage() {
           ) : '—';
           return row[column.key];
         }}
-      />
+      />}
 
       <AppDialog
         open={Boolean(pendingDelete)}
@@ -105,7 +106,7 @@ export default function RequestTypesPage() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={remove}
       >
-        <p style={{ margin: 0 }}>Supprimer ce type de demande ?</p>
+        <p style={{ margin: 0 }}>Supprimer « {pendingDelete?.label} » ? Les fidèles ne pourront plus le choisir.</p>
       </AppDialog>
     </div>
   );

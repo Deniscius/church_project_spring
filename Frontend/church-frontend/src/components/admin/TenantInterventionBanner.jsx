@@ -38,13 +38,13 @@ export default function TenantInterventionBanner() {
           <strong>{activeParish?.name}</strong>
           <p>
             {isComptable
-              ? 'Audit / traçabilité plateforme'
-              : 'Contrôle administratif plateforme'}
+              ? 'Consultation par la plateforme'
+              : 'Assistance de la plateforme'}
             {activeParish?.city ? ` · ${activeParish.city}` : ''}
             {activeParish?.statutTenant
               ? ` · ${tenantStatusLabel(activeParish.statutTenant)}`
               : ''}
-            . Les actions impactent ce tenant — quittez dès que le souci est traité.
+            . Vos actions modifient cette paroisse : quittez l’intervention une fois le problème réglé.
           </p>
         </div>
       </div>

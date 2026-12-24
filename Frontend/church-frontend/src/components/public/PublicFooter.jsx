@@ -35,7 +35,6 @@ export default function PublicFooter() {
       </div>
       <div className="container footer-bottom">
         <span>© {year} Missanye · www.missanye.com</span>
-        <span>Multi-paroisses · Données isolées par paroisse</span>
       </div>
     </footer>
   );

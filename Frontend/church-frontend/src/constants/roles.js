@@ -17,7 +17,7 @@ export const ROLE_LABELS = {
   ADMIN: 'Administrateur',
   COMPTABLE_LOCAL: 'Comptable paroissial',
   COMPTABLE: 'Comptable plateforme',
-  SUPER_ADMIN: 'Super Administrateur',
+  SUPER_ADMIN: 'Super administrateur',
 };
 
 export const ROLE_DESCRIPTIONS = {
@@ -25,8 +25,8 @@ export const ROLE_DESCRIPTIONS = {
   SECRETAIRE: 'Secrétaire - Demandes et encaissements en caisse',
   ADMIN: 'Administrateur - Gestion complète de sa paroisse et de son équipe',
   COMPTABLE_LOCAL: 'Comptable paroissial - Contrôle de la caisse et de la trésorerie locale',
-  COMPTABLE: 'Comptable plateforme - Finances SaaS et catalogue plateforme autorisé',
-  SUPER_ADMIN: 'Super Administrateur - Administration globale et intervention multi-tenant',
+  COMPTABLE: 'Comptable plateforme - Abonnements, reversements et catalogue par défaut',
+  SUPER_ADMIN: 'Super Administrateur - Administration de la plateforme et assistance aux paroisses',
 };
 
 /** Noms publics des authorities RBAC du backend. */

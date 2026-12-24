@@ -1,23 +1,18 @@
 # État des lieux du 24 décembre 2026
 
-Mesuré par `scripts/ux_check.mjs` (19 écrans × 3 vues, API simulée) et relu sur captures, au commit `127e8a5`. Les défauts du parcours fidèle (barre mobile, résumé, statuts, retour de paiement, toast, exemple de code) ont été corrigés depuis et retirés de la liste. **Vérifier que le défaut existe encore avant d'agir**, et retirer la ligne une fois corrigé.
+Mesuré par `scripts/ux_check.mjs` (19 écrans × 3 vues, API simulée) et relu sur captures, au commit `127e8a5`. Les défauts du parcours fidèle (barre mobile, résumé, statuts, retour de paiement, toast, exemple de code) puis ceux de l'administration et des pages publiques (57 écrans mesurés avec le vrai serveur) ont été corrigés depuis et retirés de la liste. **Vérifier que le défaut existe encore avant d'agir**, et retirer la ligne une fois corrigé.
 
 ## À corriger en premier
 
 | # | Écran | Ce que vit la personne | Où | Impact | Effort |
 |---|---|---|---|---|---|
-| 6 | Admin mobile | Champs de 14 px : l'iPhone zoome à chaque saisie | `global.css`, `.input`, `.select` | Majeur | S |
-| 7 | Admin demandes et paiements | Recherche et filtre sans libellé | `RequestsPage.jsx`, `PaymentsPage.jsx` | Majeur | S |
-| 9 | Partout | Bulles « ? » de 20 px et liens de connexion sous 24 px | `.help-tip-trigger`, `.auth-text-link` | Majeur | S |
-| 10 | Menu paroisse | Jusqu'à 16 entrées à plat, sans regroupement | `Sidebar.jsx` | Majeur | M |
+| 1 | Planning, quêtes, vie pastorale | Un compte paroisse reçoit « 403 » dès qu'il **modifie** (publier, annuler, affecter, corriger un comptage) : `PUT` et `DELETE /paroisses/**` sont réservés à la plateforme, y compris sur les sous-chemins. Règle d'accès : demander l'accord avant de changer | `SecurityConfig.java` | Bloquant | S |
+| 2 | Toutes les demandes (plateforme) | La recherche ne porte que sur la page affichée | API paginée à filtrer côté serveur | Majeur | M |
 
 ## Ensuite
-- Contraste des étiquettes jaunes : 4,42:1 ; « Formules » sur Offres : 2,51:1.
-- « OTP » dans l'inscription d'une paroisse, « tenant » et « SaaS » côté plateforme.
-- `window.confirm` dans liturgie, chorales, quêtes et pastorale au lieu de `AppDialog`.
-- Tableau de bord mobile : trois hauteurs d'écran, avec quatre compteurs avant toute liste.
-- Inscription paroisse : deux `h1`.
-- Accueil : l'application Windows passe avant les horaires, alors que le visiteur est d'abord un fidèle.
+- Demandes et paiements : avec un filtre, le site charge jusqu'à 2 000 demandes puis filtre dans le navigateur (`useParishDemandesAll`). Un filtre côté serveur serait plus léger.
+- Mobile : pastilles d'intention, d'horaire et de jour entre 31 et 38 px, bouton « Voir » du mot de passe à 25 px.
+- Paroisses : colonnes e-mail et téléphone presque toujours vides.
 
 ## Déjà bien, à préserver
 Dépôt sans compte, trois étapes, brouillon conservé, suivi par téléphone, thème sombre, lien d'évitement, focus visible, dialogue accessible, aucun débordement horizontal à 360 px.

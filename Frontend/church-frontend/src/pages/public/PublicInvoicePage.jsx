@@ -56,15 +56,18 @@ export default function PublicInvoicePage() {
 
   return (
     <div className="stack public-page">
-      <PageHeader title="Facture publique" subtitle="Consultation par code de suivi de la demande." />
+      <PageHeader title="Votre facture" />
       {!codeSuivie && !loading ? (
-        <p className="muted">
-          Nous n’avons pas retrouvé votre facture. <Link to="/suivi">Saisir mon code de suivi</Link>
-        </p>
+        <div className="card stack" style={{ alignItems: 'flex-start' }}>
+          <p style={{ margin: 0 }}>
+            Pour afficher votre facture, retrouvez d’abord votre demande avec son code de suivi ou votre téléphone.
+          </p>
+          <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
+        </div>
       ) : null}
-      <div className="grid-2">
+      {codeSuivie || loading ? <div className="grid-2">
         <PublicInvoiceCard codeSuivie={facture?.codeSuivieDemande || codeSuivie} />
-        <AppCard title="Données facture">
+        <AppCard title="Détails">
           {loading ? (
             <p className="muted" role="status" aria-live="polite">Chargement…</p>
           ) : null}
@@ -94,7 +97,7 @@ export default function PublicInvoicePage() {
             </div>
           ) : null}
         </AppCard>
-      </div>
+      </div> : null}
     </div>
   );
 }

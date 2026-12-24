@@ -7,7 +7,7 @@ export default function EditSchedulePage() {
   const { id } = useParams();
   return (
     <div className="stack">
-      <PageHeader title="Modifier un horaire" subtitle="Version d'édition du formulaire horaire." />
+      <PageHeader title="Modifier un horaire" subtitle="Le changement concerne les prochaines messes." />
       <ScheduleForm scheduleId={id} />
     </div>
   );

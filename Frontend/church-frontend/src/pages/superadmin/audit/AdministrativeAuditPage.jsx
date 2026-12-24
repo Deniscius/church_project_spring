@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
 import { administrativeAuditService } from '../../../services/administrativeAudit.service';
 
 const ACTION_LABELS = {
@@ -37,19 +36,117 @@ const ACTION_LABELS = {
   PAYOUT_REQUESTED: 'Reversement demandé',
   PAYOUT_PAID: 'Reversement payé',
   PAYOUT_REJECTED: 'Reversement rejeté',
+  LITURGY_EVENT_CREATED: 'Office ajouté',
+  LITURGY_EVENT_UPDATED: 'Office modifié',
+  LITURGY_STATUS_CHANGED: 'Statut d’un office modifié',
+  LITURGY_ASSIGNMENTS_CHANGED: 'Équipe liturgique modifiée',
+  LITURGY_ROLE_CHANGED: 'Service liturgique modifié',
+  LITURGY_PARTICIPANT_CREATED: 'Intervenant ajouté',
+  LITURGY_PARTICIPANT_UPDATED: 'Intervenant modifié',
+  LITURGY_PARTICIPANT_ACTIVATION: 'Intervenant activé ou désactivé',
+  LITURGY_ABSENCE_CREATED: 'Indisponibilité ajoutée',
+  LITURGY_ABSENCE_REMOVED: 'Indisponibilité retirée',
+  LITURGY_PROGRAMME_SYNC: 'Planning actualisé',
+  LITURGY_PROGRAMME_REMOVED: 'Messe retirée du planning',
+  COLLECTION_CREATED: 'Comptage créé',
+  COLLECTION_UPDATED: 'Comptage modifié',
+  COLLECTION_SUBMITTED: 'Comptage envoyé pour validation',
+  COLLECTION_VALIDATED: 'Comptage validé',
+  COLLECTION_RETURNED: 'Comptage renvoyé en brouillon',
+  COLLECTION_CANCELLED: 'Comptage annulé',
+  COLLECTION_REVERSED: 'Comptage corrigé par contre-écriture',
+  COLLECTION_MONTH_CLOSED: 'Mois de quêtes clôturé',
+  COLLECTION_CATEGORY_CHANGED: 'Catégorie de recette modifiée',
 };
+
+const TARGET_LABELS = {
+  USERS: 'utilisateur',
+  USER: 'utilisateur',
+  PAROISSE: 'paroisse',
+  PAROISSE_ACCESS: 'accès paroissial',
+  DEMANDE: 'demande',
+  DEMANDE_DATE: 'date de demande',
+  FACTURE: 'facture',
+  DETAILS_PAIEMENT: 'paiement',
+  PAYMENT: 'paiement',
+  COMPTE_PAROISSE: 'compte paroissial',
+  ECRITURE_COMPTABLE: 'écriture comptable',
+  DEMANDE_REVERSEMENT: 'reversement',
+  PAROISSE_ABONNEMENT: 'abonnement',
+  SUBSCRIPTION: 'abonnement',
+  TYPE_DEMANDE: 'type de demande',
+  FORFAIT_TARIF: 'forfait',
+  HORAIRE: 'horaire',
+  CHORALE: 'chorale',
+  CHORALE_INVITATION: 'invitation de chorale',
+  TYPE_DEMANDE_JOUR_AUTORISE: 'jours autorisés',
+  FORFAIT_TARIF_JOUR_AUTORISE: 'jours du forfait',
+  COLLECTION: 'quête',
+  LITURGY: 'planning liturgique',
+  PASTORAL: 'vie pastorale',
+  HTTP: 'accès au site',
+};
+
+function targetLabel(value) {
+  const label = TARGET_LABELS[value] || String(value || '—').replaceAll('_', ' ').toLowerCase();
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function showValue(value) {
+  if (value == null || value === '') return 'vide';
+  if (value === true) return 'oui';
+  if (value === false) return 'non';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+/** Champs réellement modifiés : { before, after } → lignes « champ : avant → après ». */
+function changedFields(changes) {
+  if (!changes) return [];
+  if (!('before' in changes) && !('after' in changes)) {
+    return Object.entries(changes).map(([key, value]) => ({ key, after: showValue(value) }));
+  }
+  const before = changes.before || {};
+  const after = changes.after || {};
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    .map((key) => ({
+      key,
+      before: changes.before ? showValue(before[key]) : null,
+      after: changes.after ? showValue(after[key]) : 'supprimé',
+    }));
+}
+
+function EventDetails({ event }) {
+  const fields = changedFields(event.changes);
+  // « source=DATABASE; operation=… » est une trace interne : visible seulement dans le détail.
+  const technical = /^\w+=/.test(event.details || '');
+  return (
+    <div>
+      {technical ? null : event.details}
+      <details>
+        <summary>Voir le détail</summary>
+        <dl className="audit-changes">
+          {fields.map(({ key, before, after }) => (
+            <div key={key}>
+              <dt>{key.replaceAll('_', ' ')}</dt>
+              <dd>{before != null ? `${before} → ` : ''}{after}</dd>
+            </div>
+          ))}
+          {technical ? <div><dt>Trace technique</dt><dd>{event.details}</dd></div> : null}
+          <div><dt>Référence de l’élément</dt><dd>{event.targetPublicId || '—'}</dd></div>
+          <div><dt>Référence de l’opération</dt><dd>{event.requestId || '—'}</dd></div>
+        </dl>
+      </details>
+    </div>
+  );
+}
 
 function actionLabel(value) {
   if (ACTION_LABELS[value]) return ACTION_LABELS[value];
   const match = /^DB_(INSERT|UPDATE|DELETE)_(.+)$/.exec(value || '');
   if (match) {
     const verbs = { INSERT: 'Création', UPDATE: 'Modification', DELETE: 'Suppression' };
-    const targets = { USERS: 'utilisateur', PAROISSE_ACCESS: 'accès paroissial', DEMANDE: 'demande', DEMANDE_DATE: 'date de demande',
-      FACTURE: 'facture', DETAILS_PAIEMENT: 'paiement', COMPTE_PAROISSE: 'compte paroissial', ECRITURE_COMPTABLE: 'écriture comptable',
-      DEMANDE_REVERSEMENT: 'reversement', PAROISSE_ABONNEMENT: 'abonnement', TYPE_DEMANDE: 'type de demande', FORFAIT_TARIF: 'forfait',
-      HORAIRE: 'horaire', CHORALE: 'chorale', CHORALE_INVITATION: 'invitation de chorale',
-      TYPE_DEMANDE_JOUR_AUTORISE: 'jours autorisés', FORFAIT_TARIF_JOUR_AUTORISE: 'jours du forfait' };
-    return `${verbs[match[1]]} : ${targets[match[2]] || 'paramètre'}`;
+    return `${verbs[match[1]]} : ${TARGET_LABELS[match[2]] || 'paramètre'}`;
   }
   return value;
 }
@@ -64,7 +161,6 @@ function formatDateTime(value) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
   });
 }
 
@@ -101,7 +197,7 @@ export default function AdministrativeAuditPage() {
     try {
       setLoading(true);
       setError(null);
-      const data = await administrativeAuditService.search({ ...filters, page, size: 50 });
+      const data = await administrativeAuditService.search({ ...filters, page, size: 25 });
       if (signal?.aborted) return;
       setEvents(data.content || []);
       setTotal(data.totalElements || 0);
@@ -141,36 +237,18 @@ export default function AdministrativeAuditPage() {
     <div className="stack">
       <PageHeader
         title="Journal administratif"
-        subtitle="Historique des actions sensibles de la plateforme."
+        subtitle="Qui a fait quoi, et quand. Lecture seule, sans mot de passe ni document d’identité."
         actions={(
-          <div className="actions"><button type="button" className="btn btn-secondary" onClick={() => load()} disabled={loading}>
+          <div className="button-row"><button type="button" className="btn btn-secondary" onClick={() => load()} disabled={loading}>
             {loading ? 'Actualisation…' : 'Actualiser'}
           </button>
           <button type="button" className="btn btn-secondary" onClick={exportCsv} disabled={loading || exporting}>
-            {exporting ? 'Export…' : 'Exporter CSV (1 000 max.)'}
+            {exporting ? 'Export…' : 'Exporter (1 000 lignes max.)'}
           </button></div>
         )}
       />
 
-      <div className="alert-info" role="status">
-        Ce journal est en lecture seule. Il ne contient ni mot de passe, ni document d’identité.
-      </div>
       {error ? <div className="alert-error" role="alert">{error}</div> : null}
-
-      <div className="card-grid">
-        <AppCard title="Événements affichés">
-          <div className="kpi">
-            <strong>{visible.length}</strong>
-            <span className="page-subtitle">sur {total} résultats</span>
-          </div>
-        </AppCard>
-        <AppCard title="Dernière activité">
-          <div className="kpi">
-            <strong>{events.length ? formatDateTime(events[0].occurredAt) : '—'}</strong>
-            <span className="page-subtitle">heure enregistrée par le serveur</span>
-          </div>
-        </AppCard>
-      </div>
 
       <div className="card">
         <div className="form-grid">
@@ -197,7 +275,7 @@ export default function AdministrativeAuditPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Acteur, paroisse, motif…"
+              placeholder="Personne, paroisse ou motif"
             />
           </label>
         </div>
@@ -218,9 +296,10 @@ export default function AdministrativeAuditPage() {
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Action</th><th>Résultat / corrélation</th>
+                <th>Action</th>
+                <th>Résultat</th>
                 <th>Auteur</th>
-                <th>Cible</th>
+                <th>Élément</th>
                 <th>Détails</th>
               </tr>
             </thead>
@@ -231,31 +310,26 @@ export default function AdministrativeAuditPage() {
                   <td data-label="Action">
                     <strong>{actionLabel(event.action)}</strong>
                   </td>
-                  <td data-label="Résultat / corrélation"><span>{event.outcome === 'DENIED' ? 'Refusé' : 'Réalisé'}</span><br /><small>{event.requestId || '—'}</small></td>
+                  <td data-label="Résultat">{event.outcome === 'DENIED' ? 'Refusé' : 'Réalisé'}</td>
                   <td data-label="Auteur">
                     <div className="cell-stack">
-                      <span>{event.actorName || 'Système'}</span>
-                      <span className="muted">{event.actorUsername || 'SYSTEM'}</span>
+                      <span>{!event.actorName || event.actorName === 'Opération SQL' ? 'Système' : event.actorName}</span>
+                      {event.actorUsername && !['SYSTEM', 'ANONYMOUS'].includes(event.actorUsername) ? (
+                        <span className="muted">{event.actorUsername}</span>
+                      ) : null}
                     </div>
                   </td>
-                  <td data-label="Cible">
-                    <div className="cell-stack">
-                      <span>{event.targetType}</span>
-                      <span className="muted">{event.targetPublicId}</span>
-                    </div>
-                  </td>
-                  <td data-label="Détails">{event.details || '—'}
-                    {event.changes ? <details><summary>Voir les changements</summary><pre>{JSON.stringify(event.changes, null, 2)}</pre></details> : null}
-                  </td>
+                  <td data-label="Élément">{targetLabel(event.targetType)}</td>
+                  <td data-label="Détails"><EventDetails event={event} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : null}
-      <nav aria-label="Pages du journal" className="actions">
+      <nav aria-label="Pages du journal" className="button-row">
         <button className="btn btn-secondary" disabled={loading || page === 0} onClick={() => setPage((p) => p - 1)}>Précédent</button>
-        <span>Page {page + 1}</span>
+        <span>Page {page + 1} · {total} résultat{total > 1 ? 's' : ''}</span>
         <button className="btn btn-secondary" disabled={loading || last} onClick={() => setPage((p) => p + 1)}>Suivant</button>
       </nav>
     </div>

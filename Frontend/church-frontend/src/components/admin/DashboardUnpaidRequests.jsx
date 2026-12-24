@@ -16,7 +16,7 @@ export default function DashboardUnpaidRequests({ parishId }) {
   return (
     <AppCard
       title="Célébrations non payées"
-      subtitle="Demandes classées par urgence, avant leur première célébration."
+      subtitle="Les plus urgentes d’abord."
     >
       <div aria-live="polite">
         {isLoading ? <p className="muted">Chargement des demandes impayées…</p> : null}
@@ -34,7 +34,7 @@ export default function DashboardUnpaidRequests({ parishId }) {
           <div className="table-card" aria-busy={isFetching}>
             <table className="app-table">
               <thead>
-                <tr><th>Code</th><th>Demandeur</th><th>Type</th><th>1ère célébration</th></tr>
+                <tr><th>Code</th><th>Demandeur</th><th>Type</th><th>Première messe</th></tr>
               </thead>
               <tbody>
                 {rows.map((item) => (
@@ -44,7 +44,7 @@ export default function DashboardUnpaidRequests({ parishId }) {
                     </td>
                     <td data-label="Demandeur">{formatFideleName(item.prenomFidele, item.nomFidele)}</td>
                     <td data-label="Type">{item.typeDemandeLibelle || '—'}</td>
-                    <td data-label="1ère célébration">
+                    <td data-label="Première messe">
                       <span className="unpaid-alert-date">
                         {new Date(`${item.premiereCelebration.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR')}
                         {' · '}{formatParishTimeInUserZone(item.premiereCelebration.slice(11), new Date(`${item.premiereCelebration.slice(0, 10)}T12:00:00Z`))}
@@ -60,7 +60,7 @@ export default function DashboardUnpaidRequests({ parishId }) {
               </tbody>
             </table>
           </div>
-          <nav className="button-row dashboard-unpaid-pagination" aria-label="Pagination des demandes impayées">
+          {totalPages > 1 || page > 0 ? <nav className="button-row dashboard-unpaid-pagination" aria-label="Pagination des demandes impayées">
             <p className="muted" aria-live="polite">
               {data.totalElements} demande{data.totalElements > 1 ? 's' : ''}
               {isFetching ? ' · actualisation…' : ''}
@@ -81,7 +81,7 @@ export default function DashboardUnpaidRequests({ parishId }) {
                 </button>
               ) : null}
             </div>
-          </nav>
+          </nav> : null}
         </>
       ) : null}
     </AppCard>

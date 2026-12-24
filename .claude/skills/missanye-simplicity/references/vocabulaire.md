@@ -21,15 +21,17 @@ Les termes d'Église (intention, triduum, neuvaine, trentaine) sont justes : les
 
 ## Statuts
 
-Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. `paymentStatusLabel` existe déjà pour les paiements. Rien n'existe pour la demande et sa validation ; proposition, à faire confirmer avant de la généraliser :
+Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. `AppBadge` traduit les codes connus ; pour un paiement, passer `label={paymentStatusLabel(…)}`, car `EN_ATTENTE` y signifie « Paiement en cours ».
 
-| Code | Paiement (existant) | Demande et validation (proposé) |
+| Code | Paiement | Demande et validation |
 |---|---|---|
 | `NON_PAYE` | Non payée | |
 | `EN_ATTENTE` | Paiement en cours | En attente |
 | `PAYE` / `ECHOUE` | Payée / Échouée | |
-| `VALIDEE` / `REJETEE` | | Acceptée / Refusée |
-| `ANNULEE` / `TERMINEE` | | Annulée / Messe célébrée |
+| `VALIDEE` / `REJETEE` | | Validée / Rejetée |
+| `ANNULEE` / `TERMINEE` | | Annulée / Terminée |
+
+Une messe ordinaire est validée automatiquement au dépôt, même non payée : « Validée » ne veut pas dire « payée ».
 
 Pour le fidèle, un statut seul ne suffit pas. Ajouter la suite : « En attente : la paroisse va examiner votre demande. »
 

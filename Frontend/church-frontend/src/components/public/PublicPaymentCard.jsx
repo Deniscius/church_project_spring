@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import AppCard from '../ui/AppCard';
 import AppButton from '../ui/AppButton';
 import FormError from '../ui/FormError';
+import PaymentFeeBreakdown from './PaymentFeeBreakdown';
 import PaymentTypeSelector from './PaymentTypeSelector';
 import { paymentService } from '../../services/payment.service';
 import { requestService } from '../../services/request.service';
@@ -10,45 +11,6 @@ import { useScrollToError } from '../../hooks/useScrollToError';
 import ReceiptPreviewButton from '../ui/ReceiptPreviewButton';
 
 const ONLINE_MODES = new Set(['TMONEY', 'FLOOZ', 'CARTE']);
-
-function FeeBreakdown({ quote, loading }) {
-  if (loading && !quote) {
-    return <p className="muted" style={{ margin: 0 }}>Calcul du total…</p>;
-  }
-  if (!quote) return null;
-
-  return (
-    <div className="payment-fee-breakdown">
-      <div className="info-list">
-        <div className="info-row">
-          <span>Prix de l’intention</span>
-          <span>{formatCurrency(quote.montantFacture)}</span>
-        </div>
-        <div className="info-row">
-          <span>
-            Frais de service
-            {quote.feePercentPlateforme != null ? ` (${quote.feePercentPlateforme}%)` : ''}
-          </span>
-          <span>{formatCurrency(quote.montantFraisPlateforme ?? 0)}</span>
-        </div>
-        <div className="info-row">
-          <span>
-            Frais de paiement
-            {quote.feePercentAgregeateur != null ? ` (${quote.feePercentAgregeateur}%)` : ''}
-          </span>
-          <span>{quote.providerFeesPending ? 'Confirmés sur SasPay' : formatCurrency(quote.montantFraisAgregeateur ?? quote.montantFrais ?? 0)}</span>
-        </div>
-        <div className="info-row info-row-total payment-fee-total">
-          <span>{quote.providerFeesPending ? 'Sous-total hors frais SasPay' : 'Total à payer'}</span>
-          <strong>{formatCurrency(quote.montantCharge)}</strong>
-        </div>
-      </div>
-      <p className="muted payment-fee-hint">
-        {quote.providerFeesPending ? 'Les frais de paiement et le total définitif seront affichés sur SasPay avant votre validation.' : 'Ce total inclut les frais. C’est le montant qui sera débité.'}
-      </p>
-    </div>
-  );
-}
 
 export default function PublicPaymentCard({ demande, onStatusMaybeChanged, loading = false }) {
   const [quote, setQuote] = useState(null);
@@ -198,7 +160,7 @@ export default function PublicPaymentCard({ demande, onStatusMaybeChanged, loadi
           ) : null}
 
           {canPayOnline || (quote && status !== 'PAYE') ? (
-            <FeeBreakdown quote={quote} loading={quoteLoading} />
+            <PaymentFeeBreakdown quote={quote} loading={quoteLoading} />
           ) : null}
 
           {canPayOnline ? <label className="stack" style={{ gap: 6 }}>

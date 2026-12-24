@@ -16,7 +16,7 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (seule feuille glo
 | Étapes | `FormStepper` | Retour possible aux étapes faites. |
 | Chargement / vide | `AppLoading`, `AppEmptyState` | `AppEmptyState` n'a pas d'action : ajouter un bouton à côté quand il y a une suite logique. |
 | Tableau | `AppTable` | Devient des fiches sur mobile via `data-label`. Garder peu de colonnes. |
-| Statut | `AppBadge` | Affiche `value` **tel quel** si `label` manque, donc un code interne. Toujours passer `label`. |
+| Statut | `AppBadge` | Traduit les statuts connus ; un code absent de `statusMapper.js` s'affiche tel quel. Paiement : passer `label`. |
 | Reçu PDF | `ReceiptPreviewButton` | |
 | Montant, date, heure | `utils/formatCurrency`, `formatDate`, `formatTime` | Jamais de formatage à la main. |
 | Texte d'aide | `constants/helpTips.js` | Source unique. |

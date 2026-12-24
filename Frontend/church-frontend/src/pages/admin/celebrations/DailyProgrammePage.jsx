@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppCard from '../../../components/ui/AppCard';
 import AppBadge from '../../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../../utils/statusMapper';
 import AppButton from '../../../components/ui/AppButton';
 import AppDialog from '../../../components/ui/AppDialog';
 import AppInput from '../../../components/ui/AppInput';
@@ -331,7 +332,7 @@ export default function DailyProgrammePage() {
                     <td data-label="Statuts">
                       <div className="dashboard-upcoming-statuses">
                         <AppBadge value={item.statutDemande} />
-                        <AppBadge value={item.statutPaiement} />
+                        <AppBadge value={item.statutPaiement} label={paymentStatusLabel(item.statutPaiement)} />
                         {item.celebre ? <span className="badge badge-success">Célébrée</span> : null}
                         {!item.disponible ? (
                           <span className="badge badge-danger">

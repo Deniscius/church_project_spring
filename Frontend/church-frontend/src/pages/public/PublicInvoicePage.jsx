@@ -59,7 +59,7 @@ export default function PublicInvoicePage() {
       <PageHeader title="Facture publique" subtitle="Consultation par code de suivi de la demande." />
       {!codeSuivie && !loading ? (
         <p className="muted">
-          Aucune facture en session. <Link to="/suivi">Passer par le suivi</Link>.
+          Nous n’avons pas retrouvé votre facture. <Link to="/suivi">Saisir mon code de suivi</Link>
         </p>
       ) : null}
       <div className="grid-2">
@@ -85,7 +85,7 @@ export default function PublicInvoicePage() {
               </div>
               <div className="info-row">
                 <span>Statut</span>
-                <AppBadge value={paymentStatusLabel(facture.statutPaiement) || facture.statutPaiement} />
+                <AppBadge value={facture.statutPaiement} label={paymentStatusLabel(facture.statutPaiement)} />
               </div>
               <div className="info-row">
                 <span>Émise le</span>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import AppCard from '../../components/ui/AppCard';
 import AppBadge from '../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../utils/statusMapper';
 import { useTenant } from '../../hooks/useTenant';
 import { formatParishTimeInUserZone } from '../../utils/formatTime';
 import { useParishDemandeStats } from '../../hooks/queries/useParishDemandes';
@@ -63,7 +64,7 @@ function CelebrationStatusStack({ item, includeCelebrated = false }) {
   return (
     <div className="dashboard-upcoming-statuses">
       <AppBadge value={item.statutDemande} />
-      <AppBadge value={item.statutPaiement} />
+      <AppBadge value={item.statutPaiement} label={paymentStatusLabel(item.statutPaiement)} />
       {includeCelebrated && item.celebre ? (
         <span className="badge badge-success">Célébrée</span>
       ) : null}
@@ -170,14 +171,14 @@ export default function DashboardPage() {
         <DashboardKpiCard
           title="En attente"
           value={stats.pending}
-          subtitle="Statut demande EN_ATTENTE"
+          subtitle="Demandes à examiner"
           to={`${ROUTES.REQUESTS}?statut=EN_ATTENTE`}
           action="Traiter les demandes"
         />
         <DashboardKpiCard
           title="Validées"
           value={stats.validated}
-          subtitle="Statut demande VALIDEE"
+          subtitle="Demandes acceptées pour célébration"
           to={`${ROUTES.REQUESTS}?statut=VALIDEE`}
           action="Voir les demandes validées"
         />

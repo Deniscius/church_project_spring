@@ -4,6 +4,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import PublicPaymentCard from '../../components/public/PublicPaymentCard';
 import AppCard from '../../components/ui/AppCard';
 import AppBadge from '../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../utils/statusMapper';
 import { requestService } from '../../services/request.service';
 import { paymentService } from '../../services/payment.service';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -97,32 +98,36 @@ export default function PublicPaymentPage() {
 
   const returnBanner = (() => {
     if (returnHint.statut === 'PAYE' || demande?.statutPaiement === 'PAYE') {
-      return 'Paiement confirmé. Merci !';
+      return { tone: 'success', text: 'Votre paiement est confirmé. Merci.' };
     }
     if (returnHint.statut === 'ECHOUE' || returnHint.status === 'declined'
       || returnHint.status === 'canceled' || returnHint.status === 'cancelled') {
-      return 'Le paiement n’a pas abouti. Vous pouvez réessayer ci-dessous.';
+      return {
+        tone: 'warning',
+        text: 'Le paiement n’a pas abouti. Votre demande reste enregistrée : vous pouvez réessayer ci-dessous.',
+      };
     }
     if (returnHint.statut || returnHint.status) {
-      return 'Retour de SasPay reçu. Vérification du statut en cours (webhook / API)…';
+      return {
+        tone: 'info',
+        text: 'Nous vérifions votre paiement. Si vous l’avez validé, ne payez pas une deuxième fois : la confirmation peut prendre quelques minutes. Revenez ensuite sur cette page ou dans Suivi.',
+      };
     }
-    return '';
+    return null;
   })();
 
   return (
     <div className="stack public-page">
       <PageHeader
         title="Paiement"
-        subtitle="Mobile Money ou carte via SasPay. Le paiement au comptant n’est pas proposé sur le suivi."
       />
       {returnBanner ? (
-        <p className="muted" role="status" aria-live="polite">{returnBanner}</p>
+        <div className={`alert alert-${returnBanner.tone}`} role="status" aria-live="polite">{returnBanner.text}</div>
       ) : null}
       {!codeSuivie && !loading ? (
         <p className="muted">
-          Aucune demande en session.{' '}
-          <Link to="/suivi">Passer par le suivi</Link>
-          {' '}avec votre code.
+          Nous n’avons pas retrouvé votre demande.{' '}
+          <Link to="/suivi">Saisir mon code de suivi ou mon téléphone</Link>
         </p>
       ) : null}
       <div className="grid-2">
@@ -152,7 +157,7 @@ export default function PublicPaymentPage() {
               </div>
               <div className="info-row">
                 <span>Statut</span>
-                <AppBadge value={demande.statutPaiement} />
+                <AppBadge value={demande.statutPaiement} label={paymentStatusLabel(demande.statutPaiement)} />
               </div>
               <div className="info-row">
                 <span>Date</span>

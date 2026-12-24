@@ -23,7 +23,7 @@ export default function RequestSummaryCard({ step = 3, mode = 'wizard' }) {
   const demandeur = formatFideleName(draft.prenomFidele, draft.nomFidele);
   const anonymousDemandeur = demandeur === DEFAULT_FIDELE_NAME;
 
-  if (draft.prefillFromSchedule && showThrough >= 1) {
+  if (draft.prefillFromSchedule && showThrough === 1) {
     rows.push([
       'Créneau',
       [
@@ -95,7 +95,9 @@ export default function RequestSummaryCard({ step = 3, mode = 'wizard' }) {
       subtitle={
         mode === 'full'
           ? 'Aperçu du dossier avant envoi.'
-          : `Étape ${step} — uniquement ce qui est déjà saisi.`
+          : step >= 3
+            ? 'Relisez avant de confirmer.'
+            : 'Ce que vous avez déjà indiqué.'
       }
     >
       <div className="info-list">

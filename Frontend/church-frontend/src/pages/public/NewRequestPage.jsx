@@ -12,6 +12,7 @@ import DatesSelector from '../../components/public/DatesSelector';
 import PaymentTypeSelector from '../../components/public/PaymentTypeSelector';
 import DemandeUserGuide from '../../components/public/DemandeUserGuide';
 import TrackingSuccessDialog from '../../components/public/TrackingSuccessDialog';
+import AppDialog from '../../components/ui/AppDialog';
 import AppButton from '../../components/ui/AppButton';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
 import { useToast } from '../../contexts/toast.context';
@@ -30,6 +31,7 @@ import { formatDateShort } from '../../utils/formatDate';
 import { suggestCelebrationDateFromWeekday } from '../../utils/demandePrefill';
 import { requestService } from '../../services/request.service';
 import { normalizeFormErrors } from '../../utils/formErrors';
+import { scrollElementIntoView } from '../../utils/scrollToError';
 
 const STEPS = [
   { id: 'identity', label: 'Votre intention' },
@@ -54,7 +56,15 @@ export default function NewRequestPage() {
   const [errors, setErrors] = useState([]);
   const [successResult, setSuccessResult] = useState(null);
   const errorRef = useScrollToError(errors.length ? errors.join('|') : null);
+  const [confirmReset, setConfirmReset] = useState(false);
   const urlPrefillDone = useRef(false);
+
+  // Le bandeau suffit : un toast masquerait les boutons sur mobile. Si les erreurs
+  // n’ont pas changé, on ramène quand même la personne au bandeau.
+  const showErrors = (messages) => {
+    setErrors(messages);
+    scrollElementIntoView(errorRef.current);
+  };
 
   const urlParoisse = searchParams.get('paroisse') || '';
   const urlHoraire = searchParams.get('horaire') || '';
@@ -156,17 +166,14 @@ export default function NewRequestPage() {
       toast.success('Demande enregistrée. Conservez votre code de suivi.');
     },
     onError: (err) => {
-      const messages = normalizeFormErrors(err);
-      setErrors(messages);
-      toast.error(messages.length === 1 ? messages[0] : `${messages.length} points à corriger.`);
+      showErrors(normalizeFormErrors(err));
     },
   });
 
   const submitDemande = () => {
     const { ok, errors: v } = validatePublicDemandeDraft(draft);
     if (!ok) {
-      setErrors(v);
-      toast.error(v.length === 1 ? v[0] : `${v.length} points à corriger avant envoi.`);
+      showErrors(v);
       return;
     }
     setErrors([]);
@@ -177,8 +184,7 @@ export default function NewRequestPage() {
     if (mutation.isPending || successResult) return;
     const { ok, errors: v } = validatePublicDemandeStep(step, draft);
     if (!ok) {
-      setErrors(v);
-      toast.error(v.length === 1 ? v[0] : `${v.length} points à corriger.`);
+      showErrors(v);
       return;
     }
     setErrors([]);
@@ -199,6 +205,7 @@ export default function NewRequestPage() {
 
   const resetForm = () => {
     if (mutation.isPending) return;
+    setConfirmReset(false);
     reset();
     setStep(1);
     setErrors([]);
@@ -230,7 +237,7 @@ export default function NewRequestPage() {
         subtitle="Sans compte : indiquez l’intention, choisissez la célébration, puis le paiement."
       />
 
-      {prefillBanner ? (
+      {prefillBanner && step < 3 ? (
         <div className="demande-schedule-prefill" role="status">
           <strong>Créneau déjà sélectionné</strong>
           <p>{prefillBanner}</p>
@@ -276,11 +283,22 @@ export default function NewRequestPage() {
           {step === 3 ? (
             <>
               <PaymentTypeSelector />
+              <div className="demande-summary-mobile">
+                <RequestSummaryCard step={step} />
+              </div>
               <p className="muted" style={{ margin: 0 }}>
                 Vérifiez le résumé, puis confirmez. Votre code de suivi sera affiché immédiatement.
               </p>
             </>
           ) : null}
+          <button
+            type="button"
+            className="demande-reset-link"
+            onClick={() => setConfirmReset(true)}
+            disabled={mutation.isPending || Boolean(successResult)}
+          >
+            Tout effacer et recommencer
+          </button>
         </div>
 
         <aside className="stack public-demande-aside">
@@ -318,17 +336,21 @@ export default function NewRequestPage() {
                 {nextActionLabel(step, mutation.isPending)}
               </AppButton>
             </div>
-            <button
-              type="button"
-              className="demande-reset-link"
-              onClick={resetForm}
-              disabled={mutation.isPending}
-            >
-              Recommencer
-            </button>
           </div>
         </aside>
       </div>
+
+      <AppDialog
+        open={confirmReset}
+        title="Effacer votre saisie ?"
+        confirmLabel="Tout effacer"
+        cancelLabel="Garder ma saisie"
+        danger
+        onConfirm={resetForm}
+        onCancel={() => setConfirmReset(false)}
+      >
+        Votre intention et vos choix seront effacés. Vous reprendrez à la première étape.
+      </AppDialog>
 
       <TrackingSuccessDialog
         open={Boolean(successResult?.codeSuivie)}

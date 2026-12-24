@@ -5,6 +5,7 @@ import AppCard from '../../components/ui/AppCard';
 import AppInput from '../../components/ui/AppInput';
 import AppButton from '../../components/ui/AppButton';
 import AppBadge from '../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../utils/statusMapper';
 import PhoneField from '../../components/ui/PhoneField';
 import { normalizeTrackingCode } from '../../utils/trackingCode';
 import { goToTrackingResult } from '../../utils/sensitiveNav';
@@ -116,7 +117,7 @@ export default function TrackingPage() {
                 spellCheck={false}
                 inputMode="text"
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="Ex. DEM-XXXX"
+                placeholder="Ex. MS-SP-AB12CD34EF"
                 className="tracking-code-input"
               />
               <small className="muted">Majuscules ou minuscules acceptées.</small>
@@ -189,7 +190,7 @@ export default function TrackingPage() {
                         {item.statutDemande || item.statutPaiement ? (
                           <div className="button-row" style={{ gap: 6 }}>
                             {item.statutDemande ? <AppBadge value={item.statutDemande} /> : null}
-                            {item.statutPaiement ? <AppBadge value={item.statutPaiement} /> : null}
+                            {item.statutPaiement ? <AppBadge value={item.statutPaiement} label={paymentStatusLabel(item.statutPaiement)} /> : null}
                           </div>
                         ) : null}
                         <div className="button-row">

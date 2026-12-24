@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppTable from '../../../components/ui/AppTable';
 import AppBadge from '../../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../../utils/statusMapper';
 import { useTenant } from '../../../hooks/useTenant';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
@@ -147,7 +148,7 @@ export default function PaymentsPage() {
             return <Link to={`/admin/paiements/${row.id}`}>{row.trackingCode}</Link>;
           }
           if (column.key === 'amount') return formatCurrency(row.amount || 0);
-          if (column.key === 'status') return <AppBadge value={row.status} />;
+          if (column.key === 'status') return <AppBadge value={row.status} label={paymentStatusLabel(row.status)} />;
           if (column.key === 'paidAt') return formatDate(row.paidAt);
           return row[column.key];
         }}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import AppCard from '../../components/ui/AppCard';
 import AppBadge from '../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../utils/statusMapper';
 import AppButton from '../../components/ui/AppButton';
 import { useToast } from '../../contexts/toast.context';
 import { requestService } from '../../services/request.service';
@@ -16,6 +17,7 @@ import {
   goToPayment,
   setTrackingCode,
 } from '../../utils/sensitiveNav';
+import PaymentFeeBreakdown from '../../components/public/PaymentFeeBreakdown';
 import ReceiptPreviewButton from '../../components/ui/ReceiptPreviewButton';
 
 function canOfferPayment(demande) {
@@ -111,7 +113,8 @@ export default function TrackingResultPage() {
   }, [offerPayment, demande?.codeSuivie, isOnline, demande?.typePaiementPublicId]);
 
   const baseAmount = formatCurrency(demande?.montant != null ? Number(demande.montant) : 0);
-  const totalAmount = quote?.montantCharge != null
+  // Tant que SasPay n’a pas confirmé ses frais, aucun total définitif ne peut être annoncé.
+  const totalAmount = quote?.montantCharge != null && !quote.providerFeesPending
     ? formatCurrency(quote.montantCharge)
     : null;
 
@@ -123,9 +126,8 @@ export default function TrackingResultPage() {
       />
       {!code ? (
         <p className="muted">
-          Aucun code en session.{' '}
-          <Link to="/suivi">Retourner à la page Suivi</Link>
-          {' '}pour consulter une demande.
+          Nous n’avons pas retrouvé votre demande.{' '}
+          <Link to="/suivi">Saisir mon code de suivi ou mon téléphone</Link>
         </p>
       ) : null}
       {loading ? (
@@ -180,7 +182,7 @@ export default function TrackingResultPage() {
               </div>
               <div className="info-row">
                 <span>Statut paiement</span>
-                <AppBadge value={demande.statutPaiement} />
+                <AppBadge value={demande.statutPaiement} label={paymentStatusLabel(demande.statutPaiement)} />
               </div>
               <div className="info-row">
                 <span>Date(s) de célébration</span>
@@ -216,32 +218,8 @@ export default function TrackingResultPage() {
           >
             {offerPayment ? (
               <div className="stack" style={{ gap: 12 }}>
-                {quoteLoading && !quote ? (
-                  <p className="muted" style={{ margin: 0 }} role="status" aria-live="polite">
-                    Calcul du total…
-                  </p>
-                ) : null}
-                {quote ? (
-                  <div className="payment-fee-breakdown">
-                    <div className="info-list">
-                      <div className="info-row">
-                        <span>Prix de l’intention</span>
-                        <span>{formatCurrency(quote.montantFacture)}</span>
-                      </div>
-                      <div className="info-row">
-                        <span>Frais de service</span>
-                        <span>{formatCurrency(quote.montantFraisPlateforme ?? 0)}</span>
-                      </div>
-                      <div className="info-row">
-                        <span>Frais de paiement</span>
-                        <span>{formatCurrency(quote.montantFraisAgregeateur ?? 0)}</span>
-                      </div>
-                      <div className="info-row info-row-total payment-fee-total">
-                        <span>Total à payer</span>
-                        <strong>{totalAmount}</strong>
-                      </div>
-                    </div>
-                  </div>
+                {quote || quoteLoading ? (
+                  <PaymentFeeBreakdown quote={quote} loading={quoteLoading} />
                 ) : (
                   <p style={{ margin: 0 }}>
                     Montant intention : <strong>{baseAmount}</strong>
@@ -263,9 +241,6 @@ export default function TrackingResultPage() {
                     Voir la facture
                   </AppButton>
                 </div>
-                <p className="muted" style={{ margin: 0, fontSize: '0.9rem' }}>
-                  Le total inclut les frais. Paiement en ligne uniquement depuis le suivi.
-                </p>
               </div>
             ) : (
               <div className="stack" style={{ gap: 12 }}>

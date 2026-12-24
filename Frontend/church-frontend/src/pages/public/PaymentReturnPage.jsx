@@ -64,10 +64,14 @@ export default function PaymentReturnPage() {
   if (error) {
     return (
       <div className="stack public-page">
-        <PageHeader title="Retour paiement" subtitle="Impossible de reprendre la session." />
+        <PageHeader title="Votre paiement" subtitle="Nous n’avons pas pu vérifier votre paiement automatiquement." />
         <p className="text-red-600" role="alert">{error}</p>
+        <p>
+          Si vous l’avez validé, ne payez pas une deuxième fois. Consultez d’abord l’état de votre
+          demande avec votre code de suivi ou votre téléphone.
+        </p>
         <Link to="/suivi" className="btn btn-primary" style={{ textDecoration: 'none', width: 'fit-content' }}>
-          Aller au suivi
+          Voir ma demande
         </Link>
       </div>
     );
@@ -75,8 +79,8 @@ export default function PaymentReturnPage() {
 
   return (
     <div className="stack public-page">
-      <PageHeader title="Retour paiement" subtitle="Finalisation sécurisée…" />
-      <AppLoading message="Vérification du paiement auprès de SasPay…" />
+      <PageHeader title="Votre paiement" />
+      <AppLoading message="Nous vérifions votre paiement…" />
     </div>
   );
 }

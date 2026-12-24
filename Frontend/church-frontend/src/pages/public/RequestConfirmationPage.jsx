@@ -4,6 +4,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import ConfirmationCard from '../../components/public/ConfirmationCard';
 import AppCard from '../../components/ui/AppCard';
 import AppBadge from '../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../utils/statusMapper';
 import AppButton from '../../components/ui/AppButton';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
 import { useToast } from '../../contexts/toast.context';
@@ -48,7 +49,7 @@ export default function RequestConfirmationPage() {
       />
       <div className="grid-2">
         <ConfirmationCard result={result} />
-        <AppCard title="Détails" subtitle="Statuts initiaux renvoyés par l’API.">
+        <AppCard title="Détails">
           {result?.codeSuivie ? (
             <div className="info-list">
               <div className="info-row">
@@ -70,7 +71,7 @@ export default function RequestConfirmationPage() {
               </div>
               <div className="info-row">
                 <span>Paiement</span>
-                <AppBadge value={result.statutPaiement} />
+                <AppBadge value={result.statutPaiement} label={paymentStatusLabel(result.statutPaiement)} />
               </div>
               {result.refFacture ? (
                 <div className="info-row">

@@ -1059,6 +1059,10 @@ a.btn-ghost-light:focus {
   color: #b45309;
 }
 
+.form-error-banner .alert {
+  display: block;
+}
+
 .form-error-banner {
   outline: none;
   animation: form-error-in 280ms ease both;
@@ -4530,8 +4534,13 @@ a.btn-ghost-light:focus {
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;
+  min-height: 44px;
   padding: 0;
   text-decoration: underline;
+}
+
+.demande-summary-mobile {
+  display: none;
 }
 
 .btn.is-disabled {
@@ -4560,12 +4569,23 @@ a.btn-ghost-light:focus {
     gap: 14px;
   }
 
-  .demande-summary-desktop {
+  .demande-summary-desktop,
+  .demande-step-actions-head {
     display: none;
+  }
+
+  .demande-summary-mobile {
+    display: block;
+  }
+
+  /* L’en-tête du site est déjà collant : les étapes glissaient à moitié dessous. */
+  .demande-page .form-stepper {
+    position: static;
   }
 
   .public-demande-aside {
     order: 2;
+    align-self: stretch;
     position: sticky;
     bottom: 0;
     z-index: 20;
@@ -4577,6 +4597,7 @@ a.btn-ghost-light:focus {
 
   .demande-step-actions {
     box-shadow: var(--shadow-sm);
+    padding: 8px 10px;
   }
 
   .public-demande-main {
@@ -4589,6 +4610,16 @@ a.btn-ghost-light:focus {
 
   .public-step-actions > *:not(.btn-ghost):not([class*="ghost"]) {
     flex: 1 1 auto;
+  }
+
+  /* Retour et suite côte à côte : la barre cache le moins possible du formulaire. */
+  .demande-step-actions .public-step-actions {
+    flex-flow: row nowrap;
+  }
+
+  .demande-step-actions .public-step-actions > .btn-secondary {
+    flex: 0 0 auto;
+    width: auto;
   }
 
   .nature-selector {

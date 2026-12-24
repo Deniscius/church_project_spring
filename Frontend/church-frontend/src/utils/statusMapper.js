@@ -11,6 +11,25 @@ export function paymentStatusLabel(status) {
 }
 
 /**
+ * Libellés par défaut des étiquettes, pour ne jamais afficher un code interne.
+ * EN_ATTENTE est générique ici : pour un paiement, passer paymentStatusLabel().
+ */
+const BADGE_LABELS = {
+  ...PAYMENT_STATUS_LABELS,
+  EN_ATTENTE: 'En attente',
+  VALIDEE: 'Validée',
+  REJETEE: 'Rejetée',
+  REJETE: 'Rejetée',
+  ANNULEE: 'Annulée',
+  TERMINEE: 'Terminée',
+  SUPPRIMEE: 'Supprimée',
+};
+
+export function badgeLabel(status) {
+  return BADGE_LABELS[status] || status || '—';
+}
+
+/**
  * Cycle de vie commercial d'une paroisse, aligné sur l'enum StatutTenant du
  * backend. « Annuaire » désigne les paroisses du diocèse importées sans
  * démarche commerciale : elles ne sont pas en attente, elles sont à démarcher.

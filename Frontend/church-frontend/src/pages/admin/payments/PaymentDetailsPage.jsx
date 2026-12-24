@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppCard from '../../../components/ui/AppCard';
 import AppBadge from '../../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../../utils/statusMapper';
 import { requestService } from '../../../services/request.service';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
@@ -67,7 +68,7 @@ export default function PaymentDetailsPage() {
             </div>
             <div className="info-row">
               <span>Statut</span>
-              <AppBadge value={demande.statutPaiement} />
+              <AppBadge value={demande.statutPaiement} label={paymentStatusLabel(demande.statutPaiement)} />
             </div>
           </div>
         </AppCard>

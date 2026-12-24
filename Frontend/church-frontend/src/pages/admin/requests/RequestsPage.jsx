@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppTable from '../../../components/ui/AppTable';
 import AppBadge from '../../../components/ui/AppBadge';
+import { paymentStatusLabel } from '../../../utils/statusMapper';
 import AppDialog from '../../../components/ui/AppDialog';
 import { useTenant } from '../../../hooks/useTenant';
 import { requestService } from '../../../services/request.service';
@@ -238,7 +239,13 @@ export default function RequestsPage() {
             );
           }
           if (column.key === 'requestStatus' || column.key === 'validationStatus' || column.key === 'paymentStatus') {
-            return <AppBadge value={row[column.key]} />;
+            const status = row[column.key];
+            return (
+              <AppBadge
+                value={status}
+                label={column.key === 'paymentStatus' ? paymentStatusLabel(status) : undefined}
+              />
+            );
           }
           if (column.key === 'archive') {
             if (row.statusDel) {

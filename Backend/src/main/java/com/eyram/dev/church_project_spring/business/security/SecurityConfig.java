@@ -176,6 +176,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/paroisses/*/logo")
                         .hasAuthority(Permission.PROFILE_READ.authority())
 
+                        // Écrans de la paroisse sous /paroisses/{id} : à déclarer avant la règle globale
+                        // /paroisses/**. Le service vérifie ensuite l'appartenance à la paroisse.
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/liturgie/**")
+                        .hasAuthority(Permission.SCHEDULE_MANAGE.authority())
+                        .requestMatchers(HttpMethod.DELETE, "/paroisses/*/liturgie/indisponibilites/*")
+                        .hasAuthority(Permission.SCHEDULE_MANAGE.authority())
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/quetes/**")
+                        .hasAuthority(Permission.COLLECTION_WRITE.authority())
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/pastorale/activites/*/statut")
+                        .hasAuthority(Permission.PASTORAL_PUBLISH.authority())
+
                         // Référentiels globaux
                         .requestMatchers(HttpMethod.POST, "/paroisses")
                         .access(globalPermissionAccess(Permission.PARISH_MANAGE))

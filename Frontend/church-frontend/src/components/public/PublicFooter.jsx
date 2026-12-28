@@ -1,40 +1,23 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import ThemeToggle from '../ui/ThemeToggle';
+
+const LINKS = [
+  { to: '/inscription-paroisse', label: 'Inscrire ma paroisse' },
+  { to: '/offres', label: 'Offres et tarifs' },
+  { to: '/telechargement', label: 'Application Windows' },
+  { to: '/plan-du-site', label: 'Plan du site' },
+];
 
 export default function PublicFooter() {
-  const year = new Date().getFullYear();
-
   return (
-    <footer className="public-footer">
-      <div className="container footer-grid">
-        <div>
-          <div className="footer-brand">Missanye</div>
-          <p className="footer-lead">
-            Déposez une intention, suivez votre demande et consultez les horaires des paroisses
-            partenaires — en toute simplicité.
-          </p>
-        </div>
-        <div>
-          <div className="footer-links-title">Fidèles</div>
-          <div className="footer-links">
-            <Link to="/demande">Faire une demande</Link>
-            <Link to="/suivi">Suivre une demande</Link>
-            <Link to="/horaires">Horaires des messes</Link>
-          </div>
-        </div>
-        <div>
-          <div className="footer-links-title">Paroisses</div>
-          <div className="footer-links">
-            <Link to="/offres">Voir les offres</Link>
-            <Link to="/inscription-paroisse">Inscrire ma paroisse</Link>
-            <Link to="/admin/login">Connexion</Link>
-            <Link to="/telechargement">Télécharger pour Windows</Link>
-            <Link to="/plan-du-site">Plan du site</Link>
-          </div>
-        </div>
-      </div>
-      <div className="container footer-bottom">
-        <span>© {year} Missanye · www.missanye.com</span>
+    <footer className="site-footer">
+      <div className="site-width site-footer-bar">
+        <nav aria-label="Bas de page">
+          {LINKS.map((link) => <Link key={link.to} to={link.to}>{link.label}</Link>)}
+        </nav>
+        <ThemeToggle />
+        <p>© {new Date().getFullYear()} Missanye, Lomé</p>
       </div>
     </footer>
   );

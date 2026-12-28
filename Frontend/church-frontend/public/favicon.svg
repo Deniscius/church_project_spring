@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#1a3a6b"/>
-  <path d="M16 6v20M10 12h12" stroke="#c9a227" stroke-width="2.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="300 212 424 424">
+  <style>.m{fill:#163a70;stroke:#163a70}.g{fill:#d79b2d;stroke:#d79b2d}path{stroke-width:7}@media (prefers-color-scheme:dark){.m{fill:#fff;stroke:#fff}}</style>
+  <path class="g" d="M504.7 216H519.3V244.3H546V259H519.3V303L578 385V447H563.5V390L512 318.5L460.5 390V447H446V385L504.7 303V259H478V244.3H504.7Z"/>
+  <path class="g" d="M512 364C500 395 482 417 460.5 436C456 440 451 444 446 447L366 501L374.3 513.3L455 457.5C480 440 500 420 512 398.5C524 420 544 440 569 457.5L649.7 513.3L658 501L578 447C573 444 568 440 563.5 436C542 417 524 395 512 364Z"/>
+  <path class="m" d="M393 517L407.7 508V618.5H446V482L460.7 473L512 523L563.3 473L578 482V618.5H616.3V508L631 517V633.3H568L522.7 612.5V554L549 529V549L537.5 560V603.5L563.3 615V494L512 543.5L460.7 494V615L486.5 603.5V560L475 549V529L501.3 554V612.5L456 633.3H393Z"/>
 </svg>

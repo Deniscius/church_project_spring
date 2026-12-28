@@ -45,9 +45,9 @@ const type = { publicId: 't1', libelle: 'Messe d’action de grâce', typeDemand
 const forfait = (id, nature, montant, n) => ({ publicId: id, nomForfait: `Forfait ${id}`, natureForfait: nature, montantForfait: montant, nombreJour: n, nombreCelebration: n, joursCelebrationAutorises: DAYS, heurePersonnalise: false, isActive: true, typeDemandePublicId: 't1', statusDel: false });
 const demande = {
   publicId: 'd1', codeSuivie: CODE, intention: 'Action de grâce pour la famille', nomFidele: 'Akossiwa', prenomFidele: 'Afi',
-  paroisseNom: parish.nom, paroissePublicId: 'p1', typeDemandeLibelle: type.libelle, statutDemande: 'EN_ATTENTE', statutValidation: 'EN_ATTENTE',
+  paroisseNom: parish.nom, paroissePublicId: 'p1', typeDemandeLibelle: type.libelle, statutDemande: 'EN_ATTENTE', statutValidation: 'VALIDEE',
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
-  dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], createdAt: '2029-12-20T10:00:00',
+  dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
 const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
@@ -69,17 +69,17 @@ function mock(path, authed) {
 /* ── Écrans : [nom, chemin, connecté ?, préparation] ── */
 const today = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
 const filled = { intention: 'Action de grâce pour la famille', telCountryIso: 'TG', telNational: '90123456', telFidele: '+22890123456' };
-const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: '18:30 · Messe du soir' };
+const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: 'Messe du soir', horaireHeureCelebration: '18:30', forfaitJoursCelebrationAutorises: DAYS, typeDemandeJoursCelebrationAutorises: DAYS, typeDemandeDelaiMinimumHeures: 24, typePaiementPublicId: 'tm', typePaiementMode: 'TMONEY' };
 const next = (label) => (page) => page.getByRole('button', { name: label, exact: true }).click();
 const SCREENS = [
   ['accueil', '/'],
   ['demande-1-intention', '/demande'],
-  ['demande-1-erreur', '/demande', false, null, next('Choisir la célébration')],
-  ['demande-2-celebration', '/demande', false, filled, next('Choisir la célébration')],
-  ['demande-3-paiement', '/demande', false, chosen, async (page) => {
-    await next('Choisir la célébration')(page);
-    await next('Choisir le paiement')(page);
-  }],
+  ['demande-1-erreur', '/demande', false, null, next('Continuer')],
+  ['demande-2-paroisse', '/demande?etape=2', false, filled],
+  ['demande-2-jour', '/demande?etape=2', false, chosen],
+  ['demande-3-contact', '/demande?etape=3', false, chosen],
+  ['demande-4-verification', '/demande?etape=4', false, chosen],
+  ['confirmation', '/demande/confirmation'],
   ['horaires', '/horaires'],
   ['suivi', '/suivi'],
   ['suivi-resultat', '/suivi/resultat'],
@@ -87,6 +87,8 @@ const SCREENS = [
   ['paiement-retour', '/paiement?status=pending'],
   ['offres', '/offres'],
   ['inscription-paroisse', '/inscription-paroisse'],
+  ['telechargement', '/telechargement'],
+  ['plan-du-site', '/plan-du-site'],
   ['connexion', '/admin/login'],
   ['admin-tableau-de-bord', '/admin/dashboard', true],
   ['admin-demandes', '/admin/demandes', true],
@@ -217,6 +219,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: view.theme, reducedMotion: 'reduce', locale: 'fr-FR', timezoneId: 'Africa/Lome' });
   await ctx.addInitScript(({ code, draft, authed, user, parish }) => {
     for (const k of ['ms_nav_tracking_code', 'ms_nav_payment_code', 'ms_nav_invoice_code']) sessionStorage.setItem(k, code);
+    sessionStorage.setItem('public_demande_dernier_resultat', JSON.stringify({ codeSuivie: code, statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY' }));
     if (draft) sessionStorage.setItem('public_demande_draft_v4', JSON.stringify(draft));
     if (authed) {
       localStorage.setItem('church_auth_session', '1');

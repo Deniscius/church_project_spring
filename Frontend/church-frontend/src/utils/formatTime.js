@@ -107,3 +107,11 @@ export function formatCelebrationTime(demande) {
 
   return demande.horaireLibelle || '—';
 }
+
+/** Affichage court : « 6 h 30 », « 18 h ». */
+export function formatHeure(value) {
+  const match = formatTime(value)?.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return '';
+  const minutes = match[2] === '00' ? '' : `\u00a0${match[2]}`;
+  return `${Number(match[1])}\u00a0h${minutes}`;
+}

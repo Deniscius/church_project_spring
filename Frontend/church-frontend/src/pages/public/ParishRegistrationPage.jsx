@@ -92,7 +92,7 @@ function FileDropField({ id, label, help, file, onChange, required }) {
         ) : (
           <span className="onboard-file-meta">
             <strong>Choisir un fichier</strong>
-            <span className="muted text-sm">PDF, JPEG ou PNG — 5 Mo max</span>
+            <span className="muted text-sm">PDF, JPEG ou PNG, 5 Mo maximum</span>
           </span>
         )}
       </label>
@@ -424,9 +424,8 @@ export default function ParishRegistrationPage() {
 
   if (done) {
     return (
-      <div className="onboard-shell public-page">
-        <div className="onboard-success card">
-          <p className="onboard-kicker">Dossier reçu</p>
+      <div className="site-width page onboard-shell">
+        <div className="onboard-success">
           <h1>Merci, {done.nomParoisse}</h1>
           <p className="muted">
             Votre inscription et vos documents sont en cours de validation par Missanye.
@@ -442,51 +441,25 @@ export default function ParishRegistrationPage() {
     );
   }
 
-  const currentStep = STEPS[step - 1];
 
   return (
-    <div className="onboard-shell public-page">
-      <header className="onboard-hero">
-        <p className="onboard-kicker">Inscription paroisse · Missanye</p>
-        <h1>Ouvrir l’espace de votre paroisse</h1>
-        <p className="muted">
+    <div className="site-width page onboard-shell">
+      <h1>Ouvrir l’espace de votre paroisse</h1>
+      {step === 1 ? (
+        <p className="page-lead">
           Cinq étapes courtes. Vous ne payez rien maintenant : nous vérifions d’abord votre dossier.
         </p>
-      </header>
+      ) : null}
 
-      <div className="onboard-progress" aria-hidden="true">
-        <div className="onboard-progress-bar" style={{ width: `${progressPct}%` }} />
-      </div>
-
-      <div className="onboard-progress-meta">
-        <p className="onboard-progress-label">
-          Étape {step}/{STEPS.length}
-          <span aria-hidden="true"> — </span>
-          <strong>{currentStep?.label}</strong>
-        </p>
-        <ol className="onboard-steps" aria-label="Étapes d’inscription">
-          {STEPS.map((s) => {
-            const state = step === s.id ? 'active' : step > s.id ? 'done' : '';
-            return (
-              <li key={s.id} className={state}>
-                <button
-                  type="button"
-                  className="onboard-step-btn"
-                  disabled={s.id > step}
-                  onClick={() => s.id < step && goToStep(s.id)}
-                  aria-current={step === s.id ? 'step' : undefined}
-                >
-                  <span className="onboard-step-index">{step > s.id ? '✓' : s.id}</span>
-                  <span className="onboard-step-label">{s.short}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      <div className="onboard-progress">
+        <p>Étape {step} sur {STEPS.length}</p>
+        <div className="step-progress" aria-hidden="true">
+          <span style={{ width: `${progressPct}%` }} />
+        </div>
       </div>
 
       <form
-        className="onboard-panel card"
+        className="onboard-panel"
         onSubmit={step === 5 ? onSubmit : (e) => { e.preventDefault(); next(); }}
         noValidate
       >
@@ -809,7 +782,7 @@ export default function ParishRegistrationPage() {
                 <p className="muted text-sm" style={{ marginTop: 8, marginBottom: 0 }}>
                   Identifiant réservé : <strong>{form.adminUsername}</strong>.
                   Le mot de passe temporaire a été envoyé uniquement à{' '}
-                  <strong>{form.adminEmail}</strong> — il n’apparaît jamais dans cette page.
+                  <strong>{form.adminEmail}</strong>. Il n’apparaît jamais dans cette page.
                 </p>
               </AppAlert>
             ) : null}

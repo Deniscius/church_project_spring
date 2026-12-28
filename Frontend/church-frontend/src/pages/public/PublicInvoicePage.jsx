@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
-import PublicInvoiceCard from '../../components/public/PublicInvoiceCard';
-import AppCard from '../../components/ui/AppCard';
-import AppBadge from '../../components/ui/AppBadge';
+import LoadState from '../../components/public/LoadState';
+import ReceiptPreviewButton from '../../components/ui/ReceiptPreviewButton';
 import { invoiceService } from '../../services/invoice.service';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
@@ -55,49 +53,41 @@ export default function PublicInvoicePage() {
   }, [codeSuivie]);
 
   return (
-    <div className="stack public-page">
-      <PageHeader title="Votre facture" />
+    <div className="site-width page page--narrow">
+      <h1>Votre facture</h1>
       {!codeSuivie && !loading ? (
-        <div className="card stack" style={{ alignItems: 'flex-start' }}>
-          <p style={{ margin: 0 }}>
-            Pour afficher votre facture, retrouvez d’abord votre demande avec son code de suivi ou votre téléphone.
-          </p>
-          <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
-        </div>
+        <>
+          <p>Retrouvez d’abord votre demande avec votre téléphone ou votre code.</p>
+          <Link className="btn btn-primary btn-wide" to="/suivi">Retrouver ma demande</Link>
+        </>
       ) : null}
-      {codeSuivie || loading ? <div className="grid-2">
-        <PublicInvoiceCard codeSuivie={facture?.codeSuivieDemande || codeSuivie} />
-        <AppCard title="Détails">
-          {loading ? (
-            <p className="muted" role="status" aria-live="polite">Chargement…</p>
-          ) : null}
-          {error ? <p className="text-red-600" role="alert">{error}</p> : null}
-          {facture ? (
-            <div className="info-list">
-              <div className="info-row">
-                <span>Référence</span>
-                <strong>{facture.refFacture}</strong>
+      {loading || error ? <LoadState loading={loading} message={error} /> : null}
+      {facture ? (
+        <>
+          <dl className="review">
+            {[
+              ['Intention', facture.intention],
+              ['Montant', formatCurrency(facture.montant)],
+              ['Paiement', paymentStatusLabel(facture.statutPaiement)],
+              ['Émise le', formatDate(facture.dateEmission)],
+              ['Référence', facture.refFacture],
+              ['Code de suivi', facture.codeSuivieDemande],
+            ].map(([label, value]) => (
+              <div className="review-line" key={label}>
+                <dt>{label}</dt>
+                <dd>{value || '—'}</dd>
               </div>
-              <div className="info-row">
-                <span>Code suivi</span>
-                <span>{facture.codeSuivieDemande}</span>
-              </div>
-              <div className="info-row">
-                <span>Montant</span>
-                <span>{formatCurrency(facture.montant != null ? Number(facture.montant) : 0)}</span>
-              </div>
-              <div className="info-row">
-                <span>Statut</span>
-                <AppBadge value={facture.statutPaiement} label={paymentStatusLabel(facture.statutPaiement)} />
-              </div>
-              <div className="info-row">
-                <span>Émise le</span>
-                <span>{formatDate(facture.dateEmission)}</span>
-              </div>
-            </div>
-          ) : null}
-        </AppCard>
-      </div> : null}
+            ))}
+          </dl>
+          <div className="page-actions">
+            <ReceiptPreviewButton
+              codeSuivie={facture.codeSuivieDemande || codeSuivie}
+              variant="primary"
+              label={facture.statutPaiement === 'PAYE' ? 'Télécharger le reçu' : 'Voir le récapitulatif'}
+            />
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

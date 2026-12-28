@@ -28,6 +28,10 @@ public record DemandePublicResponse(
         StatutPaiementEnum statutPaiement,
         StatutValidationEnum statutValidation,
         StatutDemandeEnum statutDemande,
+        /** Messe spéciale : la paroisse doit accepter avant tout paiement. */
+        boolean validationRequise,
+        boolean paiementDisponible,
+        String paiementIndisponibleMotif,
         String paroisseNom,
         String typeDemandeLibelle,
         String forfaitTarifNom,

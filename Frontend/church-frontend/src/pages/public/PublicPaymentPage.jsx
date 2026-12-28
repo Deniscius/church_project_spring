@@ -1,174 +1,241 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
-import PublicPaymentCard from '../../components/public/PublicPaymentCard';
-import AppCard from '../../components/ui/AppCard';
-import AppBadge from '../../components/ui/AppBadge';
-import { paymentStatusLabel } from '../../utils/statusMapper';
-import { requestService } from '../../services/request.service';
+import { Link, useNavigate } from 'react-router-dom';
+import AppButton from '../../components/ui/AppButton';
+import AppInput from '../../components/ui/AppInput';
+import CopyCode from '../../components/public/CopyCode';
+import LoadState from '../../components/public/LoadState';
+import PaymentChoice from '../../components/public/PaymentChoice';
+import PaymentFeeBreakdown from '../../components/public/PaymentFeeBreakdown';
+import { isOnlineMode } from '../../constants/paymentModes';
 import { paymentService } from '../../services/payment.service';
+import { requestService } from '../../services/request.service';
+import { demandeCelebration } from '../../utils/celebrationText';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { formatDate } from '../../utils/formatDate';
 import { getPaymentCode, setPaymentCode } from '../../utils/sensitiveNav';
+import { emailError, persistDemandeCreationResult } from '../../utils/publicDemandeValidation';
+
+const CHECKS = 4;
+const messageOf = (error, fallback) => (error instanceof Error && error.message ? error.message : fallback);
+
+/** Lit l’adresse une fois : ancien lien /paiement/CODE et retour de SasPay. */
+function readEntry() {
+  const [, , legacyCode] = window.location.pathname.split('/');
+  if (legacyCode) setPaymentCode(decodeURIComponent(legacyCode));
+  const query = new URLSearchParams(window.location.search);
+  const statut = (query.get('statut') || '').toUpperCase();
+  const status = (query.get('status') || '').toLowerCase();
+  return {
+    code: getPaymentCode(),
+    returned: Boolean(statut || status),
+    failed: statut === 'ECHOUE' || ['declined', 'canceled', 'cancelled'].includes(status),
+  };
+}
 
 export default function PublicPaymentPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [codeSuivie, setCodeSuivie] = useState(() => getPaymentCode());
+  const [{ code, returned, failed }] = useState(readEntry);
   const [demande, setDemande] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [returnHint] = useState(() => {
-    try {
-      const q = new URLSearchParams(window.location.search);
-      return {
-        statut: (q.get('statut') || '').toUpperCase(),
-        status: (q.get('status') || '').toLowerCase(),
-      };
-    } catch {
-      return { statut: '', status: '' };
-    }
-  });
+  const [loadError, setLoadError] = useState('');
+  const [quote, setQuote] = useState(null);
+  const [email, setEmail] = useState('');
+  const [emailMessage, setEmailMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
 
-  // Compat anciennes URL /paiement/:code — capture puis URL propre.
   useEffect(() => {
-    const parts = window.location.pathname.split('/').filter(Boolean);
-    if (parts[0] === 'paiement' && parts[1] && parts[1] !== 'retour') {
-      const legacy = decodeURIComponent(parts[1]);
-      setPaymentCode(legacy);
-      setCodeSuivie(getPaymentCode());
+    if (window.location.pathname !== '/paiement' || window.location.search) {
       navigate('/paiement', { replace: true });
     }
   }, [navigate]);
 
-  // Nettoie la query après lecture.
-  useEffect(() => {
-    if ([...searchParams.keys()].length === 0) return;
-    setSearchParams({}, { replace: true });
-  }, [searchParams, setSearchParams]);
-
   const load = useCallback(async () => {
-    const code = codeSuivie || getPaymentCode();
-    if (!code) {
-      setLoading(false);
-      return;
-    }
+    if (!code) return null;
+    setLoadError('');
     try {
-      setLoading(true);
-      setError(null);
       const data = await requestService.getByTrackingCode(code);
       setDemande(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erreur');
-    } finally {
-      setLoading(false);
+      return data;
+    } catch (cause) {
+      setLoadError(messageOf(cause, 'Impossible de charger votre demande.'));
+      return null;
     }
-  }, [codeSuivie]);
+  }, [code]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  // Après retour SasPay : resync (webhook peut arriver après le navigateur).
+  // Payé : la confirmation prend le relais, avec le reçu.
+  const paid = demande?.statutPaiement === 'PAYE';
   useEffect(() => {
-    if (!codeSuivie || (!returnHint.statut && !returnHint.status)) return undefined;
-    if (returnHint.statut === 'PAYE') return undefined;
-    let cancelled = false;
-    let attempts = 0;
-    let nextTimer;
-    const tick = async () => {
-      attempts += 1;
-      try {
-        await paymentService.reconcileByTrackingCode(codeSuivie);
-        if (!cancelled) await load();
-      } catch {
-        /* ignore — le load principal suffit */
-      }
-      if (!cancelled && attempts < 4) {
-        nextTimer = window.setTimeout(tick, 2500);
-      }
+    if (!paid) return;
+    persistDemandeCreationResult({ codeSuivie: code, statutPaiement: 'PAYE' });
+    navigate('/demande/confirmation', { replace: true });
+  }, [paid, code, navigate]);
+
+  // Au retour de SasPay, la confirmation peut arriver un peu après la personne.
+  useEffect(() => {
+    if (!code || !returned || failed) return undefined;
+    let timer;
+    let stopped = false;
+    let attempt = 0;
+    const check = async () => {
+      attempt += 1;
+      try { await paymentService.reconcileByTrackingCode(code); } catch { /* le prochain essai suffit */ }
+      if (stopped) return;
+      const data = await load();
+      if (!stopped && data?.statutPaiement !== 'PAYE' && attempt < CHECKS) timer = window.setTimeout(check, 2500);
     };
-    const t = window.setTimeout(tick, 1500);
+    timer = window.setTimeout(check, 1500);
     return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-      if (nextTimer) window.clearTimeout(nextTimer);
+      stopped = true;
+      window.clearTimeout(timer);
     };
-  }, [codeSuivie, returnHint.statut, returnHint.status, load]);
+  }, [code, returned, failed, load]);
 
-  const returnBanner = (() => {
-    if (returnHint.statut === 'PAYE' || demande?.statutPaiement === 'PAYE') {
-      return { tone: 'success', text: 'Votre paiement est confirmé. Merci.' };
+  const online = isOnlineMode(demande?.modePaiement);
+  const available = Boolean(demande) && !paid && demande.paiementDisponible !== false;
+  const inProgress = !failed && (demande?.statutPaiement === 'EN_ATTENTE' || returned) && online;
+
+  useEffect(() => {
+    if (!available || !online) {
+      setQuote(null);
+      return undefined;
     }
-    if (returnHint.statut === 'ECHOUE' || returnHint.status === 'declined'
-      || returnHint.status === 'canceled' || returnHint.status === 'cancelled') {
-      return {
-        tone: 'warning',
-        text: 'Le paiement n’a pas abouti. Votre demande reste enregistrée : vous pouvez réessayer ci-dessous.',
-      };
+    let cancelled = false;
+    paymentService.quoteByTrackingCode(code)
+      .then((data) => { if (!cancelled) setQuote(data); })
+      .catch((cause) => { if (!cancelled) setError(messageOf(cause, 'Impossible de calculer le prix. Réessayez.')); });
+    return () => { cancelled = true; };
+  }, [available, online, code, demande?.typePaiementPublicId]);
+
+  const run = async (name, task, fallback) => {
+    if (busy) return;
+    setBusy(name);
+    setError('');
+    try {
+      await task();
+    } catch (cause) {
+      setError(messageOf(cause, fallback));
+    } finally {
+      setBusy('');
     }
-    if (returnHint.statut || returnHint.status) {
-      return {
-        tone: 'info',
-        text: 'Nous vérifions votre paiement. Si vous l’avez validé, ne payez pas une deuxième fois : la confirmation peut prendre quelques minutes. Revenez ensuite sur cette page ou dans Suivi.',
-      };
+  };
+
+  const changeMode = (type) => run('mode', async () => {
+    await requestService.updateTypePaiementByTrackingCode(code, type.publicId);
+    await load();
+  }, 'Impossible de changer le moyen de paiement.');
+
+  const verify = () => run('verify', async () => {
+    await paymentService.reconcileByTrackingCode(code);
+    const data = await load();
+    if (data?.statutPaiement !== 'PAYE') {
+      setError('Le paiement n’est pas encore confirmé. Réessayez dans quelques minutes.');
     }
-    return null;
-  })();
+  }, 'Vérification impossible. Réessayez dans un instant.');
+
+  const needsEmail = !demande?.emailFideleMasked;
+  const pay = () => {
+    const problem = needsEmail && !email.trim()
+      ? 'Écrivez votre e-mail : la confirmation du paiement y est envoyée.'
+      : emailError(email);
+    setEmailMessage(problem || '');
+    if (problem) {
+      document.getElementById('paiement-email')?.focus();
+      return;
+    }
+    run('pay', async () => {
+      const data = await paymentService.checkoutByTrackingCode(code, email);
+      if (data.paymentUrl) window.location.assign(data.paymentUrl);
+      else {
+        if (data.message) setError(data.message);
+        await load();
+      }
+    }, 'Le paiement n’a pas pu commencer. Réessayez.');
+  };
+
+  if (!code || !demande || paid) {
+    return (
+      <div className="site-width page page--narrow">
+        <h1>Payer votre messe</h1>
+        {code ? (
+          <LoadState loading={!loadError} message={loadError} onRetry={load} />
+        ) : (
+          <>
+            <p>Retrouvez d’abord votre demande avec votre téléphone ou votre code.</p>
+            <Link className="btn btn-primary btn-wide" to="/suivi">Retrouver ma demande</Link>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="stack public-page">
-      <PageHeader
-        title="Paiement"
-      />
-      {returnBanner ? (
-        <div className={`alert alert-${returnBanner.tone}`} role="status" aria-live="polite">{returnBanner.text}</div>
+    <div className="site-width page page--narrow">
+      <h1>{inProgress ? 'Votre paiement est en cours' : 'Payer votre messe'}</h1>
+      <p className="page-lead">{demandeCelebration(demande)}, {demande.paroisseNom}</p>
+
+      {failed ? (
+        <p className="notice" role="status">
+          Le paiement n’a pas abouti. Votre demande est gardée : vous pouvez réessayer.
+        </p>
       ) : null}
-      {!codeSuivie && !loading ? (
-        <div className="card stack" style={{ alignItems: 'flex-start' }}>
-          <p style={{ margin: 0 }}>
-            Pour afficher votre demande, retrouvez d’abord votre demande avec son code de suivi ou votre téléphone.
+
+      {!available ? (
+        <p className="notice">{demande.paiementIndisponibleMotif || 'Cette demande ne peut pas être payée en ligne.'}</p>
+      ) : null}
+
+      {inProgress && available ? (
+        <div className="notice" role="status">
+          <p>
+            Si vous avez déjà validé, <strong>ne payez pas une deuxième fois</strong>. La
+            confirmation peut prendre quelques minutes.
           </p>
-          <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
+          <AppButton variant="secondary" onClick={verify} loading={busy === 'verify'}>Vérifier mon paiement</AppButton>
         </div>
       ) : null}
-      {codeSuivie || loading ? <div className="grid-2">
-        <PublicPaymentCard demande={demande} loading={loading} onStatusMaybeChanged={load} />
-        <AppCard title="Détails">
-          {loading ? (
-            <p className="muted" role="status" aria-live="polite">Chargement…</p>
-          ) : null}
-          {error ? <p className="text-red-600" role="alert">{error}</p> : null}
-          {demande ? (
-            <div className="info-list">
-              <div className="info-row">
-                <span>Code de suivi</span>
-                <strong>{demande.codeSuivie}</strong>
-              </div>
-              <div className="info-row">
-                <span>Référence transaction</span>
-                <strong>{demande.idTransaction || '—'}</strong>
-              </div>
-              <div className="info-row">
-                <span>Moyen</span>
-                <span>{demande.typePaiementLibelle || demande.modePaiement || '—'}</span>
-              </div>
-              <div className="info-row">
-                <span>Montant</span>
-                <span>{formatCurrency(demande.montant != null ? Number(demande.montant) : 0)}</span>
-              </div>
-              <div className="info-row">
-                <span>Statut</span>
-                <AppBadge value={demande.statutPaiement} label={paymentStatusLabel(demande.statutPaiement)} />
-              </div>
-              <div className="info-row">
-                <span>Date</span>
-                <span>{formatDate(demande.dateDetailsPaiement || demande.createdAt)}</span>
-              </div>
+
+      {available ? (
+        <>
+          {online ? <PaymentFeeBreakdown quote={quote} /> : (
+            <p>Vous aviez choisi de payer {formatCurrency(demande.montant)} en espèces au secrétariat. Vous pouvez aussi payer en ligne.</p>
+          )}
+          <PaymentChoice
+            onlineOnly
+            disabled={Boolean(busy)}
+            value={demande.typePaiementPublicId}
+            onChange={changeMode}
+          />
+          {online && needsEmail ? (
+            <div className="form-field">
+              <label htmlFor="paiement-email">E-mail</label>
+              <AppInput
+                id="paiement-email"
+                type="email"
+                autoComplete="email"
+                maxLength={150}
+                value={email}
+                aria-invalid={Boolean(emailMessage)}
+                onChange={(event) => { setEmail(event.target.value); setEmailMessage(''); }}
+              />
+              <small className="muted">La confirmation du paiement y est envoyée.</small>
+              {emailMessage ? <p className="field-error" role="alert">{emailMessage}</p> : null}
             </div>
           ) : null}
-        </AppCard>
-      </div> : null}
+        </>
+      ) : null}
+
+      <CopyCode code={demande.codeSuivie || code} label="Code à garder" />
+      {error ? <p className="field-error" role="alert">{error}</p> : null}
+
+      <div className="page-actions">
+        {available && online ? (
+          <AppButton onClick={pay} loading={busy === 'pay'} disabled={busy === 'mode'}>
+            {quote && !quote.providerFeesPending
+              ? `Payer ${formatCurrency(quote.montantCharge)}`
+              : inProgress ? 'Reprendre le paiement' : 'Payer avec SasPay'}
+          </AppButton>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -1,33 +1,23 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { LOGO_HALO, LOGO_ROOF, LOGO_TOWER, LOGO_WALLS } from './logoPaths';
 
-/**
- * Logo Missanye : utilise `/assets/logo-missanye.png` (ou .svg) dès qu’il est déposé.
- * Sinon, marque de secours (pastille) pour ne pas casser l’UI.
- *
- * @param {{ size?: number, className?: string, alt?: string }} props
- */
-export default function BrandLogo({ size = 32, className = '', alt = 'Missanye' }) {
-  const [failed, setFailed] = useState(false);
+const GOLD = '#d79b2d';
 
-  if (failed) {
-    return (
-      <span
-        className={`brand-mark brand-logo-fallback ${className}`.trim()}
-        aria-hidden={alt ? undefined : true}
-        title={alt}
-      />
-    );
-  }
-
+/** Logo Missanye. tone « clair » : murs blancs, pour un fond bleu ou sombre. */
+export default function BrandLogo({ size = 40, className = '', alt = 'Missanye', tone = 'couleur' }) {
   return (
-    <img
+    <svg
       className={`brand-logo ${className}`.trim()}
-      src="/assets/logo-missanye.png"
-      alt={alt}
-      width={size}
-      height={size}
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
+      style={{ height: size, width: 'auto' }}
+      viewBox="358 212 308 426"
+      role={alt ? 'img' : undefined}
+      aria-label={alt || undefined}
+      aria-hidden={alt ? undefined : true}
+    >
+      <path d={LOGO_HALO} fill="none" stroke={GOLD} strokeWidth="10" opacity="0.55" />
+      <path fill={GOLD} d={LOGO_TOWER} />
+      <path fill={GOLD} d={LOGO_ROOF} />
+      <path fill={tone === 'clair' ? '#ffffff' : 'var(--logo-walls, #163a70)'} d={LOGO_WALLS} />
+    </svg>
   );
 }

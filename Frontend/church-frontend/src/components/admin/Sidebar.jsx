@@ -148,7 +148,7 @@ export default function Sidebar() {
       <aside className={`sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Navigation principale">
         <div className="sidebar-brand">
           <div className="sidebar-brand-main">
-            <BrandLogo size={36} className="sidebar-brand-logo" alt="" />
+            <BrandLogo size={36} className="sidebar-brand-logo" alt="" tone="clair" />
             <div className="sidebar-brand-text">
               <div className="sidebar-brand-title">Missanye</div>
               <div className="sidebar-brand-meta">

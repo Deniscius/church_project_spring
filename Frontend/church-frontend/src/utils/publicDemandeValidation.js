@@ -44,70 +44,52 @@ function collect(fn) {
   return { ok: errors.length === 0, errors };
 }
 
-/** Étape 1 — identité & intention */
-export function validatePublicDemandeStep1(draft) {
+/** Étape 1 — intention */
+export function validateIntention(draft) {
   return collect((req, errors) => {
-    const intentErr = intentionError(draft.intention);
-    if (intentErr) errors.push(intentErr);
+    const message = intentionError(draft.intention);
+    if (message) errors.push(message);
+  });
+}
 
-    const prenomErr = personNameError(draft.prenomFidele, 'Le prénom');
-    const nomErr = personNameError(draft.nomFidele, 'Le nom');
-    const mailErr = emailError(draft.emailFidele);
-    if (prenomErr) errors.push(prenomErr);
-    if (nomErr) errors.push(nomErr);
-    if (mailErr) errors.push(mailErr);
-
+/** Étape 3 — coordonnées. Une messe spéciale exige aussi un e-mail. */
+export function validateContact(draft) {
+  return collect((req, errors) => {
     const phone = validatePhoneForCountry(
       draft.telCountryIso || DEFAULT_PHONE_COUNTRY_ISO,
       draft.telNational || ''
     );
-    if (!phone.ok) {
-      errors.push(phone.message);
-    } else if (!draft.telFidele?.trim()) {
-      errors.push('Le téléphone est obligatoire.');
-    }
+    if (!phone.ok) errors.push(phone.message);
+    else if (!draft.telFidele?.trim()) errors.push('Le téléphone est obligatoire.');
 
-    if (draft.forfaitNature === 'SPECIALE') {
-      const email = draft.emailFidele?.trim();
-      if (!email) {
-        errors.push('Pour une messe spéciale, une adresse e-mail valide est obligatoire.');
-      }
+    if (draft.forfaitNature === 'SPECIALE' && !draft.emailFidele?.trim()) {
+      errors.push('Pour une messe spéciale, une adresse e-mail valide est obligatoire.');
     }
+    for (const message of [
+      emailError(draft.emailFidele),
+      personNameError(draft.prenomFidele, 'Le prénom'),
+      personNameError(draft.nomFidele, 'Le nom'),
+    ]) if (message) errors.push(message);
   });
 }
 
-/** Étape 2 — paroisse, type, nature */
-export function validatePublicDemandeStep2(draft) {
-  return collect((req, errors) => {
+/** Étape 2 — paroisse et formule */
+function validateFormule(draft) {
+  return collect((req) => {
     req(draft.paroissePublicId, 'Choisissez une paroisse.');
-    req(draft.typeDemandePublicId, 'Choisissez un type de demande.');
-    req(draft.forfaitTarifPublicId, 'Choisissez la nature de la messe (normale, dominicale ou spéciale).');
-    req(
-      draft.forfaitNombreCelebration != null && draft.forfaitNombreCelebration > 0,
-      'Le forfait doit prévoir au moins une célébration.'
-    );
-
-    if (draft.forfaitNature === 'SPECIALE') {
-      const phone = validatePhoneForCountry(
-        draft.telCountryIso || DEFAULT_PHONE_COUNTRY_ISO,
-        draft.telNational || ''
+    req(draft.typeDemandePublicId, 'Choisissez le type de demande.');
+    req(draft.forfaitTarifPublicId, 'Choisissez le jour et l’heure de la messe.');
+    if (draft.forfaitTarifPublicId) {
+      req(
+        draft.forfaitNombreCelebration != null && draft.forfaitNombreCelebration > 0,
+        'Le forfait doit prévoir au moins une célébration.'
       );
-      if (!phone.ok || !draft.telFidele?.trim()) {
-        errors.push('Pour une messe spéciale, un numéro de téléphone valide est obligatoire.');
-      }
-      const email = draft.emailFidele?.trim();
-      if (!email) {
-        errors.push('Pour une messe spéciale, une adresse e-mail valide est obligatoire.');
-      } else {
-        const mailErr = emailError(email);
-        if (mailErr) errors.push(mailErr);
-      }
     }
   });
 }
 
-/** Étape 3 — horaire & dates */
-export function validatePublicDemandeStep3(draft) {
+/** Étape 2 — date et heure */
+function validateCelebration(draft) {
   return collect((req) => {
     const n = draft.forfaitNombreCelebration;
     const multi = isMultiCelebrationForfait(n);
@@ -209,7 +191,8 @@ export function validatePublicDemandeStep3(draft) {
         }
 
         if (celebrationTime) {
-          const requestedAt = new Date(`${dateStr}T${celebrationTime}:00`);
+          // Heure de Lomé (UTC+0), quel que soit le fuseau du téléphone.
+          const requestedAt = new Date(`${dateStr}T${celebrationTime}:00Z`);
           const minimumAt = new Date(Date.now() + (draft.typeDemandeDelaiMinimumHeures ?? 24) * 3_600_000);
           req(
             !Number.isNaN(requestedAt.getTime()) && requestedAt >= minimumAt,
@@ -222,42 +205,34 @@ export function validatePublicDemandeStep3(draft) {
 }
 
 /** Étape 4 — paiement */
-export function validatePublicDemandeStep4(draft) {
+function validatePaiement(draft) {
   return collect((req) => {
     req(draft.typePaiementPublicId, 'Choisissez un mode de paiement.');
   });
 }
 
-/**
- * Wizard public en 3 étapes :
- * 1 intention · 2 lieu & date (paroisse + créneau) · 3 paiement.
- * Les validateurs métier step2/step3/step4 restent séparés pour le POST.
- */
+function validateMesse(draft) {
+  const formule = validateFormule(draft);
+  // Sans formule, les messages de date n’apprennent rien de plus.
+  return formule.ok ? validateCelebration(draft) : formule;
+}
+
+const STEP_VALIDATORS = [validateIntention, validateMesse, validateContact, validatePaiement];
+
+/** Étapes : 1 intention, 2 messe, 3 coordonnées, 4 paiement. */
 export function validatePublicDemandeStep(step, draft) {
-  switch (step) {
-    case 1:
-      return validatePublicDemandeStep1(draft);
-    case 2: {
-      const parish = validatePublicDemandeStep2(draft);
-      const schedule = validatePublicDemandeStep3(draft);
-      const errors = [...parish.errors, ...schedule.errors];
-      return { ok: errors.length === 0, errors };
-    }
-    case 3:
-      return validatePublicDemandeStep4(draft);
-    default:
-      return validatePublicDemandeDraft(draft);
-  }
+  return STEP_VALIDATORS[step - 1](draft);
+}
+
+/** Dernière étape accessible : toutes les précédentes sont complètes. */
+export function lastReachableStep(draft) {
+  const blocked = STEP_VALIDATORS.findIndex((validate) => !validate(draft).ok);
+  return blocked === -1 ? STEP_VALIDATORS.length : blocked + 1;
 }
 
 export function validatePublicDemandeDraft(draft) {
-  const all = [
-    ...validatePublicDemandeStep1(draft).errors,
-    ...validatePublicDemandeStep2(draft).errors,
-    ...validatePublicDemandeStep3(draft).errors,
-    ...validatePublicDemandeStep4(draft).errors,
-  ];
-  return { ok: all.length === 0, errors: all };
+  const errors = STEP_VALIDATORS.flatMap((validate) => validate(draft).errors);
+  return { ok: errors.length === 0, errors };
 }
 
 /**

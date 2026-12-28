@@ -11,8 +11,8 @@ Mesuré par `Frontend/church-frontend/scripts/ux_check.mjs` (19 écrans × 3 vue
 
 ## Ensuite
 - Demandes et paiements : avec un filtre, le site charge jusqu'à 2 000 demandes puis filtre dans le navigateur (`useParishDemandesAll`). Un filtre côté serveur serait plus léger.
-- Mobile : pastilles d'intention, d'horaire et de jour entre 31 et 38 px, bouton « Voir » du mot de passe à 25 px.
+- Mobile : bouton « Voir » du mot de passe à 25 px.
 - Paroisses : colonnes e-mail et téléphone presque toujours vides.
 
 ## Déjà bien, à préserver
-Dépôt sans compte, trois étapes, brouillon conservé, suivi par téléphone, thème sombre, lien d'évitement, focus visible, dialogue accessible, aucun débordement horizontal à 360 px.
+Dépôt sans compte, quatre questions, une par écran, brouillon conservé, suivi par téléphone, thème sombre, lien d'évitement, focus visible, dialogue accessible, aucun débordement horizontal à 360 px.

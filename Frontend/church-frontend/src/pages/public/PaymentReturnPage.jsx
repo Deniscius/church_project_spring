@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
-import AppLoading from '../../components/ui/AppLoading';
+import LoadState from '../../components/public/LoadState';
 import { paymentService } from '../../services/payment.service';
 import { setPaymentCode } from '../../utils/sensitiveNav';
 
@@ -61,26 +60,21 @@ export default function PaymentReturnPage() {
     };
   }, [navigate, params]);
 
-  if (error) {
-    return (
-      <div className="stack public-page">
-        <PageHeader title="Votre paiement" subtitle="Nous n’avons pas pu vérifier votre paiement automatiquement." />
-        <p className="text-red-600" role="alert">{error}</p>
-        <p>
-          Si vous l’avez validé, ne payez pas une deuxième fois. Consultez d’abord l’état de votre
-          demande avec votre code de suivi ou votre téléphone.
-        </p>
-        <Link to="/suivi" className="btn btn-primary" style={{ textDecoration: 'none', width: 'fit-content' }}>
-          Voir ma demande
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="stack public-page">
-      <PageHeader title="Votre paiement" />
-      <AppLoading message="Nous vérifions votre paiement…" />
+    <div className="site-width page page--narrow">
+      <h1>{error ? 'Votre paiement n’est pas encore vérifié' : 'Nous vérifions votre paiement'}</h1>
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          <p>
+            Si vous avez validé, <strong>ne payez pas une deuxième fois</strong>. Regardez d’abord
+            où en est votre demande.
+          </p>
+          <Link to="/suivi" className="btn btn-primary btn-wide">Voir ma demande</Link>
+        </>
+      ) : (
+        <LoadState loading />
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Composants et styles à réutiliser
 
-Tout est dans `src/components/ui/` et `src/styles/global.css` (seule feuille globale chargée ; `index.css` et `App.css` sont des restes du modèle Vite). Avant de créer un composant, chercher s'il existe.
+Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ; `public.css` la complète pour les pages publiques, sous `html[data-site="public"]` ; `index.css` et `App.css` sont des restes du modèle Vite). Avant de créer un composant, chercher s'il existe.
 
 | Besoin | Utiliser | À savoir |
 |---|---|---|
@@ -13,7 +13,10 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (seule feuille glo
 | Erreur de formulaire | `FormError` + `useScrollToError` | Résumé en haut, **en plus** de l'erreur sous le champ. |
 | Message | `AppAlert` | `role="alert"` interrompt le lecteur d'écran : pour les vraies alertes. |
 | Confirmation | `AppDialog` | Gère focus, Échap et occupation. `danger` pour le définitif. Remplace `window.confirm`. |
-| Étapes | `FormStepper` | Retour possible aux étapes faites. |
+| Étapes (public) | `public/demande/StepFrame` | Retour, progression, une question, un seul bouton. |
+| Liste de liens (public) | `.line-list` et `.line-link` avec `Chevron` | Une ligne par choix, 56 px de haut. |
+| Attente ou erreur (public) | `public/LoadState` | Toujours avec « Réessayer ». |
+| Logo, église | `BrandLogo`, `public/ChurchArt` | Tracés dans `ui/logoPaths.js`. `tone="clair"` sur fond bleu ou sombre. |
 | Chargement / vide | `AppLoading`, `AppEmptyState` | `AppEmptyState` n'a pas d'action : ajouter un bouton à côté quand il y a une suite logique. |
 | Tableau | `AppTable` | Devient des fiches sur mobile via `data-label`. Garder peu de colonnes. |
 | Statut | `AppBadge` | Traduit les statuts connus ; un code absent de `statusMapper.js` s'affiche tel quel. Paiement : passer `label`. |

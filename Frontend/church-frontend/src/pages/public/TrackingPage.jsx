@@ -1,217 +1,123 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
-import AppCard from '../../components/ui/AppCard';
-import AppInput from '../../components/ui/AppInput';
 import AppButton from '../../components/ui/AppButton';
-import AppBadge from '../../components/ui/AppBadge';
-import { paymentStatusLabel } from '../../utils/statusMapper';
+import AppInput from '../../components/ui/AppInput';
+import Chevron from '../../components/ui/Chevron';
 import PhoneField from '../../components/ui/PhoneField';
-import { normalizeTrackingCode } from '../../utils/trackingCode';
-import { goToTrackingResult } from '../../utils/sensitiveNav';
-import { FieldLabel } from '../../components/ui/HelpTip';
-import StepHelpBanner from '../../components/ui/StepHelpBanner';
-import { HELP } from '../../constants/helpTips';
-import { DEFAULT_PHONE_COUNTRY_ISO, toE164 } from '../../utils/phone';
 import { requestService } from '../../services/request.service';
-import { formatDate, formatDateShort } from '../../utils/formatDate';
+import { DEFAULT_PHONE_COUNTRY_ISO, toE164 } from '../../utils/phone';
+import { goToTrackingResult } from '../../utils/sensitiveNav';
+import { normalizeTrackingCode } from '../../utils/trackingCode';
 
-function normalizePhoneResults(response) {
-  const demandes = Array.isArray(response?.demandes)
-    ? response.demandes.filter((item) => item?.codeSuivie)
-    : [];
-
-  if (demandes.length) {
-    return [...demandes].sort((a, b) => {
-      const left = String(a.createdAt || '');
-      const right = String(b.createdAt || '');
-      return left.localeCompare(right);
-    });
-  }
-
-  // La réponse publique volontairement minimale ne contient que les codes.
-  const codes = Array.isArray(response?.codes)
-    ? response.codes.filter(Boolean)
-    : [];
-  return codes.map((codeSuivie) => ({ codeSuivie }));
-}
-
-function celebrationLabel(dates) {
-  if (!Array.isArray(dates) || !dates.length) return '';
-  const formatted = dates.map(formatDateShort).filter(Boolean);
-  if (!formatted.length) return '';
-  if (formatted.length <= 3) return formatted.join(' · ');
-  return `${formatted.slice(0, 3).join(' · ')} · +${formatted.length - 3}`;
+/** La réponse publique ne contient volontairement que les codes de suivi. */
+function codesOf(response) {
+  const codes = response?.codes || (response?.demandes || []).map((demande) => demande?.codeSuivie);
+  return [...new Set((codes || []).filter(Boolean))];
 }
 
 export default function TrackingPage() {
   const navigate = useNavigate();
-  const [code, setCode] = useState('');
-  const [telCountryIso, setTelCountryIso] = useState(DEFAULT_PHONE_COUNTRY_ISO);
-  const [telNational, setTelNational] = useState('');
-  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phone, setPhone] = useState({ countryIso: DEFAULT_PHONE_COUNTRY_ISO, national: '' });
   const [phoneError, setPhoneError] = useState('');
-  const [phoneRequests, setPhoneRequests] = useState([]);
-  const phoneBusyRef = useRef(false);
+  const [codes, setCodes] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
 
-  const submit = (e) => {
-    e.preventDefault();
-    const c = normalizeTrackingCode(code);
-    if (!c) return;
-    goToTrackingResult(navigate, c);
-  };
-
-  const showPhoneResults = (response) => {
-    const requests = normalizePhoneResults(response);
-    setPhoneRequests(requests);
-    if (!requests.length) {
-      setPhoneError('Aucune demande trouvée pour ce numéro.');
-    }
-  };
-
-  const lookupByPhone = async (e) => {
-    e.preventDefault();
-    if (phoneBusyRef.current) return;
-    setPhoneError('');
-    setPhoneRequests([]);
-    const e164 = toE164(telCountryIso, telNational);
+  const searchPhone = async (event) => {
+    event.preventDefault();
+    if (busyRef.current) return;
+    setCodes([]);
+    const e164 = toE164(phone.countryIso, phone.national);
     if (!e164) {
-      setPhoneError('Indiquez un numéro de téléphone valide.');
+      setPhoneError('Écrivez le numéro donné avec votre demande.');
       return;
     }
-    phoneBusyRef.current = true;
-    setPhoneBusy(true);
+    setPhoneError('');
+    busyRef.current = true;
+    setBusy(true);
     try {
-      const res = await requestService.lookupByPhone(e164);
-      showPhoneResults(res);
-    } catch (err) {
-      setPhoneError(err instanceof Error ? err.message : 'Recherche impossible');
+      const found = codesOf(await requestService.lookupByPhone(e164));
+      if (found.length === 1) goToTrackingResult(navigate, found[0]);
+      else if (found.length) setCodes(found);
+      else setPhoneError('Aucune demande n’a été faite avec ce numéro.');
+    } catch (error) {
+      setPhoneError(error instanceof Error ? error.message : 'Recherche impossible. Réessayez.');
     } finally {
-      phoneBusyRef.current = false;
-      setPhoneBusy(false);
+      busyRef.current = false;
+      setBusy(false);
     }
+  };
+
+  const searchCode = (event) => {
+    event.preventDefault();
+    const clean = normalizeTrackingCode(code);
+    if (!clean) {
+      setCodeError('Écrivez le code de votre reçu. Il commence par MS.');
+      return;
+    }
+    goToTrackingResult(navigate, clean);
   };
 
   return (
-    <div className="stack public-page">
-      <PageHeader
-        title="Retrouver mes demandes"
-        subtitle="Utilisez votre code de suivi ou le téléphone saisi lors du dépôt."
-      />
-      <StepHelpBanner
-        title="Deux façons de retrouver une demande"
-        text="Avec un code, vous ouvrez directement la demande. Avec votre téléphone, Missanye affiche toutes les demandes associées à ce numéro, dans l’ordre chronologique."
-      />
-      <div className="grid-2 tracking-page-layout">
-        <AppCard title="Avec mon code de suivi" subtitle="Le code figurant sur votre confirmation ou votre reçu.">
-          <form onSubmit={submit}>
-            <div className="form-field">
-              <FieldLabel htmlFor="track-code" help={HELP.demande.codeSuivi}>
-                Code de suivi
-              </FieldLabel>
-              <AppInput
-                id="track-code"
-                value={code}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                inputMode="text"
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="Ex. MS-SP-AB12CD34EF"
-                className="tracking-code-input"
-              />
-              <small className="muted">Majuscules ou minuscules acceptées.</small>
-            </div>
-            <div className="button-row" style={{ marginTop: 16 }}>
-              <AppButton type="submit">Voir ma demande</AppButton>
-            </div>
-          </form>
-        </AppCard>
+    <div className="site-width page page--narrow">
+      <h1>Retrouver ma demande</h1>
+      <p className="page-lead">Le téléphone donné avec votre demande suffit.</p>
 
-        <AppCard
-          title="Avec mon numéro de téléphone"
-          subtitle="Saisissez le numéro utilisé lors du dépôt. Aucun code de vérification n’est requis."
-        >
-          <form onSubmit={lookupByPhone}>
-            <div className="form-field">
-              <FieldLabel htmlFor="track-phone-national" help={HELP.demande.telephone} required>
-                Téléphone
-              </FieldLabel>
-              <PhoneField
-                id="track-phone"
-                required
-                countryIso={telCountryIso}
-                national={telNational}
-                onChange={({ countryIso: iso, national }) => {
-                  setTelCountryIso(iso);
-                  setTelNational(national);
-                  setPhoneRequests([]);
-                  setPhoneError('');
-                }}
-              />
-            </div>
-            {phoneError ? <p className="text-red-600" role="alert">{phoneError}</p> : null}
-            <div className="button-row" style={{ marginTop: 16 }}>
-              <AppButton type="submit" loading={phoneBusy} disabled={phoneBusy}>
-                Rechercher mes demandes
-              </AppButton>
-            </div>
-          </form>
+      <form onSubmit={searchPhone} noValidate>
+        <div className="form-field">
+          <label htmlFor="track-phone-national">Téléphone</label>
+          <PhoneField
+            id="track-phone"
+            required
+            countryIso={phone.countryIso}
+            national={phone.national}
+            onChange={({ countryIso, national }) => {
+              setPhone({ countryIso, national });
+              setPhoneError('');
+              setCodes([]);
+            }}
+          />
+          {phoneError ? <p className="field-error" role="alert">{phoneError}</p> : null}
+        </div>
+        <AppButton type="submit" className="btn-wide" loading={busy}>Chercher mes demandes</AppButton>
+      </form>
 
-          {phoneRequests.length ? (
-            <div className="stack" style={{ gap: 10, marginTop: 20 }} role="region" aria-live="polite">
-              <div>
-                <strong>
-                  {phoneRequests.length} demande{phoneRequests.length > 1 ? 's' : ''} trouvée{phoneRequests.length > 1 ? 's' : ''}
-                </strong>
-                <p className="muted" style={{ margin: '4px 0 0' }}>
-                  Seuls les codes de suivi associés à ce numéro sont affichés.
-                </p>
-              </div>
+      {codes.length ? (
+        <section className="tracking-found" aria-live="polite">
+          <h2>{codes.length} demandes trouvées</h2>
+          <ul className="line-list">
+            {codes.map((item) => (
+              <li key={item}>
+                <button type="button" className="line-link" onClick={() => goToTrackingResult(navigate, item)}>
+                  {item}
+                  <Chevron />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
-              <ol className="stack" style={{ gap: 10, margin: 0, padding: 0, listStyle: 'none' }}>
-                {phoneRequests.map((item, index) => {
-                  const dates = celebrationLabel(item.datesCelebration);
-                  return (
-                    <li key={item.codeSuivie} className="formule-summary-box">
-                      <div className="stack" style={{ gap: 6 }}>
-                        <div className="button-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong>{index + 1}. {item.codeSuivie}</strong>
-                          {item.createdAt ? <span className="muted">{formatDate(item.createdAt)}</span> : null}
-                        </div>
-                        {item.paroisseNom || item.typeDemandeLibelle ? (
-                          <p style={{ margin: 0 }}>
-                            {[item.paroisseNom, item.typeDemandeLibelle].filter(Boolean).join(' · ')}
-                          </p>
-                        ) : null}
-                        {dates ? (
-                          <small className="muted">Célébration : {dates}</small>
-                        ) : null}
-                        {item.statutDemande || item.statutPaiement ? (
-                          <div className="button-row" style={{ gap: 6 }}>
-                            {item.statutDemande ? <AppBadge value={item.statutDemande} /> : null}
-                            {item.statutPaiement ? <AppBadge value={item.statutPaiement} label={paymentStatusLabel(item.statutPaiement)} /> : null}
-                          </div>
-                        ) : null}
-                        <div className="button-row">
-                          <AppButton
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => goToTrackingResult(navigate, item.codeSuivie)}
-                          >
-                            Voir cette demande
-                          </AppButton>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ) : null}
-        </AppCard>
-      </div>
+      <form onSubmit={searchCode} className="tracking-code-form" noValidate>
+        <h2>Vous avez le code ?</h2>
+        <div className="form-field">
+          <label htmlFor="track-code">Code de suivi</label>
+          <AppInput
+            id="track-code"
+            value={code}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-describedby="track-code-aide"
+            onChange={(event) => { setCode(event.target.value.toUpperCase()); setCodeError(''); }}
+          />
+          <small id="track-code-aide" className="muted">Il est écrit sur votre reçu, par exemple MS-SP-AB12CD34EF.</small>
+          {codeError ? <p className="field-error" role="alert">{codeError}</p> : null}
+        </div>
+        <AppButton type="submit" variant="secondary" className="btn-wide">Voir cette demande</AppButton>
+      </form>
     </div>
   );
 }

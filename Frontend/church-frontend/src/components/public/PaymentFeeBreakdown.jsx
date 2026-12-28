@@ -1,42 +1,38 @@
 import React from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 
-/** Détail du prix avant paiement. N’annonce un total que si les frais SasPay sont connus. */
-export default function PaymentFeeBreakdown({ quote, loading }) {
-  if (loading && !quote) {
-    return <p className="muted" style={{ margin: 0 }}>Calcul du total…</p>;
-  }
+/** Détail du prix. Aucun total définitif n’est annoncé tant que SasPay n’a pas donné ses frais. */
+export default function PaymentFeeBreakdown({ quote }) {
   if (!quote) return null;
-
+  const pending = quote.providerFeesPending;
   return (
-    <div className="payment-fee-breakdown">
-      <div className="info-list">
-        <div className="info-row">
-          <span>Prix de l’intention</span>
-          <span>{formatCurrency(quote.montantFacture)}</span>
+    <>
+      <dl className="review">
+        <div className="review-line">
+          <dt>Offrande</dt>
+          <dd>{formatCurrency(quote.montantFacture)}</dd>
         </div>
-        <div className="info-row">
-          <span>
-            Frais de service
-            {quote.feePercentPlateforme != null ? ` (${quote.feePercentPlateforme}%)` : ''}
-          </span>
-          <span>{formatCurrency(quote.montantFraisPlateforme ?? 0)}</span>
+        <div className="review-line">
+          <dt>Frais de service</dt>
+          <dd>{formatCurrency(quote.montantFraisPlateforme ?? 0)}</dd>
         </div>
-        <div className="info-row">
-          <span>
-            Frais de paiement
-            {quote.feePercentAgregeateur != null ? ` (${quote.feePercentAgregeateur}%)` : ''}
-          </span>
-          <span>{quote.providerFeesPending ? 'Confirmés sur SasPay' : formatCurrency(quote.montantFraisAgregeateur ?? quote.montantFrais ?? 0)}</span>
+        {pending ? null : (
+          <div className="review-line">
+            <dt>Frais de paiement</dt>
+            <dd>{formatCurrency(quote.montantFraisAgregeateur ?? quote.montantFrais ?? 0)}</dd>
+          </div>
+        )}
+        <div className="review-line review-total">
+          <dt>{pending ? 'Total avant frais d’opérateur' : 'Total à payer'}</dt>
+          <dd>{formatCurrency(quote.montantCharge)}</dd>
         </div>
-        <div className="info-row info-row-total payment-fee-total">
-          <span>{quote.providerFeesPending ? 'Sous-total hors frais SasPay' : 'Total à payer'}</span>
-          <strong>{formatCurrency(quote.montantCharge)}</strong>
-        </div>
-      </div>
-      <p className="muted payment-fee-hint">
-        {quote.providerFeesPending ? 'Les frais de paiement et le total définitif seront affichés sur SasPay avant votre validation.' : 'Ce total inclut les frais. C’est le montant qui sera débité.'}
-      </p>
-    </div>
+      </dl>
+      {pending ? (
+        <p className="muted">
+          SasPay, notre partenaire de paiement, ajoute les frais de votre opérateur. Le total
+          exact s’affiche chez eux avant que vous validiez.
+        </p>
+      ) : null}
+    </>
   );
 }

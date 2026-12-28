@@ -11,7 +11,7 @@ export default function AuthLayout() {
       <aside className="auth-panel-brand" aria-label="Présentation Missanye">
         <div className="auth-brand-top">
           <Link to="/" className="auth-brand-link">
-            <BrandLogo size={34} className="auth-brand-logo" alt="" />
+            <BrandLogo size={34} className="auth-brand-logo" alt="" tone="clair" />
             <span className="auth-brand-name">Missanye</span>
           </Link>
           <ThemeToggle compact className="auth-theme-toggle auth-theme-toggle--brand" />

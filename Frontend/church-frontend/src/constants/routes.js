@@ -55,6 +55,8 @@ export const ROUTES = {
   PARISH_INSCRIPTIONS: '/admin/inscriptions-paroisse',
   SUBSCRIPTIONS: '/admin/abonnements',
   SAAS_PRICING: '/admin/tarification-saas',
+  /** Part de la plateforme sur les demandes payées en ligne. */
+  EARNINGS: '/admin/gains',
   REVERSEMENTS: '/admin/reversements',
   CATALOGUE_MODELE: '/admin/catalogue-modele',
   /** Audit global des demandes (toutes paroisses, y compris archivées). */

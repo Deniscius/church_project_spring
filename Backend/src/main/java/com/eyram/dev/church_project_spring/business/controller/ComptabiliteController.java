@@ -6,7 +6,9 @@ import com.eyram.dev.church_project_spring.business.DTO.response.AbonnementRespo
 import com.eyram.dev.church_project_spring.business.DTO.response.CompteParoisseResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeReversementResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoisseResponse;
+import com.eyram.dev.church_project_spring.business.DTO.response.PlatformEarningsResponse;
 import com.eyram.dev.church_project_spring.business.mappers.ParoisseMapper;
+import com.eyram.dev.church_project_spring.business.service.accounting.PlatformEarningsService;
 import com.eyram.dev.church_project_spring.business.service.accounting.ReversementService;
 import com.eyram.dev.church_project_spring.business.service.billing.SubscriptionBillingService;
 import com.eyram.dev.church_project_spring.business.service.tenant.TenantCatalogBootstrapService;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,6 +42,7 @@ import java.util.UUID;
 public class ComptabiliteController {
 
     private final ReversementService reversementService;
+    private final PlatformEarningsService platformEarningsService;
     private final SubscriptionBillingService subscriptionBillingService;
     private final TenantCatalogBootstrapService tenantCatalogBootstrapService;
     private final ParoisseMapper paroisseMapper;
@@ -47,6 +51,13 @@ public class ComptabiliteController {
     @PreAuthorize("hasAnyAuthority('treasury:read', 'finance:read')")
     public ResponseEntity<CompteParoisseResponse> compte(@PathVariable UUID paroissePublicId) {
         return ResponseEntity.ok(reversementService.getCompte(paroissePublicId));
+    }
+
+    /** Part de la plateforme sur les demandes payées en ligne ; mois au format 2026-12, courant par défaut. */
+    @GetMapping("/gains")
+    @PreAuthorize("hasAuthority('finance:read') and principal.isGlobal()")
+    public ResponseEntity<PlatformEarningsResponse> gains(@RequestParam(required = false) YearMonth mois) {
+        return ResponseEntity.ok(platformEarningsService.read(mois));
     }
 
     @GetMapping("/reversements")

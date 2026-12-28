@@ -58,6 +58,7 @@ const platformSections = [
   {
     label: 'Argent',
     items: [
+      { to: ROUTES.EARNINGS, label: 'Mes gains', icon: 'treasury', permission: PERMISSIONS.FINANCE_READ },
       { to: ROUTES.SUBSCRIPTIONS, label: 'Abonnements', icon: 'invoices', permission: PERMISSIONS.SUBSCRIPTION_READ },
       { to: ROUTES.SAAS_PRICING, label: 'Formules d’abonnement', icon: 'pricing', permission: PERMISSIONS.SAAS_PLAN_READ },
       { to: ROUTES.REVERSEMENTS, label: 'Reversements', icon: 'payments', permission: PERMISSIONS.FINANCE_READ },

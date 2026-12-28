@@ -1175,6 +1175,19 @@ class ApplicationStartupSmokeTest {
                                     Long.class,
                                     java.util.UUID.fromString(tx)))
                     .isEqualTo(1L);
+            // Un paiement confirmé deux fois ne rapporte qu'une part ; les espèces n'en rapportent aucune.
+            var gains = objectMapper.readTree(restTemplate.exchange("/comptabilite/gains", HttpMethod.GET,
+                    new HttpEntity<>(adminHeaders), String.class).getBody());
+            for (String period : java.util.List.of("aujourdhui", "duMois", "depuisLeDebut")) {
+                assertThat(gains.path(period).path("montant").asInt()).isEqualTo(150);
+                assertThat(gains.path(period).path("nombre").asInt()).isEqualTo(1);
+            }
+            assertThat(gains.path("jours").size()).isEqualTo(1);
+            assertThat(gains.path("paroisses").get(0).path("paroissePublicId").asText())
+                    .isEqualTo(parish.getPublicId().toString());
+            assertThat(objectMapper.readTree(restTemplate.exchange("/comptabilite/gains?mois=2020-01", HttpMethod.GET,
+                    new HttpEntity<>(adminHeaders), String.class).getBody()).path("duMois").path("montant").asInt()).isZero();
+            assertThat(restTemplate.getForEntity("/comptabilite/gains", String.class).getStatusCode().value()).isIn(401, 403);
             webhookHeaders.set("X-Webhook-Timestamp", "1");
             assertThat(
                             restTemplate

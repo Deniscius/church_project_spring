@@ -6,8 +6,6 @@ import IntentionField from '../../components/public/demande/IntentionField';
 import ParishStep from '../../components/public/demande/ParishStep';
 import DayStep from '../../components/public/demande/DayStep';
 import SendStep from '../../components/public/demande/SendStep';
-import Chevron from '../../components/ui/Chevron';
-import AppDialog from '../../components/ui/AppDialog';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
 import { lowestTotal, usePaymentFees } from '../../hooks/queries/usePaymentFees';
 import { useHorairesByParishQuery, useParoissesPublicQuery } from '../../hooks/queries/usePublicReferentiel';
@@ -30,8 +28,7 @@ import {
 
 const TOTAL = 2;
 
-function stepTitle(step, { choosingParish, pay }) {
-  if (choosingParish) return 'Dans quelle paroisse ?';
+function stepTitle(step, pay) {
   if (step === 1) return 'Demander une messe';
   return pay ? 'Vérifiez, puis payez' : 'Vérifiez, puis envoyez';
 }
@@ -44,14 +41,13 @@ export default function NewRequestPage() {
   const [checked, setChecked] = useState({ draft: null, errors: [] });
   const errors = checked.draft === draft ? checked.errors : [];
   const setErrors = (list) => setChecked({ draft, errors: list });
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [changingParish, setChangingParish] = useState(false);
 
   // L’étape est dans l’adresse : le bouton retour du téléphone revient à la question d’avant.
   const step = Math.min(
     Math.max(1, Number(params.get('etape')) || 1),
     lastReachableStep(draft)
   );
-  const choosingParish = params.get('choix') === 'paroisse';
   const speciale = draft.forfaitNature === 'SPECIALE';
   const online = isOnlineMode(draft.typePaiementMode);
 
@@ -87,37 +83,26 @@ export default function NewRequestPage() {
     if (known) dispatch({ type: 'SELECT_PAROISSE', payload: known });
   }, [hasParish, dispatch]);
 
-  // Nouvel écran : on repart du haut, ou de la partie à compléter, et le lecteur d’écran l’annonce.
-  const target = useRef('');
-  const view = `${step}-${choosingParish}`;
-  const previousView = useRef(view);
+  // Nouvelle étape : on repart du haut, et le lecteur d’écran l’annonce.
+  const previousStep = useRef(step);
   useEffect(() => {
-    if (previousView.current === view) return;
-    previousView.current = view;
+    if (previousStep.current === step) return;
+    previousStep.current = step;
     window.scrollTo(0, 0);
     document.querySelector('.step-title')?.focus({ preventScroll: true });
-    const id = target.current;
-    target.current = '';
-    // Après le navigateur, qui remet lui-même la page en haut lors d’un retour.
-    if (id) window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60);
-  }, [view]);
+  }, [step]);
 
   const goTo = (next) => {
     setErrors([]);
     setParams(next > 1 ? { etape: String(next) } : {});
   };
-  const chooseParish = () => {
-    setErrors([]);
-    setParams({ choix: 'paroisse' });
-  };
-  // Retour par l’historique, pour que le bouton du téléphone garde le bon ordre.
-  const leaveParish = () => {
-    if (window.history.state?.idx > 0) navigate(-1);
-    else setParams({}, { replace: true });
-  };
-  const edit = (id) => {
-    target.current = id;
-    goTo(1);
+  const showMasses = () => window.requestAnimationFrame(
+    () => document.getElementById('fd-messe')?.scrollIntoView()
+  );
+  const selectParish = ({ publicId, nom }, { alone = false } = {}) => {
+    dispatch({ type: 'SELECT_PAROISSE', payload: { publicId, nom } });
+    setChangingParish(false);
+    if (!alone) showMasses();
   };
 
   const mutation = useMutation({
@@ -135,7 +120,7 @@ export default function NewRequestPage() {
       };
       persistDemandeCreationResult(result);
       if (online && !speciale) {
-        goToPayment(navigate, data.codeSuivie, { replace: true });
+        goToPayment(navigate, data.codeSuivie, { replace: true, open: true });
       } else {
         navigate('/demande/confirmation', { replace: true });
       }
@@ -152,8 +137,7 @@ export default function NewRequestPage() {
       if (step === 2) {
         if (!draft.telFidele) document.getElementById('fd-phone-national')?.focus();
       } else if (!validateIntention(draft).ok) document.getElementById('fd-intention')?.focus();
-      else if (!draft.paroissePublicId) chooseParish();
-      else document.querySelector('.step-day')?.scrollIntoView();
+      else showMasses();
       return;
     }
     if (step < TOTAL) goTo(step + 1);
@@ -169,69 +153,36 @@ export default function NewRequestPage() {
     ? `${total.same ? '' : 'À partir de '}${formatCurrency(total.amount)}, frais compris`
     : `${formatCurrency(draft.forfaitMontant)}, plus les frais de paiement`;
 
+  const fee = fees?.[draft.typePaiementMode];
   let actionLabel = 'Continuer';
   if (step === TOTAL) {
-    actionLabel = online && !speciale ? 'Continuer vers le paiement' : 'Envoyer ma demande';
-    if (mutation.isPending) actionLabel = 'Envoi…';
+    if (speciale) actionLabel = 'Envoyer ma demande';
+    else actionLabel = fee && !fee.providerFeesPending ? `Payer ${formatCurrency(fee.montantCharge)}` : 'Payer';
+    if (mutation.isPending) actionLabel = 'Un instant…';
   }
 
   return (
-    <>
-      <StepFrame
-        step={step}
-        total={TOTAL}
-        title={stepTitle(step, { choosingParish, pay: online && !speciale })}
-        onBack={choosingParish ? leaveParish : (step > 1 && (() => goTo(1))) || null}
-        errors={errors}
-        note={chosen ? <p className="step-chosen" role="status">{chosen}<br />{price}</p> : null}
-        actionLabel={actionLabel}
-        onAction={next}
-        busy={mutation.isPending || mutation.isSuccess}
-        hideAction={choosingParish}
-      >
-        {choosingParish ? (
-          <ParishStep
-            onSelect={(parish) => {
-              dispatch({ type: 'SELECT_PAROISSE', payload: { publicId: parish.publicId, nom: parish.nom } });
-              target.current = 'fd-messe';
-              leaveParish();
-            }}
-          />
-        ) : null}
-        {step === 1 && !choosingParish ? (
-          <>
-            <IntentionField invalid={errors.length > 0 && !validateIntention(draft).ok} />
-            <div id="fd-messe" className={draft.paroissePublicId ? 'has-parish' : undefined}>
-              {draft.paroissePublicId ? <DayStep onChangeParish={chooseParish} /> : (
-                <section>
-                  <h2>Votre paroisse</h2>
-                  <button type="button" className="line-link" onClick={chooseParish}>
-                    <span>Choisir la paroisse</span>
-                    <Chevron />
-                  </button>
-                </section>
-              )}
-            </div>
-          </>
-        ) : null}
-        {step === 2 && !choosingParish ? <SendStep onEdit={edit} onReset={() => setConfirmReset(true)} /> : null}
-      </StepFrame>
-
-      <AppDialog
-        open={confirmReset}
-        title="Effacer votre saisie ?"
-        confirmLabel="Tout effacer"
-        cancelLabel="Garder ma saisie"
-        danger
-        onConfirm={() => {
-          setConfirmReset(false);
-          reset();
-          goTo(1);
-        }}
-        onCancel={() => setConfirmReset(false)}
-      >
-        Votre intention et vos choix seront effacés. Vous reprendrez à la première question.
-      </AppDialog>
-    </>
+    <StepFrame
+      step={step}
+      total={TOTAL}
+      title={stepTitle(step, !speciale)}
+      onBack={step > 1 ? () => goTo(1) : null}
+      errors={errors}
+      note={chosen ? <p className="step-chosen" role="status">{chosen}<br />{price}</p> : null}
+      actionLabel={actionLabel}
+      onAction={next}
+      busy={mutation.isPending || mutation.isSuccess}
+    >
+      {step === 1 ? (
+        <>
+          <IntentionField invalid={errors.length > 0 && !validateIntention(draft).ok} />
+          <div id="fd-messe" className={draft.paroissePublicId ? 'has-parish' : undefined}>
+            {draft.paroissePublicId && !changingParish ? (
+              <DayStep quick onChangeParish={() => { setErrors([]); setChangingParish(true); showMasses(); }} />
+            ) : <ParishStep onSelect={selectParish} />}
+          </div>
+        </>
+      ) : <SendStep onEdit={() => goTo(1)} />}
+    </StepFrame>
   );
 }

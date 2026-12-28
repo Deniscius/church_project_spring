@@ -1,40 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import AppInput from '../../ui/AppInput';
 import EmailInput from '../../ui/EmailInput';
 import PhoneField from '../../ui/PhoneField';
 import PaymentChoice from '../PaymentChoice';
-import PaymentFeeBreakdown from '../PaymentFeeBreakdown';
 import { usePaymentFees } from '../../../hooks/queries/usePaymentFees';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
+import { useTypePaiementsPublicQuery } from '../../../hooks/queries/usePublicReferentiel';
 import { paymentModeLabel } from '../../../constants/paymentModes';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { networkOfPhone } from '../../../utils/phone';
 import { draftCelebration } from '../../../utils/celebrationText';
 import { DEFAULT_PHONE_COUNTRY_ISO } from '../../../utils/phone';
 import { DEFAULT_FIDELE_NAME, sanitizePersonNameInput } from '../../../utils/personName';
 
-/** Dernière étape : relire, laisser son numéro, choisir le paiement, envoyer. */
-export default function SendStep({ onEdit, onReset }) {
+const paymentAction = (type) => ({
+  type: 'SELECT_PAIEMENT',
+  payload: { publicId: type.publicId, libelle: paymentModeLabel(type.mode, type.libelle), mode: type.mode },
+});
+
+/** Ce que comprend le total, en une phrase. */
+function PriceLine({ fee }) {
+  if (!fee) return null;
+  const network = paymentModeLabel(fee.mode).replace('-', '\u2011');
+  return (
+    <p className="muted">
+      {`Offrande ${formatCurrency(fee.montantFacture)}, frais ${formatCurrency(fee.montantFrais ?? 0)}. `}
+      {fee.providerFeesPending
+        ? 'SasPay, notre partenaire, ajoute les frais de la banque et vous montre le total avant de valider.'
+        : `Sur la page de paiement, gardez ${network}.`}
+    </p>
+  );
+}
+
+/** Dernière étape : relire, laisser son numéro, payer. */
+export default function SendStep({ onEdit }) {
   const { draft, dispatch, patch } = usePublicDemandeDraft();
   const speciale = draft.forfaitNature === 'SPECIALE';
   const fees = usePaymentFees(draft.forfaitMontant);
+  const { data: types } = useTypePaiementsPublicQuery();
+  const [picked, setPicked] = useState(Boolean(draft.typePaiementPublicId));
+
+  // Le numéro dit le réseau : T-Money ou Flooz est proposé, sans remplacer un choix déjà fait.
+  const network = picked ? '' : networkOfPhone(draft.telFidele);
+  const guess = network && network !== draft.typePaiementMode
+    ? types?.find((type) => type.mode === network && type.isActive !== false && !type.statusDel)
+    : null;
+  useEffect(() => {
+    if (guess) dispatch(paymentAction(guess));
+  }, [guess, dispatch]);
+
   const [more, setMore] = useState(Boolean(draft.nomFidele || draft.prenomFidele || draft.nomCoursier));
 
   return (
     <>
       <div className="recap">
         <div>
-          <p><strong>{draft.intention}</strong></p>
-          <button type="button" className="text-button" onClick={() => onEdit('fd-intention')} aria-label="Modifier l’intention">Modifier</button>
-        </div>
-        <div>
           <p>
-            <strong>{draftCelebration(draft)}</strong>
+            <strong>{draft.intention}</strong>
+            <br />
+            {draftCelebration(draft)}
             <br />
             {draft.paroisseNom}
-            <br />
-            {formatCurrency(draft.forfaitMontant)}
           </p>
-          <button type="button" className="text-button" onClick={() => onEdit('fd-messe')} aria-label="Modifier la messe">Modifier</button>
+          <button type="button" className="text-button" onClick={onEdit}>Modifier</button>
         </div>
       </div>
 
@@ -66,14 +94,11 @@ export default function SendStep({ onEdit, onReset }) {
         legend={speciale ? 'Comment souhaitez-vous payer ?' : 'Comment payer ?'}
         fees={fees}
         value={draft.typePaiementPublicId}
-        onChange={(type) => dispatch({
-          type: 'SELECT_PAIEMENT',
-          payload: { publicId: type.publicId, libelle: paymentModeLabel(type.mode, type.libelle), mode: type.mode },
-        })}
+        onChange={(type) => { setPicked(true); dispatch(paymentAction(type)); }}
       />
 
       <div role="status">
-        {draft.typePaiementMode ? <PaymentFeeBreakdown quote={fees?.[draft.typePaiementMode]} /> : null}
+        <PriceLine fee={fees?.[draft.typePaiementMode]} />
         {speciale ? <p className="muted">Vous ne payez rien aujourd’hui : la paroisse doit d’abord accepter cette messe.</p> : null}
       </div>
 
@@ -108,10 +133,6 @@ export default function SendStep({ onEdit, onReset }) {
           </button>
         )}
       </div>
-
-      <button type="button" className="text-button text-button--quiet" onClick={onReset}>
-        Tout effacer et recommencer
-      </button>
     </>
   );
 }

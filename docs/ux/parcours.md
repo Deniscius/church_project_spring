@@ -4,8 +4,10 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 
 ## Fidèle
 
-**Déposer** (`/demande`, `NewRequestPage`) : deux étapes. 1. Intention, paroisse, jour et heure sur la même page → 2. Relecture, téléphone et paiement → code de suivi.
-- La paroisse de la dernière demande est reprise (`utils/lastParish.js`), avec « Changer » à côté. Le premier jour possible est déjà ouvert : il reste une heure à toucher.
+**Déposer** (`/demande`, `NewRequestPage`) : deux étapes. 1. Intention, paroisse et messe sur la même page → 2. Relecture, téléphone, e-mail et « Payer 2 204 F CFA » → la page SasPay s'ouvre directement. Huit touchers de l'accueil au paiement.
+- La paroisse de la dernière demande est reprise (`utils/lastParish.js`), avec « Changer » à côté ; s'il n'y en a qu'une, elle est choisie d'office. La liste s'ouvre sur place, la recherche n'apparaît qu'au-delà de quatre paroisses.
+- Les prochaines messes (trois jours et le dimanche suivant) se choisissent d'un seul toucher. « Autre jour » ouvre le calendrier.
+- Le numéro togolais propose T-Money ou Flooz (`networkOfPhone`) ; un choix fait à la main n'est jamais remplacé.
 - L'étape est dans l'adresse (`?etape=2`) : le bouton retour du téléphone ramène à la question d'avant.
 - Seules les messes réellement possibles sont proposées (`utils/celebrationSlots.js`) : délai, jours autorisés, messe unique, honoraire du créneau. Le tarif suit la messe choisie.
 - Obligatoires : intention et téléphone. L'e-mail le devient pour une messe spéciale ou un paiement en ligne ; le champ n'apparaît qu'à ce moment-là.
@@ -16,7 +18,7 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 
 **Suivre** (`/suivi`) : par code **ou** par téléphone. Beaucoup auront perdu le code : le téléphone n'est pas un second choix. Le résultat répond d'abord à « Où en est ma demande ? » et « Que dois-je faire ? », puis donne le détail.
 
-**Payer** (`/paiement`) : TMoney, Flooz ou carte, sur la page SasPay. Les espèces ne sont pas proposées en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
+**Payer** (`/paiement`) : après une demande, l'écran montre le code et ouvre SasPay tout seul, une seule fois (`goToPayment(…, { open: true })`). Il ne redemande rien, sauf si l'ouverture échoue ou si la personne revient. TMoney, Flooz ou carte, sur la page SasPay. Les espèces ne sont pas proposées en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
 
 **À chaque étape**, un recours visible : appeler ou voir la paroisse, si ses coordonnées sont disponibles.
 

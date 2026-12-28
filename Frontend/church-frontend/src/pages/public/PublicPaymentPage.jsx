@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppButton from '../../components/ui/AppButton';
 import CopyCode from '../../components/public/CopyCode';
 import LoadState from '../../components/public/LoadState';
@@ -35,7 +35,11 @@ function readEntry() {
 
 export default function PublicPaymentPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [{ code, returned, failed }] = useState(readEntry);
+  // Demande tout juste envoyée : la page de SasPay s’ouvre seule, sans rien redemander.
+  const [opening, setOpening] = useState(Boolean(location.state?.open && code));
+  const started = useRef(false);
   const [demande, setDemande] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [quote, setQuote] = useState(null);
@@ -46,10 +50,11 @@ export default function PublicPaymentPage() {
   const fees = usePaymentFees(demande?.montant);
 
   useEffect(() => {
-    if (window.location.pathname !== '/paiement' || window.location.search) {
+    // L’ordre d’ouvrir ne sert qu’une fois : un retour en arrière ne relance pas le paiement.
+    if (window.location.pathname !== '/paiement' || window.location.search || location.state) {
       navigate('/paiement', { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, location.state]);
 
   const load = useCallback(async () => {
     if (!code) return null;
@@ -65,6 +70,35 @@ export default function PublicPaymentPage() {
   }, [code]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!opening || started.current) return;
+    started.current = true;
+    paymentService.checkoutByTrackingCode(code)
+      .then((data) => {
+        if (data.paymentUrl) window.location.assign(data.paymentUrl);
+        else {
+          if (data.message) setError(data.message);
+          setOpening(false);
+          load();
+        }
+      })
+      .catch((cause) => {
+        setError(messageOf(cause, 'Le paiement n’a pas pu commencer. Réessayez.'));
+        setOpening(false);
+      });
+  }, [opening, code, load]);
+
+  // Retour depuis SasPay : le navigateur peut ressortir la page telle quelle, il faut la réveiller.
+  useEffect(() => {
+    const wake = (event) => {
+      if (!event.persisted) return;
+      setOpening(false);
+      load();
+    };
+    window.addEventListener('pageshow', wake);
+    return () => window.removeEventListener('pageshow', wake);
+  }, [load]);
 
   // Payé : la confirmation prend le relais, avec le reçu.
   const paid = demande?.statutPaiement === 'PAYE';
@@ -155,6 +189,16 @@ export default function PublicPaymentPage() {
       }
     }, 'Le paiement n’a pas pu commencer. Réessayez.');
   };
+
+  if (opening) {
+    return (
+      <div className="site-width page page--narrow">
+        <h1>La page de paiement s’ouvre</h1>
+        <p className="page-lead" role="status">Votre demande est enregistrée. Un instant…</p>
+        <CopyCode code={code} label="Code à garder" />
+      </div>
+    );
+  }
 
   if (!code || !demande || paid) {
     return (

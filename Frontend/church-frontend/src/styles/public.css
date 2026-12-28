@@ -75,7 +75,6 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
   cursor: pointer;
 }
 
-.text-button--quiet { margin-top: 20px; color: var(--muted); font-weight: 500; }
 
 .site .input,
 .site .textarea,
@@ -279,7 +278,8 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .calendar-day { height: 46px; }
 .step-fields { display: grid; gap: 22px; }
 .step-fields + .choice-list { margin-top: 28px; }
-.step-title ~ .step-parishes { margin-top: 10px; }
+.step-body h2 + .form-field { margin-top: 10px; }
+.site .page > .choice-list { margin-top: 28px; }
 
 .step-foot { position: sticky; bottom: 0; z-index: 20; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 0 max(12px, env(safe-area-inset-bottom)); }
 .site .step-action { width: 100%; min-height: 54px; }
@@ -313,6 +313,7 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .day-row { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding: 12px 0; }
 .day-date span { display: block; color: var(--muted); font-size: 1rem; text-transform: capitalize; }
 .day-date strong { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
+.day-date small { margin-left: 5px; font-size: 1rem; font-weight: 600; }
 .day-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .slot {

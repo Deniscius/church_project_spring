@@ -21,19 +21,18 @@ Pour les fidèles. Il ne faut ni compte ni mot de passe : un téléphone suffit.
 
 ### Demander et payer en ligne
 
-| 1. Votre intention | 2. Le jour et l’heure | 3. Vos coordonnées | 4. Le code et le paiement |
-| --- | --- | --- | --- |
-| <img src="images/demande-1-intention.png" width="190" alt=""> | <img src="images/demande-1-jour.png" width="190" alt=""> | <img src="images/demande-2-envoi.png" width="190" alt=""> | <img src="images/paiement.png" width="190" alt=""> |
+| 1. Votre intention | 2. La messe | 3. Le paiement |
+| --- | --- | --- |
+| <img src="images/demande-1-intention.png" width="190" alt=""> | <img src="images/demande-1-jour.png" width="190" alt=""> | <img src="images/demande-2-envoi.png" width="190" alt=""> |
 
 1. Sur la page d’accueil, touchez **Faire une demande**.
 2. Écrivez votre intention. Vous pouvez partir d’un exemple : **Repos de l’âme**, **Action de grâce**, **Guérison**…
-3. Choisissez la paroisse, puis le jour et l’heure. Seules les messes encore possibles sont proposées.
+3. Touchez votre paroisse, puis l’heure d’une des prochaines messes. Pour une autre date, touchez **Autre jour**.
 4. Touchez **Continuer**. Relisez, puis écrivez votre téléphone et votre e-mail.
-5. Choisissez **T-Money**, **Flooz** ou la carte. Le total affiché comprend les frais. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
-6. Touchez **Continuer vers le paiement**. Votre demande est enregistrée et son **code** s’affiche : gardez-le.
-7. Touchez **Payer** et validez sur la page SasPay.
+5. Vérifiez le moyen de paiement : **T-Money**, **Flooz** ou la carte. Le total affiché comprend les frais. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
+6. Touchez **Payer**, suivi du montant. Votre demande est enregistrée, son **code** s’affiche, puis la page SasPay s’ouvre : validez-y le paiement.
 
-> **Bon à savoir.** Pour une neuvaine, un triduum ou une messe spéciale, touchez **Autre demande** sous les heures. Une messe spéciale est d’abord acceptée par la paroisse. Vous recevez sa réponse par e-mail, puis vous payez.
+> **Bon à savoir.** Pour une neuvaine, un triduum ou une messe spéciale, touchez **Autre demande** sous les messes. Une messe spéciale est d’abord acceptée par la paroisse. Vous recevez sa réponse par e-mail, puis vous payez.
 
 ### Payer en espèces
 

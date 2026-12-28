@@ -165,3 +165,12 @@ export function validateOptionalPhone(countryIso, national) {
   }
   return validatePhoneForCountry(countryIso || DEFAULT_PHONE_COUNTRY_ISO, national);
 }
+
+/** Réseau d’un numéro togolais : TMONEY (Togocom), FLOOZ (Moov), ou '' si on ne sait pas. */
+export function networkOfPhone(e164) {
+  const national = /^\+228(\d{8})$/.exec(e164 || '')?.[1];
+  if (!national) return '';
+  if (/^(7[0-3]|9[0-3])/.test(national)) return 'TMONEY';
+  if (/^(7[89]|9[6-9])/.test(national)) return 'FLOOZ';
+  return '';
+}

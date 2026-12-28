@@ -7,7 +7,10 @@ export default function DayRow({ iso, children }) {
     <li className="day-row">
       <div className="day-date">
         <span>{formatPart(iso, { weekday: 'long' })}</span>
-        <strong>{Number(iso.slice(8))}</strong>
+        <strong>
+          {Number(iso.slice(8))}
+          <small>{formatPart(iso, { month: 'short' })}</small>
+        </strong>
       </div>
       <div className="day-slots" role="group" aria-label={formatJour(iso)}>{children}</div>
     </li>

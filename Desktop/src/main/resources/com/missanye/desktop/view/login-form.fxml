@@ -2,40 +2,20 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.image.*?>
-<GridPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" styleClass="login-card" hgap="0" maxWidth="Infinity">
-  <rowConstraints><RowConstraints vgrow="ALWAYS" fillHeight="true"/></rowConstraints>
-  <columnConstraints><ColumnConstraints percentWidth="43" hgrow="ALWAYS"/><ColumnConstraints percentWidth="57" hgrow="ALWAYS"/></columnConstraints>
-  <children>
-    <VBox GridPane.columnIndex="0" spacing="12" alignment="CENTER_LEFT" styleClass="brand-panel">
-      <StackPane maxWidth="98" minWidth="98" styleClass="brand-logo"><ImageView fitWidth="64" fitHeight="64" preserveRatio="true"><image><Image url="@../branding/missanye.png"/></image></ImageView></StackPane>
-      <Label text="MISSANYE" styleClass="brand-name"/>
-      <Label text="Le quotidien de votre paroisse, simplifié." wrapText="true" minHeight="-Infinity" styleClass="brand-title"/>
-      <Label text="Accompagnez les fidèles. Retrouvez vos demandes, encaissements et reçus dans un seul espace." wrapText="true" minHeight="-Infinity" styleClass="brand-description"/>
-      <Region prefHeight="18"/>
-      <Label text="Un espace dédié à votre paroisse, avec les accès et les responsabilités de chacun." wrapText="true" minHeight="-Infinity" styleClass="brand-caption"/>
-    </VBox>
-    <VBox GridPane.columnIndex="1" spacing="10" alignment="CENTER_LEFT" styleClass="login-fields">
-      <Label text="Bienvenue" styleClass="login-title"/>
-      <Label text="Utilisez les mêmes identifiants que sur le site web." wrapText="true" minHeight="-Infinity" styleClass="muted"/>
-      <Label fx:id="serverEnvironment" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="login-parish"/>
-      <Label text="Identifiant" styleClass="field-label"/>
-      <TextField fx:id="username" promptText="Votre identifiant" maxWidth="Infinity"/>
-      <Label text="Mot de passe" styleClass="field-label"/>
-      <PasswordField fx:id="password" promptText="Votre mot de passe" maxWidth="Infinity"/>
-      <Button fx:id="login" text="Se connecter" styleClass="primary-button" defaultButton="true" maxWidth="Infinity"/>
-      <Button fx:id="forgotPassword" text="Mot de passe oublié ?" styleClass="link-button"/>
-      <Label fx:id="loginStatus" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="login-notice"/>
-      <Label fx:id="offlineAvailability" visible="false" managed="false" text="Une connexion Internet est nécessaire lors de la première utilisation sur ce poste." wrapText="true" minHeight="-Infinity" styleClass="help-text"/>
-      <TitledPane fx:id="offlinePane" disable="true" visible="false" managed="false" text="Accès local" expanded="false" animated="false" styleClass="offline-panel">
-        <content>
-          <VBox spacing="10">
-            <Label text="Déjà connecté sur ce poste ? Utilisez votre mot de passe local pour retrouver votre travail." wrapText="true" minHeight="-Infinity" styleClass="muted"/>
-            <PasswordField fx:id="localPassword" promptText="Mot de passe local du poste" maxWidth="Infinity"/>
-            <Button fx:id="offline" text="Ouvrir mon espace hors connexion" styleClass="secondary-button" maxWidth="Infinity"/>
-          </VBox>
-        </content>
-      </TitledPane>
-      <Button fx:id="configureServer" text="Activer ce poste" styleClass="link-button"/>
-    </VBox>
-  </children>
-</GridPane>
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" spacing="16" alignment="CENTER" maxWidth="360" minHeight="-Infinity" styleClass="login-form">
+  <VBox spacing="4" alignment="CENTER">
+    <ImageView fitWidth="76" fitHeight="76" preserveRatio="true" smooth="true"><image><Image url="@../branding/missanye.png" requestedWidth="304" requestedHeight="304" smooth="true"/></image></ImageView>
+    <Label text="Missanye" styleClass="page-title"/>
+    <Label fx:id="serverEnvironment" wrapText="true" minHeight="-Infinity" textAlignment="CENTER" styleClass="muted"/>
+  </VBox>
+  <Label fx:id="loginStatus" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="login-notice"/>
+  <VBox fx:id="loginFields" spacing="14">
+    <VBox spacing="6"><Label text="Identifiant" labelFor="$username" styleClass="field-label"/><TextField fx:id="username" maxWidth="Infinity"/></VBox>
+    <VBox spacing="6"><Label text="Mot de passe" labelFor="$password" styleClass="field-label"/><PasswordField fx:id="password" maxWidth="Infinity"/><Label text="Les mêmes que sur le site." styleClass="muted"/></VBox>
+    <Button fx:id="login" text="Se connecter" styleClass="primary-button" defaultButton="true" maxWidth="Infinity"/>
+  </VBox>
+  <Label fx:id="offlineAvailability" visible="false" managed="false" wrapText="true" minHeight="-Infinity" styleClass="muted"/>
+  <TitledPane fx:id="offlinePane" disable="true" visible="false" managed="false" text="Accès local" expanded="false" animated="false"><content><VBox spacing="10"><PasswordField fx:id="localPassword" promptText="Mot de passe local du poste" maxWidth="Infinity"/><Button fx:id="offline" text="Ouvrir mon espace" styleClass="secondary-button" maxWidth="Infinity"/></VBox></content></TitledPane>
+  <Button fx:id="configureServer" text="Activer ce poste" maxWidth="Infinity" styleClass="link-button"/>
+  <Button fx:id="forgotPassword" text="Mot de passe oublié ?" styleClass="link-button"/>
+</VBox>

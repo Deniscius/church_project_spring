@@ -22,7 +22,7 @@ public final class WindowLayout {
             Rectangle2D area=(screens.isEmpty()?Screen.getPrimary():screens.get(0)).getVisualBounds();
             if(!open&&wasOpen){maximized=stage.isMaximized();if(!maximized){workspaceWidth=stage.getWidth();workspaceHeight=stage.getHeight();workspaceX=stage.getX();workspaceY=stage.getY();}}
             stage.setMaximized(false);
-            double width=Math.min(open?workspaceWidth:820,area.getWidth()-24),height=Math.min(open?workspaceHeight:570,area.getHeight()-24);
+            double width=Math.min(open?workspaceWidth:620,area.getWidth()-24),height=Math.min(open?workspaceHeight:640,area.getHeight()-24);
             stage.setMinWidth(Math.min(open?900:460,area.getWidth()-24));stage.setMinHeight(Math.min(open?600:440,area.getHeight()-24));
             stage.setWidth(width);stage.setHeight(height);
             double x=open&&!Double.isNaN(workspaceX)?workspaceX:area.getMinX()+(area.getWidth()-width)/2;

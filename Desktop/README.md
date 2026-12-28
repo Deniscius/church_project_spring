@@ -329,7 +329,7 @@ ouverte quand une heure doit être corrigée.
 
 ## Finalisation, reçu local et retour de connexion
 
-**Finaliser la demande** enregistre une demande complète et sa référence avant
+**Enregistrer et encaisser** enregistre une demande complète et sa référence avant
 toute transmission. Les décisions et espèces suivent les permissions du compte,
 et le reçu PDF peut être généré immédiatement sur le poste. La synchronisation
 respecte les dépendances et les identifiants initiaux.
@@ -350,8 +350,8 @@ reprise entre utilisateurs sans doublon. Voir
 
 Voir [les parcours métier et paramètres](../docs/DESKTOP_PARCOURS_METIER.md) pour
 les horaires automatiques, séries de célébrations, heures spéciales, recherches
-par téléphone, reçus lisibles, fiches imprimables et copie des demandes. Le menu
-Paramètres permet l’actualisation et la recherche de releases publiées ; les
+par téléphone, reçus lisibles, fiches imprimables et copie des demandes. La rubrique
+Réglages → Cet ordinateur permet l’actualisation et la recherche de releases publiées ; les
 référentiels web sont également actualisés en arrière-plan.
 
 
@@ -364,7 +364,7 @@ intégrés au JAR desktop. L’application installée reste autonome.
 
 La recherche de versions commence en arrière-plan au lancement, même avant la
 connexion, puis à la reconnexion et au plus une fois par heure en session.
-Dans Paramètres, **Installer la mise à jour** télécharge l’installateur officiel,
+Dans Réglages → Cet ordinateur, **Installer la mise à jour** télécharge l’installateur officiel,
 vérifie sa taille et son SHA-256, puis lance l’installation et le redémarrage.
 Une saisie en cours peut être enregistrée avant de quitter. Windows demande
 l’autorisation administrateur ; son refus conserve l’application ouverte.
@@ -377,9 +377,9 @@ une première fois avec le nouveau setup pour bénéficier de ce parcours.
 
 ## Parcours paroissiaux alignés sur le web (0.2.0)
 
-Les entrées Calendrier paroissial, Types et forfaits, Trésorerie et factures,
-Équipe et chorales et Mon profil ouvrent les écrans natifs correspondants.
-Paramètres regroupe aussi les coordonnées bancaires, le logo, le reçu modèle
+Le menu réunit les rubriques en trois groupes : Comptes et quêtes, Vie de la
+paroisse et Réglages. Chacune s’ouvre dans la fenêtre principale.
+Réglages regroupe aussi les coordonnées bancaires, le logo, le reçu modèle
 et les mises à jour. Les rubriques sont proposées selon les permissions.
 Les paramètres déjà chargés restent consultables hors connexion ; leur
 modification nécessite une confirmation du serveur.

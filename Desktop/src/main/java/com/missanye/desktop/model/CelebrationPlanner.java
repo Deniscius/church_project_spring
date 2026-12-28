@@ -15,7 +15,8 @@ public final class CelebrationPlanner {
     public Set<String> allowedDays(JsonNode type,JsonNode plan){var t=days(type);var p=days(plan);if(p.isEmpty())return t.isEmpty()?new LinkedHashSet<>(DAYS):t;if(!t.isEmpty()){p.retainAll(t);if(p.isEmpty())throw new IllegalArgumentException("Le forfait et le type de demande n'ont aucun jour autorisé en commun.");}return p;}
     private String day(LocalDate date){return DAYS.get(date.getDayOfWeek().getValue()-1);}
     private boolean active(JsonNode schedule){return schedule.path("isActive").asBoolean(true)&&!schedule.path("statusDel").asBoolean();}
-    private List<JsonNode> programme(JsonNode schedules,LocalDate date){
+    /** Messes de la paroisse ce jour-là, avant tout filtre de forfait. */
+    public List<JsonNode> programme(JsonNode schedules,LocalDate date){
         var weekly=new ArrayList<JsonNode>();var dated=new ArrayList<JsonNode>();var unique=new ArrayList<JsonNode>();var overrides=new ArrayList<JsonNode>();
         for(var s:schedules)if(active(s)){
             String specific=s.path("dateSpecifique").asText("");if(specific.equals(date.toString())){dated.add(s);if(s.path("programmeJourOverride").asBoolean())overrides.add(s);if(s.path("uniqueSurParoisse").asBoolean())unique.add(s);}

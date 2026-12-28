@@ -48,12 +48,15 @@ public final class WorkbenchController implements AutoCloseable {
     private String reconnectUsername;
     private boolean reconnecting,synchronizing,scheduling,checkingUpdates;
     private boolean settingsRefreshing;
-    private final Label dataMessage=new Label("Actualisation automatique toutes les minutes.");
+    private final Label dataMessage=new Label("Les informations se mettent à jour toutes seules.");
     private long nextUpdateCheckAt;
     private String offeredUpdateVersion;
     private java.nio.file.Path pendingInstaller;
     private com.missanye.desktop.service.UpdateService.Release latestRelease;
-    private final Label updateMessage=new Label("Recherchez les versions publiées de Missanye Desktop.");
+    private com.missanye.desktop.admin.AdministrationPane administration;
+    private com.missanye.desktop.admin.ParishAdministration administrationService;
+    private boolean administrationChanged;
+    private final Label updateMessage=new Label("");
     private final javafx.scene.control.Hyperlink updateDownload=new javafx.scene.control.Hyperlink("Installer la mise à jour");
     private final ExecutorService updater=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"desktop-updates");t.setDaemon(true);return t;});
     private final com.missanye.desktop.model.CelebrationPlanner planner=new com.missanye.desktop.model.CelebrationPlanner();
@@ -81,8 +84,8 @@ public final class WorkbenchController implements AutoCloseable {
         }
         parishMode=true;deviceCredentials=DeviceCredentials.windows(file);
         try{deployment=ServerSettings.deployment(file).orElse(null);if(deployment!=null)apiBaseUrl=deployment.apiUrl();}catch(Exception invalid){serverSettingsValid=false;}
-        v.serverEnvironment.setText(deployment==null?"Ce poste n’est pas encore activé (aucune paroisse rattachée).":deployment.parishName());
-        v.status.setText(deployment==null?"Activez ce poste en choisissant votre paroisse avec vos identifiants habituels.":"Connectez-vous à l'espace de "+deployment.parishName()+".");controls();
+        v.serverEnvironment.setText(deployment==null?"Ce poste n’est encore rattaché à aucune paroisse.":deployment.parishName());
+        v.status.setText(deployment==null?"Activez ce poste pour choisir votre paroisse.":"Connectez-vous pour ouvrir votre paroisse.");controls();
     }
     public WorkbenchController(WorkbenchView view,Path file,HostServices host,ParishDeployment selected,DeviceCredentials credentials){
         this(view,file,host,selected.apiUrl());parishMode=true;deployment=selected;deviceCredentials=credentials;v.serverEnvironment.setText(selected.parishName());controls();
@@ -93,21 +96,25 @@ public final class WorkbenchController implements AutoCloseable {
         v=view;this.file=file;this.host=host;
         v.serverEnvironment.setText("Serveur : "+apiBaseUrl);
         v.settings.setOnAction(e->settings());
-        for(var entry:java.util.Map.of("navCalendar","celebrations","navCatalog","types","navTreasury","cash","navTeam","team","navProfile","profile").entrySet())v.navigation(entry.getKey()).setOnAction(e->settings(switch(entry.getKey()){case "navCalendar"->hasPermission("dashboard:view")?"celebrations":"programme";case "navCatalog"->hasPermission("request-type:read")?"types":"prices";case "navTreasury"->hasPermission("treasury:read")?"cash":hasPermission("invoice:read")?"invoices":"payments";case "navTeam"->hasPermission("user:manage")?"team":"choirs";default->entry.getValue();}));
+        for(var entry:com.missanye.desktop.admin.ParishModules.MENU)v.navigation(entry.button()).setOnAction(e->openSection(entry,null));
+        v.onLeave(()->administration==null||administration.mayClose());
+        v.onMass(day->{if(hasPermission("dashboard:view"))openSection(com.missanye.desktop.admin.ParishModules.menu("celebrations"),day);else if(hasPermission("demand:read"))printIntention(day);});
+        // Quitter une rubrique arrête ses échanges et met les autres pages à jour si quelque chose a été enregistré.
+        v.tabs.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{if(b.intValue()!=WorkbenchView.SECTION)closeSection();});
         v.configureServer.setOnAction(e->configureServer());v.forgotPassword.setOnAction(e->recoverPassword());
         v.login.setOnAction(e->unlock(true));v.offline.setOnAction(e->unlock(false));v.lock.setOnAction(e->protectForm(this::lock));
         v.parish.valueProperty().addListener((o,a,b)->{if(!closed&&!loading&&!busy)changeParish();});
         v.addDate.setOnAction(e->addDate());v.removeDate.setOnAction(e->{var chosen=v.extraDates.getSelectionModel().getSelectedItem();if(chosen!=null)v.extraDates.getItems().remove(chosen);});
-        v.date.setDayCellFactory(picker->new DateCell(){@Override public void updateItem(LocalDate day,boolean empty){super.updateItem(day,empty);if(empty||day==null)return;try{var type=v.type.getValue()==null?json.missingNode():v.type.getValue().data();var plan=v.plan.getValue()==null?json.missingNode():v.plan.getValue().data();setDisable(!planner.allowedStart(type,plan,catalog==null?json.createArrayNode():catalog.path("horaires"),day));}catch(Exception invalid){setDisable(true);}}});
+        v.calendar.setAllowed(this::dayAvailable);
         v.configureSlots.setOnAction(e->configureSlots());
         v.type.setOnAction(e->{if(!loading){manualPlanChoice=false;loading=true;try{fillPlans();}finally{loading=false;}calendarChanged(true);}});v.plan.setOnAction(e->{if(!loading&&!scheduling){manualPlanChoice=true;price();adaptDateToPlan();calendarChanged(true);}});v.date.valueProperty().addListener((o,a,b)->{if(!loading&&!scheduling)manualPlanChoice=false;calendarChanged(true);});
         v.extraDates.getItems().addListener((javafx.collections.ListChangeListener<LocalDate>)change->severalDates());
         v.showAction("formError",false);
         v.finalizeRequest.setOnAction(e->finalizeForm());v.fresh.setOnAction(e->protectForm(this::reset));v.save.setOnAction(e->save());v.queue.setOnAction(e->queue());v.edit.setOnAction(e->edit());v.archive.setOnAction(e->archive());v.retry.setOnAction(e->retry());v.returnToDraft.setOnAction(e->returnToDraft());
         v.correct.setOnAction(e->mutate("UPDATE_INTENTION"));v.validate.setOnAction(e->mutate("VALIDATE_DEMANDE"));v.remove.setOnAction(e->mutate("DELETE_DEMANDE"));
-        v.refresh.setOnAction(e->refresh());v.sync.setOnAction(e->synchronize());v.cash.setOnAction(e->cash());v.receipt.setOnAction(e->receipt());v.printIntention.setOnAction(e->printIntention());v.copyCode.setOnAction(e->copyDemand("code"));v.copyPhone.setOnAction(e->copyDemand("phone"));v.copyDetails.setOnAction(e->copyDemand("details"));v.checkout.setOnAction(e->checkout());v.reconcile.setOnAction(e->reconcile());
-        v.demands.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{v.detail.setText(b==null?"Sélectionnez une demande pour consulter son intention et agir.":ScreenFormats.card(b.data()));updateActions();});
-        v.outbox.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{v.queueDetail.setText(b==null?"Sélectionnez une opération pour consulter son état.":(b.data().path("error").asText("").isBlank()?progress(b.data()):b.data().path("error").asText())+"\nSaisi par : "+b.data().path("createdByName").asText("Non renseigné"));updateActions();});
+        v.refresh.setOnAction(e->refresh());v.sync.setOnAction(e->synchronize());v.cash.setOnAction(e->cash());v.receipt.setOnAction(e->receipt());v.printIntention.setOnAction(e->printIntention(administration!=null&&administration.day()!=null?administration.day():null));v.copyCode.setOnAction(e->copyDemand("code"));v.copyPhone.setOnAction(e->copyDemand("phone"));v.copyDetails.setOnAction(e->copyDemand("details"));v.checkout.setOnAction(e->checkout());v.reconcile.setOnAction(e->reconcile());
+        v.demands.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{v.demandCard(b==null?null:b.data());updateActions();});
+        v.outbox.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{v.activityCard(b==null?null:b.data(),b==null?"":b.data().path("error").asText("").isBlank()?progress(b.data()):b.data().path("error").asText());updateActions();});
         cleanForm=formData();
         readinessDelay.setOnFinished(e->inspectOfflineReadiness());v.username.textProperty().addListener((o,a,b)->{offlineReady=false;controls();readinessDelay.playFromStart();});
         controls();
@@ -119,7 +126,7 @@ public final class WorkbenchController implements AutoCloseable {
         var task=new Task<T>(){@Override protected T call()throws Exception{try{return action.call();}finally{if(closed&&store!=null)store.close();}}};
         task.setOnSucceeded(e->{if(closed)return;busy=false;controls();try{success.accept(task.getValue());}catch(Exception x){v.error("L’écran n’a pas pu être actualisé. Votre travail est conservé.");}});
         task.setOnFailed(e->{if(closed)return;busy=false;
-            if(task.getException() instanceof ApiClient.ApiException a && (a.status()==401)){if(api!=null)api.clear();api=null;clearReconnect();v.session.setText("Votre session a expiré ou vos droits ont changé. Déconnectez-vous puis reconnectez-vous pour transmettre votre travail.");}
+            if(task.getException() instanceof ApiClient.ApiException a && (a.status()==401)){if(api!=null)api.clear();api=null;clearReconnect();v.session.setText("Votre session a expiré ou vos droits ont changé. Déconnectez-vous puis reconnectez-vous pour envoyer votre travail.");}
             Throwable x=task.getException();if(x instanceof SyncService.SessionMismatchException||x instanceof ParishLoginService.ReauthenticationRequired){if(api!=null)api.clear();api=null;clearReconnect();}
             if(store==null){v.showLogin();clearReconnect();}controls();
             if(x instanceof java.io.IOException || (x instanceof ApiClient.ApiException a && (a.status()==429 || a.status()>=500))) {transientFailures=Math.min(transientFailures+1,6);automaticRetryAfter=System.currentTimeMillis()+Math.min(3600000L,60000L*(1L<<transientFailures));}
@@ -140,7 +147,7 @@ public final class WorkbenchController implements AutoCloseable {
         boolean activation=parishMode&&deployment==null;v.configureServer.setText(!parishMode?"Configurer le serveur":activation?"Activer ce poste":"Changer la paroisse de ce poste");
         v.configureServer.getStyleClass().removeAll("primary-button","link-button");v.configureServer.getStyleClass().add(activation?"primary-button":"link-button");
         v.offlinePane.setDisable(busy||opened||!offlineReady||!serverSettingsValid);v.offline.setDisable(busy||opened||!offlineReady||!serverSettingsValid);
-        v.refresh.setDisable((api==null&&reconnectPassword==null)||reconnecting||synchronizing||busy||!opened);v.sync.setDisable((api==null&&reconnectPassword==null)||reconnecting||synchronizing);updateActions();
+        v.refresh.setDisable((api==null&&reconnectPassword==null)||reconnecting||synchronizing||busy||!opened);v.sync.setDisable((api==null&&reconnectPassword==null)||reconnecting||synchronizing);if(administrationService!=null)administrationService.connection(api);updateActions();
     }
     private void configureServer(){
         if(busy||store!=null)return;
@@ -156,13 +163,13 @@ public final class WorkbenchController implements AutoCloseable {
     private String parish(){if(v.parish.getValue()==null)throw new IllegalArgumentException("Sélectionnez une paroisse.");return v.parish.getValue().id();}
     private void inspectOfflineReadiness(){
         if(closed||store!=null)return;String username=v.username.getText().trim();
-        if(username.isBlank()){offlineReady=false;v.offlineAvailability.setText("Une connexion Internet est nécessaire lors de la première utilisation sur ce poste.");controls();return;}
+        if(username.isBlank()){offlineReady=false;v.offlineAvailability.setText("");controls();return;}
         String inspectedServer=apiBaseUrl;
         worker.submit(()->{
             LocalStore.ProfileStatus status;
             try{status=LocalStore.inspect(file,inspectedServer,username);}catch(Exception e){status=LocalStore.ProfileStatus.NEEDS_ONLINE;}
             final var result=status;Platform.runLater(()->{if(closed||store!=null||!inspectedServer.equals(apiBaseUrl)||!username.equals(v.username.getText().trim()))return;offlineReady=result==LocalStore.ProfileStatus.READY;
-                v.offlineAvailability.setText(offlineReady?"Ce compte dispose d'un espace préparé sur ce poste.":result==LocalStore.ProfileStatus.ABSENT?"Première utilisation : connectez-vous en ligne pour préparer ce poste.":"La préparation de ce compte doit être terminée en ligne.");controls();});
+                v.offlineAvailability.setText(offlineReady?"Ce compte peut aussi être ouvert sans connexion.":result==LocalStore.ProfileStatus.ABSENT?"Première utilisation : une connexion Internet est nécessaire.":"Connectez-vous une fois avec Internet pour terminer la préparation.");controls();});
         });
     }
     private record Authenticated(ApiClient api,JsonNode session,JsonNode parishes,boolean firstProfile,String username){}
@@ -183,7 +190,7 @@ public final class WorkbenchController implements AutoCloseable {
             if(result.api()!=null)clearReconnect();
             finishOpen(new Opened(result.api(),result.store(),result.session(),result.parishes(),result.parish(),true));
             v.session.setText(identity(result.session()));
-            v.status.setText("Bienvenue dans l'espace de "+deployment.parishName()+".");
+            v.status.setText("Bienvenue. Les informations de votre paroisse sont prêtes.");
         });
     }
     private void unlock(boolean online){
@@ -251,12 +258,12 @@ public final class WorkbenchController implements AutoCloseable {
         for(var p:opened.parishes())v.parish.getItems().add(new Choice(WorkspaceBootstrap.parishId(p),p.path("nom").asText(p.path("paroisseNom").asText()),p));
         for(var p:v.parish.getItems())if(p.id().equals(opened.selected())){v.parish.setValue(p);break;}
         loading=false;v.session.setText(session.path("user").path("username").asText(v.username.getText()));controls();
-        v.status.setText("Connexion réussie. Votre espace paroissial est prêt.");
+        v.status.setText("Bienvenue. Les informations de votre paroisse sont prêtes.");
         openParish(v.parish.getValue(),!opened.preparedNow());if(api!=null)checkUpdates(false);
     }
     private void lock(){
-        cancelReconnect();clearReconnect();
-        var client=api;run(()->{try{if(client!=null)client.logout();}catch(Exception ignored){}finally{if(store!=null)store.close();}return true;},ignored->{store=null;api=null;session=null;catalog=null;editing=null;currentParish=null;v.parish.getItems().clear();v.demandRows.clear();v.activityRows.clear();v.resetDemandFilters();v.queueFilter.getSelectionModel().selectFirst();v.type.getItems().clear();v.plan.getItems().clear();v.schedule.getItems().clear();v.payment.getItems().clear();reset();v.detail.setText("");v.queueDetail.setText("");v.session.setText(parishMode?"Déconnecté":"Coffre verrouillé");v.status.setText("Vous êtes déconnecté. Votre travail reste protégé sur ce poste.");controls();inspectOfflineReadiness();});
+        v.clearSection();cancelReconnect();clearReconnect();
+        var client=api;run(()->{try{if(client!=null)client.logout();}catch(Exception ignored){}finally{if(store!=null)store.close();}return true;},ignored->{store=null;api=null;session=null;catalog=null;editing=null;currentParish=null;v.parish.getItems().clear();v.demandRows.clear();v.activityRows.clear();v.resetDemandFilters();v.queueFilter.setValue(WorkbenchView.ALL_SENDS);v.catalogue(json.createObjectNode());v.type.getItems().clear();v.plan.getItems().clear();v.schedule.getItems().clear();v.payment.getItems().clear();reset();v.session.setText(parishMode?"Déconnecté":"Coffre verrouillé");v.status.setText("Vous êtes déconnecté. Votre travail reste protégé sur ce poste.");controls();inspectOfflineReadiness();});
     }
     private record Snapshot(JsonNode catalogue,JsonNode demands,List<ObjectNode> entries,JsonNode session){}
     private Snapshot snapshot(String parish)throws Exception{return new Snapshot(store.get("catalogue:"+parish),new LocalRequestService(store).overlay(parish,store.get("demands:"+parish)),store.entries(),store.get("session"));}
@@ -273,7 +280,7 @@ public final class WorkbenchController implements AutoCloseable {
     private record ContextLoaded(Snapshot snapshot,boolean prepared){}
     private void openParish(Choice selected){openParish(selected,true);}
     private void openParish(Choice selected,boolean refreshAfter){
-        loading=true;v.parish.setValue(selected);loading=false;currentParish=selected;catalog=null;
+        v.clearSection();loading=true;v.parish.setValue(selected);loading=false;currentParish=selected;catalog=null;
         loading=true;v.type.getItems().clear();v.plan.getItems().clear();v.schedule.getItems().clear();v.payment.getItems().clear();loading=false;reset();
         v.demandRows.clear();v.activityRows.clear();
         run(()->{
@@ -294,15 +301,18 @@ public final class WorkbenchController implements AutoCloseable {
             setChoices(v.type,catalog.path("types"),"libelle");if(dirty||!oldType.isBlank())choose(v.type,oldType);
             setChoices(v.schedule,catalog.path("horaires"),"libelle");if(dirty||!oldSchedule.isBlank())choose(v.schedule,oldSchedule);
             setChoices(v.payment,com.missanye.desktop.model.DesktopPaymentPolicy.choices(catalog.path("paiements")),"libelle");v.payment.setPromptText("Espèces indisponibles : actualisez le catalogue");if(dirty||!oldPayment.isBlank())choose(v.payment,oldPayment);
-            fillPlans();if(dirty||!oldPlan.isBlank())choose(v.plan,oldPlan);loading=false;price();calendarChanged(!dirty);
+            fillPlans();if(dirty||!oldPlan.isBlank())choose(v.plan,oldPlan);loading=false;price();v.catalogue(catalog);if(!dirty)firstAvailableDay();calendarChanged(!dirty);
         }
         if(s.session().path("user").path("id").asText().equals(store.owner())){session=s.session();if(parishMode)v.session.setText(identity(session));}
         if(!dirty)cleanForm=formData();
         String demandSelection=selectedKey(v.demands,"publicId"),activitySelection=selectedKey(v.outbox,"id");
-        var demands=new ArrayList<Row>();for(var d:s.demands())demands.add(new Row(d,description(d)));v.demandRows.setAll(demands);restoreSelection(v.demands,"publicId",demandSelection);
+        // Une demande saisie ici change d'identifiant une fois envoyée ; sa référence permet de garder la même fiche ouverte.
+        String openReference=selectedKey(v.demands,"localReference");
+        var demands=new ArrayList<Row>();for(var d:s.demands()){demands.add(new Row(d,description(d)));if(!openReference.isBlank()&&openReference.equals(d.path("localReference").asText()))demandSelection=d.path("publicId").asText();}
+        v.keepDemand(demandSelection);v.demandRows.setAll(demands);restoreSelection(v.demands,"publicId",demandSelection);
         var activities=new ArrayList<Row>();for(var e:s.entries())if(!"ARCHIVED".equals(e.path("state").asText())) {
             JsonNode p=e.path("payload");String associated=p.path("paroissePublicId").asText(e.path("parish").asText());
-            if(associated.isBlank() || associated.equals(parish()))activities.add(new Row(e,stateLabel(e.path("state").asText())+" — "+kindLabel(e.path("kind").asText())+" — "+ScreenFormats.reference(e)));
+            if(associated.isBlank() || associated.equals(parish()))activities.add(new Row(e,ScreenFormats.kind(e.path("kind").asText())+", "+ScreenFormats.state(e.path("state").asText())));
         }
         v.activityRows.setAll(activities);restoreSelection(v.outbox,"id",activitySelection);updateActions();
     }
@@ -310,18 +320,13 @@ public final class WorkbenchController implements AutoCloseable {
     private void restoreSelection(TableView<Row> table,String field,String key){table.getSelectionModel().clearSelection();if(key.isBlank())return;for(var row:table.getItems())if(key.equals(row.data().path(field).asText())){table.getSelectionModel().select(row);break;}}
     private boolean hasPermission(String permission){if(session!=null)for(var p:session.path("user").path("permissions"))if(permission.equals(p.asText()))return true;return false;}
     private void updateActions(){
-        if(parishMode&&session!=null){
-            boolean edit=hasPermission("demand:edit");
-            for(var node:List.of(v.finalizeRequest,v.save,v.fresh,v.correct,v.edit,v.queue,v.returnToDraft)){node.setVisible(edit);node.setManaged(edit);}
-            for(String id:List.of("navRequest","homeRequest"))v.showAction(id,edit);
-            boolean mutations=edit||hasPermission("payment:manage")||hasPermission("demand:validate")||hasPermission("demand:delete");v.sync.setVisible(false);v.sync.setManaged(false);v.auto.setVisible(false);v.auto.setManaged(false);v.auto.setSelected(mutations);v.retry.setVisible(mutations);v.retry.setManaged(mutations);v.archive.setVisible(mutations);v.archive.setManaged(mutations);if(!mutations)v.auto.setSelected(false);
-            boolean payments=hasPermission("payment:manage");v.cash.setVisible(payments);v.cash.setManaged(payments);
-            v.validate.setVisible(hasPermission("demand:validate"));v.validate.setManaged(v.validate.isVisible());v.remove.setVisible(hasPermission("demand:delete"));v.remove.setManaged(v.remove.isVisible());
-            v.showAction("navCalendar",hasPermission("dashboard:view")||hasPermission("schedule:read"));
-            v.showAction("navCatalog",hasPermission("request-type:read")||hasPermission("pricing:read"));
-            v.showAction("navTreasury",hasPermission("treasury:read")||hasPermission("invoice:read")||hasPermission("payment:read"));
-            v.showAction("navTeam",hasPermission("user:manage")||hasPermission("choir:read"));v.showAction("navProfile",hasPermission("profile:read"));v.refreshNavigation();
-            boolean receipt=hasPermission("invoice:read")||hasPermission("receipt:manage");v.receipt.setVisible(receipt);v.receipt.setManaged(receipt);
+        if(session!=null){
+            boolean edit=hasPermission("demand:edit"),work=edit||hasPermission("payment:manage")||hasPermission("demand:validate")||hasPermission("demand:delete");
+            for(var node:List.of(v.finalizeRequest,v.save,v.fresh,v.edit,v.queue,v.returnToDraft))show(node,edit);for(var node:List.of(v.retry,v.archive))show(node,work);
+            v.permit("homeRequest",edit);v.permit("printIntention",hasPermission("demand:read"));v.permit("validate",hasPermission("demand:validate"));v.permit("cash",hasPermission("payment:manage"));
+            for(var entry:com.missanye.desktop.admin.ParishModules.MENU)v.permit(entry.button(),entry.modules().stream().anyMatch(id->hasPermission(com.missanye.desktop.admin.ParishModules.reading(id))));v.refreshNavigation();
+            // L'envoi est automatique : aucun réglage à comprendre au quotidien.
+            if(parishMode){show(v.sync,false);v.auto.setVisible(false);v.auto.setManaged(false);v.auto.setSelected(work);}
         }
 
         v.checkout.setVisible(false);v.checkout.setManaged(false);v.reconcile.setVisible(false);v.reconcile.setManaged(false);
@@ -332,8 +337,7 @@ public final class WorkbenchController implements AutoCloseable {
         v.remove.setDisable(!ready||demand==null||paid||demand.data().path("localPending").asBoolean()||!hasPermission("demand:delete"));
         boolean waiting=demand!=null&&v.activityRows.stream().anyMatch(row->Set.of("PENDING","BLOCKED").contains(row.data().path("state").asText())&&!("VALIDATE_DEMANDE".equals(row.data().path("kind").asText())&&"VALIDEE".equals(row.data().path("payload").path("statut").asText()))&&demand.data().path("publicId").asText().equals(row.data().path("payload").path("demandePublicId").asText()));
         v.cash.setDisable(!ready||demand==null||paid||demand.data().path("localCashReceived").asBoolean()||waiting||!hasPermission("payment:manage")||(demand.data().has("paiementDisponible")&&!demand.data().path("paiementDisponible").asBoolean()));
-        boolean needsDecision=demand!=null&&demand.data().path("validationRequise").asBoolean()&&!"VALIDEE".equals(demand.data().path("statutValidation").asText());
-        v.actionHint(demand==null||!v.cash.isVisible()||!hasPermission("payment:manage")||paid||demand.data().path("localCashReceived").asBoolean()?null:waiting?"Encaissement impossible pour l’instant : une opération est déjà en attente d’envoi pour cette demande.":demand.data().has("paiementDisponible")&&!demand.data().path("paiementDisponible").asBoolean()?(needsDecision?"Cette demande doit être validée avant l’encaissement.":"Cette demande ne peut pas être encaissée dans son état actuel."):null);
+        if(ready||demand==null)demandStep(demand==null?null:demand.data(),paid,waiting);
         v.printIntention.setDisable(!ready||!hasPermission("demand:read"));v.copyActions.setDisable(!ready||demand==null);
         v.receipt.setDisable(!ready||demand==null);v.checkout.setDisable(true);v.reconcile.setDisable(true);
         boolean financial=activity!=null&&("CASH_PAYMENT".equals(activity.data().path("kind").asText())||v.activityRows.stream().anyMatch(row->"CASH_PAYMENT".equals(row.data().path("kind").asText())&&(activity.data().path("id").asText().equals(row.data().path("localRequestId").asText())||activity.data().path("id").asText().equals(row.data().path("dependsOn").asText()))));
@@ -341,31 +345,40 @@ public final class WorkbenchController implements AutoCloseable {
         v.queue.setDisable(!ready||!state.equals("DRAFT")||!hasPermission("demand:edit"));v.edit.setDisable(!ready||!editable);v.archive.setDisable(!ready||financial||!(state.equals("DRAFT")||state.equals("REJECTED")));v.retry.setDisable(!ready||api==null||!state.equals("BLOCKED"));v.returnToDraft.setDisable(!ready||activity==null||activity.data().has("localSnapshot")||!state.equals("PENDING")||!"CREATE_DEMANDE".equals(activity.data().path("kind").asText())||activity.data().path("attempts").asInt()!=0);
         // Seules les actions utiles à la ligne choisie sont proposées ; pendant un traitement, rien ne bouge.
         if(ready&&activity!=null){
-            boolean edit=!parishMode||hasPermission("demand:edit"),work=!parishMode||edit||hasPermission("payment:manage")||hasPermission("demand:validate")||hasPermission("demand:delete");
+            boolean edit=hasPermission("demand:edit"),work=edit||hasPermission("payment:manage")||hasPermission("demand:validate")||hasPermission("demand:delete");
             show(v.queue,edit&&state.equals("DRAFT"));show(v.edit,edit&&editable);show(v.returnToDraft,edit&&!v.returnToDraft.isDisabled());show(v.retry,work&&state.equals("BLOCKED"));show(v.archive,work&&!v.archive.isDisabled());
         }
+    }
+    /** Un seul geste mis en avant : accepter, puis encaisser, puis imprimer le reçu. */
+    private void demandStep(JsonNode demand,boolean paid,boolean waiting){
+        boolean prints=hasPermission("invoice:read")||hasPermission("receipt:manage"),cashier=hasPermission("payment:manage");
+        boolean answer=demand!=null&&!v.validate.isDisabled()&&ScreenFormats.toAnswer(demand),collect=demand!=null&&!v.cash.isDisabled()&&ScreenFormats.toCollect(demand);
+        show(v.validate,answer);show(v.cash,cashier&&collect);show(v.receipt,prints);show(v.correct,!v.correct.isDisabled());show(v.remove,!v.remove.isDisabled());
+        if(demand==null)return;boolean settled=paid||demand.path("localCashReceived").asBoolean();
+        v.cash.setText("Encaisser "+ScreenFormats.money(demand.path("montant")));v.receipt.getStyleClass().removeAll("primary-button","secondary-button");v.receipt.getStyleClass().add(settled?"primary-button":"secondary-button");v.receipt.setText(settled?"Imprimer le reçu":"Imprimer un justificatif");
+        String title=settled?"Payée":ScreenFormats.toAnswer(demand)?"À accepter ou à refuser":ScreenFormats.toCollect(demand)?"Reste à payer":ScreenFormats.step(demand);
+        String hint=settled?null:demand.path("localReconciliationRequired").asBoolean()?"Un envoi de cette demande est à corriger. Voyez « Brouillons et envois ».":!cashier?null:waiting?"Encaissement impossible pour l’instant : un enregistrement de cette demande attend d’être envoyé.":ScreenFormats.toAnswer(demand)?"Cette demande doit être acceptée avant l’encaissement.":collect?"En espèces, à votre nom. Vous imprimez ensuite le reçu.":ScreenFormats.toCollect(demand)?"Cette demande ne peut pas être encaissée pour le moment.":null;
+        v.nextStep(title,demand.path("montant"),hint);
     }
     private static void show(Button button,boolean visible){button.setVisible(visible);button.setManaged(visible);}
     /** Dit en clair où en est l'opération, ou ce qu'il faut corriger. */
     private static String progress(JsonNode entry){return switch(entry.path("state").asText()){
-        case "DRAFT"->"Brouillon : complétez-le puis finalisez la demande.";case "PENDING"->"Enregistrée sur ce poste. L’envoi est automatique, vous n’avez rien à faire.";case "SENT"->"Confirmée : tout est à jour.";
-        case "BLOCKED"->"L’envoi est bloqué. Réessayez, ou contactez votre administrateur.";case "SUPERSEDED"->"Remplacée par une version corrigée.";default->"À corriger avant un nouvel envoi.";};}
-    private String stateLabel(String state){return ScreenFormats.state(state);}
-    private String kindLabel(String kind){return switch(kind){case "PASTORAL"->"Fiche pastorale";case "COLLECTION_DRAFT"->"Brouillon de quête";case "LITURGY_ASSIGNMENTS"->"Équipe liturgique";case "CREATE_DEMANDE"->"Nouvelle demande";case "CASH_PAYMENT"->"Encaissement espèces";case "UPDATE_INTENTION"->"Correction d'intention";case "VALIDATE_DEMANDE"->"Décision";case "DELETE_DEMANDE"->"Suppression";default->kind;};}
+        case "DRAFT"->"La saisie n’est pas terminée.";case "PENDING"->"Bien enregistré sur cet ordinateur. L’envoi est automatique, vous n’avez rien à faire.";case "SENT"->"Bien envoyé. Tout est à jour.";
+        case "BLOCKED"->"L’envoi est bloqué. Réessayez, ou contactez votre administrateur.";case "SUPERSEDED"->"Remplacé par une version corrigée.";default->"À corriger avant un nouvel envoi.";};}
     private void mutate(String kind){try{
         requirePermission(switch(kind){case "UPDATE_INTENTION"->"demand:edit";case "VALIDATE_DEMANDE"->"demand:validate";default->"demand:delete";});
         var d=selected(v.demands);String text=null,decision=null;
         if("UPDATE_INTENTION".equals(kind)){var value=editIntention(d.path("intention").asText());if(value.isEmpty())return;text=value.get();}
         else if("VALIDATE_DEMANDE".equals(kind)){var value=decide(d);if(value.isEmpty())return;decision=value.get();}
-        else if(!confirm("Supprimer cette demande ?",ScreenFormats.card(d),"Supprimer la demande",true))return;
-        if("REJETEE".equals(decision)&&!confirm("Rejeter cette demande ?",ScreenFormats.card(d),"Rejeter la demande",true))return;
+        else if(!confirm("Supprimer cette demande ?",ScreenFormats.summary(d,catalog),"Supprimer la demande",true))return;
+        if("REJETEE".equals(decision)&&!confirm("Refuser cette demande ?",ScreenFormats.summary(d,catalog),"Refuser la demande",true))return;
         if("VALIDATE_DEMANDE".equals(kind)&&d.path("publicId").asText().startsWith("local:")){
-            String local=d.path("localRequestId").asText(),chosen=decision,context=parish();run(()->{new LocalRequestService(store).decide(local,chosen);return snapshot(context);},s->{display(s);v.status.setText("Décision enregistrée.");});return;
+            String local=d.path("localRequestId").asText(),chosen=decision,context=parish();run(()->{new LocalRequestService(store).decide(local,chosen);return snapshot(context);},s->{display(s);v.status.setText("Votre réponse est enregistrée.");});return;
         }
-        String intention=text,statut=decision,parish=parish();run(()->{store.queueMutation(kind,d,intention,statut);return snapshot(parish);},s->{display(s);v.tabs.getSelectionModel().select(2);v.status.setText("C’est enregistré. L’envoi se fera automatiquement ; suivez-le ici.");});
+        String intention=text,statut=decision,parish=parish();run(()->{store.queueMutation(kind,d,intention,statut);return snapshot(parish);},s->{display(s);v.status.setText("C’est enregistré. L’envoi est automatique.");});
     }catch(Exception e){v.error(e.getMessage());}}
-    private String description(JsonNode d){return (d.path("localReconciliationRequired").asBoolean()?"À RAPPROCHER — ":"")+ScreenFormats.reference(d)+" · "+ScreenFormats.faithful(d)+" · "+ScreenFormats.money(d.path("montant"))+" · "+ScreenFormats.state(d.path("statutPaiement").asText())+"\n"+d.path("intention").asText();}
-    private void setChoices(ComboBox<Choice> box,JsonNode values,String label){box.getItems().clear();for(var value:values)if(value.path("isActive").asBoolean(true) && !value.path("statusDel").asBoolean()){String text=value.path(label).asText(value.path("publicId").asText());if(label.equals("nomForfait"))text+=" · "+switch(value.path("natureForfait").asText("NORMALE")){case "DOMINICALE"->"Dominicale";case "SPECIALE"->"Spéciale";default->"Ordinaire";}+" · "+ScreenFormats.money(value.path("montantForfait"));if(value.has("heureCelebration"))text=ScreenFormats.time(value.path("heureCelebration").asText())+(text.isBlank()?"":" · "+text);box.getItems().add(new Choice(value.path("publicId").asText(),text,value));}if(!box.getItems().isEmpty())box.getSelectionModel().selectFirst();}
+    private String description(JsonNode d){return ScreenFormats.faithful(d)+", "+ScreenFormats.step(d);}
+    private void setChoices(ComboBox<Choice> box,JsonNode values,String label){box.getItems().clear();for(var value:values)if(value.path("isActive").asBoolean(true) && !value.path("statusDel").asBoolean()){String text=value.path(label).asText(value.path("publicId").asText());if(label.equals("nomForfait"))text+=" · "+switch(value.path("natureForfait").asText("NORMALE")){case "DOMINICALE"->"Dominicale";case "SPECIALE"->"Spéciale";default->"Ordinaire";}+" · "+ScreenFormats.money(value.path("montantForfait"));if(value.has("heureCelebration"))text=ScreenFormats.hour(value.path("heureCelebration").asText())+(text.isBlank()?"":", "+text);box.getItems().add(new Choice(value.path("publicId").asText(),text,value));}if(!box.getItems().isEmpty())box.getSelectionModel().selectFirst();}
     private boolean manualPlanChoice;
     private final com.missanye.desktop.service.DataRevision dataRevision=new com.missanye.desktop.service.DataRevision();
     private void fillPlans(){if(catalog==null || v.type.getValue()==null){v.plan.getItems().clear();return;}setChoices(v.plan,catalog.path("forfaits").path(v.type.getValue().id()),"nomForfait");price();}
@@ -384,26 +397,49 @@ public final class WorkbenchController implements AutoCloseable {
         try{
             var type=v.type.getValue().data();var plan=v.plan.getValue().data();
             var preferred=regenerate&&!manualPlanChoice?planner.preferredPlan(catalog.path("forfaits").path(id(v.type)),plan,catalog.path("horaires"),v.date.getValue(),id(v.schedule)):plan;
-            if(!preferred.path("publicId").asText().equals(id(v.plan))){choose(v.plan,preferred.path("publicId").asText());plan=preferred;price();v.planNotice("Le forfait a changé avec la date : "+v.plan.getValue().label()+".");}else if(regenerate)v.planNotice(null);
-            boolean custom=com.missanye.desktop.model.CelebrationPlanner.customAllowed(type,plan);v.customTime.setDisable(!custom);v.showAction("customTimeLabel",custom);v.customTime.setVisible(custom);v.customTime.setManaged(custom);javafx.scene.layout.GridPane.setColumnIndex(v.configureSlots,custom?1:0);javafx.scene.layout.GridPane.setColumnSpan(v.configureSlots,custom?1:2);if(!custom)v.customTime.clear();
+            if(!preferred.path("publicId").asText().equals(id(v.plan))){choose(v.plan,preferred.path("publicId").asText());plan=preferred;price();v.planNotice("Tarif de ce jour-là : "+v.plan.getValue().label()+".");}else if(regenerate)v.planNotice(null);
+            boolean custom=com.missanye.desktop.model.CelebrationPlanner.customAllowed(type,plan);v.customTime(custom);
             String selected=id(v.schedule);var options=planner.schedules(catalog.path("horaires"),v.date.getValue(),type,plan);var rows=json.createArrayNode();options.forEach(rows::add);setChoices(v.schedule,rows,"libelle");for(var choice:v.schedule.getItems())if(choice.id().equals(selected)){v.schedule.setValue(choice);break;}
             if(regenerate){
                 var dates=plan.path("nombreCelebration").asInt(1)==1?List.of(v.date.getValue()):planner.dates(v.date.getValue(),type,plan);
                 v.extraDates.getItems().setAll(dates.stream().skip(1).toList());var slots=json.createArrayNode();
                 for(var date:dates){var slot=slots.addObject().put("date",date.toString());var available=planner.schedules(catalog.path("horaires"),date,type,plan);var chosen=available.stream().filter(h->id(v.schedule).equals(h.path("publicId").asText())).findFirst().orElse(available.isEmpty()?null:available.get(0));if(chosen!=null)slot.put("horairePublicId",chosen.path("publicId").asText());}
-                configuredSlots=slots;v.slotsSummary.setText(dates.size()==1?"":dates.size()+" célébrations, avec les horaires de la paroisse. Vous pouvez choisir l’horaire de chaque date.");
+                configuredSlots=slots;v.slotsSummary.setText(dates.size()==1?"":dates.size()+" messes, aux heures de la paroisse. Vous pouvez choisir l’heure de chacune.");
             }
-            if(options.isEmpty()&&!custom)v.slotsSummary.setText("Aucun horaire disponible pour cette date et ce forfait. Choisissez une autre date.");
+            if(options.isEmpty()&&!custom)v.slotsSummary.setText("Aucune messe possible ce jour-là. Choisissez un autre jour.");
         }catch(IllegalArgumentException invalid){v.slotsSummary.setText(invalid.getMessage());v.status.setText(invalid.getMessage());configuredSlots=null;}
-        finally{scheduling=false;}
+        finally{scheduling=false;v.calendar.refresh();}
     }
+    /** Un jour est proposé s'il a une messe compatible ; pour une messe simple, le tarif suit ensuite le jour choisi. */
+    private boolean dayAvailable(LocalDate day){
+        if(catalog==null||v.type.getValue()==null||v.plan.getValue()==null)return false;
+        var type=v.type.getValue().data();var plan=v.plan.getValue().data();var hours=catalog.path("horaires");
+        if(plan.path("nombreCelebration").asInt(1)>1)return allowed(type,plan,hours,day);
+        if("SPECIALE".equals(plan.path("natureForfait").asText()))return allowed(type,plan,hours,day)&&(com.missanye.desktop.model.CelebrationPlanner.customAllowed(type,plan)||!planner.schedules(hours,day,type,plan).isEmpty());
+        for(var other:v.plan.getItems()){
+            var choice=other.data();if(choice.path("nombreCelebration").asInt(1)!=1||"SPECIALE".equals(choice.path("natureForfait").asText())&&planner.programme(hours,day).stream().noneMatch(h->"SPECIALE".equals(h.path("natureHonoraire").asText())))continue;
+            if(allowed(type,choice,hours,day)&&!planner.schedules(hours,day,type,choice).isEmpty())return true;
+        }return false;
+    }
+    private boolean allowed(JsonNode type,JsonNode plan,JsonNode hours,LocalDate day){try{return planner.allowedStart(type,plan,hours,day);}catch(IllegalArgumentException incompatible){return false;}}
+    /** Le formulaire s'ouvre sur un jour où une messe est vraiment possible. */
+    private void firstAvailableDay(){
+        LocalDate start=v.date.getValue();if(start==null||dayAvailable(start))return;
+        for(int i=1;i<=90;i++)if(dayAvailable(start.plusDays(i))){scheduling=true;try{v.date.setValue(start.plusDays(i));}finally{scheduling=false;}return;}
+    }
+    private boolean receivesCash(){return hasPermission("payment:manage")&&v.plan.getValue()!=null&&!"SPECIALE".equals(v.plan.getValue().data().path("natureForfait").asText());}
     private void requirePermission(String permission){
         if(session!=null)for(var p:session.path("user").path("permissions"))if(permission.equals(p.asText()))return;
         throw new IllegalArgumentException("Vous ne disposez pas des droits nécessaires pour cette action.");
     }
     private void severalDates(){v.severalDates(!v.extraDates.getItems().isEmpty()||(v.plan.getValue()!=null&&v.plan.getValue().data().path("nombreCelebration").asInt(1)>1));}
-    private void price(){severalDates();v.price.setText(v.plan.getValue()==null?"Aucun forfait disponible":"Montant : "+ScreenFormats.money(v.plan.getValue().data().path("montantForfait")));}
-    private void reset(){manualPlanChoice=false;editing=null;correcting=null;configuredSlots=null;v.slotsSummary.setText("");v.planNotice(null);v.clearProblems();v.surname.clear();v.firstname.clear();v.phone.clear();v.email.clear();v.courier.clear();v.intention.clear();v.extraDates.getItems().clear();v.customTime.clear();v.date.setValue(LocalDate.now().plusDays(2));v.date.getEditor().setText(v.date.getConverter().toString(v.date.getValue()));v.additionalDate.setValue(v.date.getValue().plusDays(1));calendarChanged(true);cleanForm=formData();}
+    private void price(){
+        severalDates();var plan=v.plan.getValue();v.price.setText(plan==null?"Aucun tarif disponible":ScreenFormats.money(plan.data().path("montantForfait")));
+        v.offer(plan==null?"":plan.data().path("nomForfait").asText(plan.label()),plan!=null&&"SPECIALE".equals(plan.data().path("natureForfait").asText()));v.finalizeRequest.setText(receivesCash()?"Enregistrer et encaisser":"Enregistrer la demande");
+    }
+    private void reset(){manualPlanChoice=false;editing=null;correcting=null;configuredSlots=null;v.slotsSummary.setText("");v.planNotice(null);v.clearProblems();v.surname.clear();v.firstname.clear();v.phone.clear();v.email.clear();v.courier.clear();v.intention.clear();v.extraDates.getItems().clear();v.customTime.clear();v.date.setValue(LocalDate.now().plusDays(2));v.date.getEditor().setText(v.date.getConverter().toString(v.date.getValue()));v.openOffer(false);v.openMore(false);if(catalog!=null&&!loading){usualOffer();firstAvailableDay();}v.additionalDate.setValue(v.date.getValue().plusDays(1));calendarChanged(true);cleanForm=formData();}
+    /** Après une neuvaine ou une messe spéciale, la saisie suivante repart de la demande habituelle. */
+    private void usualOffer(){if(v.type.getItems().isEmpty())return;loading=true;try{v.type.getSelectionModel().selectFirst();fillPlans();}finally{loading=false;}}
     private String required(ComboBox<Choice> box,String label){if(box.getValue()==null)throw new IllegalArgumentException(label+" obligatoire.");return box.getValue().id();}
     private String id(ComboBox<Choice> choice){return choice.getValue()==null?"":choice.getValue().id();}
     private ObjectNode formData(){
@@ -418,12 +454,12 @@ public final class WorkbenchController implements AutoCloseable {
     public boolean isDirty(){return store!=null&&cleanForm!=null&&!cleanForm.equals(formData());}
     public void requestClose(Runnable close){if(busy){v.status.setText("Une opération est en cours. Attendez sa fin avant de fermer l'application.");return;}protectForm(close);}
     private void protectForm(Runnable next){
-        if(busy||closed)return;if(!isDirty()){next.run();return;}
-        var save=new ButtonType("Enregistrer le brouillon",ButtonBar.ButtonData.OK_DONE);var discard=new ButtonType("Abandonner la saisie",ButtonBar.ButtonData.NO);
-        var dialog=v.decorate(new Alert(Alert.AlertType.CONFIRMATION,"Votre demande contient des informations non enregistrées.",save,discard,ButtonType.CANCEL));dialog.setTitle("Conserver votre travail");dialog.setHeaderText("Enregistrer avant de continuer ?");
+        if(busy||closed||(administration!=null&&!administration.mayClose()))return;if(!isDirty()){next.run();return;}
+        var save=new ButtonType("Garder en brouillon",ButtonBar.ButtonData.OK_DONE);var discard=new ButtonType("Tout effacer",ButtonBar.ButtonData.NO);
+        var dialog=v.decorate(new Alert(Alert.AlertType.CONFIRMATION,"La demande en cours de saisie n’est pas enregistrée.",save,discard,ButtonType.CANCEL));dialog.setTitle("Conserver votre travail");dialog.setHeaderText("Garder votre saisie ?");
         var answer=dialog.showAndWait().orElse(ButtonType.CANCEL);if(answer==save)saveDraft(next);else if(answer==discard){reset();next.run();}
     }
-    private LocalTime parseTime(String value){try{return LocalTime.parse(value);}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException("Saisissez une heure valide, par exemple 06:30.");}}
+    private LocalTime parseTime(String value){try{return LocalTime.parse(value);}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException("Heure à corriger, par exemple 06:30.");}}
     private void addDate(){
         LocalDate selected=v.additionalDate.getValue();
         if(selected==null){v.error("Choisissez une date de célébration.");return;}
@@ -432,56 +468,74 @@ public final class WorkbenchController implements AutoCloseable {
         v.clearError();v.extraDates.getItems().add(selected);javafx.collections.FXCollections.sort(v.extraDates.getItems());v.additionalDate.setValue(selected.plusDays(1));
     }
     private Optional<String> editIntention(String original){
-        var dialog=v.decorate(new Dialog<String>());dialog.setTitle("Corriger l'intention");dialog.setHeaderText("Corriger l’intention de messe");
+        var dialog=v.decorate(new Dialog<String>());dialog.setTitle("Corriger l'intention");dialog.setHeaderText("Corriger l’intention");
         var text=new TextArea(original);text.setId("intentionEditorText");text.setWrapText(true);text.setPrefRowCount(5);var hint=new Label();hint.setId("intentionLength");
-        dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,new Label("Intention de messe"),text,hint));
+        dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,text,hint));
         var apply=new ButtonType("Enregistrer la correction",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE),apply);
-        Runnable validate=()->{int length=text.getText().trim().length();hint.setText(length+" / 500 caractères — minimum 10");dialog.getDialogPane().lookupButton(apply).setDisable(length<10||length>500);};
+        Runnable validate=()->{int length=text.getText().trim().length();hint.setText(length<10?"Encore "+(10-length)+" caractères au minimum.":length>500?"Trop long de "+(length-500)+" caractères.":"Ce que le prêtre lira pendant la messe.");dialog.getDialogPane().lookupButton(apply).setDisable(length<10||length>500);};
         text.textProperty().addListener((o,a,b)->validate.run());validate.run();dialog.setResultConverter(button->button==apply?text.getText().trim():null);return dialog.showAndWait();
     }
-    private String slotCount(){int size=configuredSlots.size();return size<=1?"":size+" célébrations, horaire choisi pour chaque date.";}
+    private String slotCount(){int size=configuredSlots.size();return size<=1?"":size+" messes, avec l’heure choisie pour chacune.";}
     private void configureSlots(){try{
         if(v.date.getValue()==null)throw new IllegalArgumentException("Date obligatoire");
         var dates=new TreeSet<LocalDate>();dates.add(v.date.getValue());dates.addAll(v.extraDates.getItems());
         if(dates.size()>30)throw new IllegalArgumentException("30 dates au maximum.");
-        var dialog=v.decorate(new Dialog<ArrayNode>());dialog.setTitle("Horaires des célébrations");dialog.setHeaderText("Choisissez l’horaire de chaque date");
-        var apply=new ButtonType("Appliquer les horaires",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE),apply);
+        var dialog=v.decorate(new Dialog<ArrayNode>());dialog.setTitle("Heure de chaque messe");dialog.setHeaderText("L’heure de chaque messe");
+        var apply=new ButtonType("Garder ces heures",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE),apply);
         var grid=new javafx.scene.layout.GridPane();grid.setHgap(12);grid.setVgap(12);
-        for(double percent:new double[]{24,38,38}){var column=new javafx.scene.layout.ColumnConstraints();column.setPercentWidth(percent);grid.getColumnConstraints().add(column);}
-        grid.addRow(0,new Label("Date"),new Label("Horaire"),new Label("Heure souhaitée"));
+        boolean allowCustom=com.missanye.desktop.model.CelebrationPlanner.customAllowed(v.type.getValue().data(),v.plan.getValue().data());
+        for(double percent:allowCustom?new double[]{34,38,28}:new double[]{40,60}){var column=new javafx.scene.layout.ColumnConstraints();column.setPercentWidth(percent);grid.getColumnConstraints().add(column);}
+        grid.addRow(0,heading("Jour"),heading("Messe"));if(allowCustom)grid.add(heading("Ou une autre heure"),2,0);
         var choices=new ArrayList<ComboBox<Choice>>();var hours=new ArrayList<TextField>();int row=1;
-        for(var date:dates){var box=new ComboBox<Choice>();box.setMaxWidth(Double.MAX_VALUE);box.setMinWidth(0);var available=json.createArrayNode();planner.schedules(catalog.path("horaires"),date,v.type.getValue().data(),v.plan.getValue().data()).forEach(available::add);setChoices(box,available,"libelle");var time=new TextField(v.customTime.getText());time.setId("slotTime"+(row-1));time.setMinWidth(0);time.setPromptText("Ex. 06:30");boolean allowCustom=com.missanye.desktop.model.CelebrationPlanner.customAllowed(v.type.getValue().data(),v.plan.getValue().data());time.setDisable(!allowCustom);if(!allowCustom)time.clear();grid.addRow(row++,new Label(date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"))),box,time);choices.add(box);hours.add(time);}
-        var error=new Label();error.setId("slotValidation");error.setStyle("-fx-text-fill: #8a3325;");dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,grid,error));
+        for(var date:dates){var box=new ComboBox<Choice>();box.setMaxWidth(Double.MAX_VALUE);box.setMinWidth(0);var available=json.createArrayNode();planner.schedules(catalog.path("horaires"),date,v.type.getValue().data(),v.plan.getValue().data()).forEach(available::add);setChoices(box,available,"libelle");var time=new TextField(v.customTime.getText());time.setId("slotTime"+(row-1));time.setMinWidth(0);time.setPromptText("Ex. 06:30");time.setDisable(!allowCustom);if(!allowCustom)time.clear();grid.addRow(row,new Label(ScreenFormats.day(date)),box);if(allowCustom)grid.add(time,2,row);row++;choices.add(box);hours.add(time);}
+        var error=new Label();error.setId("slotValidation");error.getStyleClass().add("error-message");dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,grid,error));
         ArrayNode[] prepared={null};int[] current={0};dialog.getDialogPane().lookupButton(apply).addEventFilter(javafx.event.ActionEvent.ACTION,event->{
             try{var slots=json.createArrayNode();int i=0;for(var date:dates){current[0]=i;var slot=slots.addObject().put("date",date.toString());String time=hours.get(i).getText().trim();if(!time.isBlank()){if(!com.missanye.desktop.model.CelebrationPlanner.customAllowed(v.type.getValue().data(),v.plan.getValue().data()))throw new IllegalArgumentException("Heure personnalisée réservée aux demandes spéciales autorisées.");slot.put("heurePersonnalisee",parseTime(time).toString());}else slot.put("horairePublicId",required(choices.get(i),"Horaire du "+ScreenFormats.date(date.toString())));i++;}prepared[0]=slots;}
-            catch(Exception invalid){event.consume();String problem="Date du "+ScreenFormats.date(new ArrayList<>(dates).get(current[0]).toString())+" : "+invalid.getMessage();error.setText(problem);
+            catch(Exception invalid){event.consume();String problem=ScreenFormats.date(new ArrayList<>(dates).get(current[0]).toString())+" : "+ScreenFormats.lower(invalid.getMessage());error.setText(problem);
                 // L'en-tête reste visible même avec trente dates : l'erreur y est lisible et le champ fautif reçoit le curseur.
                 dialog.setHeaderText(problem);var field=hours.get(current[0]);if(!field.isDisabled()){if(!field.getStyleClass().contains("field-invalid"))field.getStyleClass().add("field-invalid");field.requestFocus();}
                 if(dialog.getDialogPane().getContent() instanceof ScrollPane scroll)scroll.setVvalue((double)current[0]/Math.max(1,dates.size()-1));}
         });dialog.setResultConverter(button->button==apply?prepared[0]:null);
         var result=dialog.showAndWait();if(result.isPresent()){configuredSlots=result.get();var first=configuredSlots.get(0);v.customTime.setText(first.path("heurePersonnalisee").asText());choose(v.schedule,first.path("horairePublicId").asText());v.slotsSummary.setText(slotCount());}
     }catch(Exception e){v.error(e.getMessage());}}
-    /** Dernière relecture avant finalisation : tout ce que le secrétariat a saisi, dans l'ordre utile. */
+    /** Dernière relecture : tout ce que le secrétariat a saisi, dans l'ordre utile. */
     private String recap(){
-        var data=formData();var request=RequestValidation.forSubmission(data);String email=request.path("emailFidele").asText();
-        String hours=configuredSlots!=null&&v.extraDates.getItems().size()>0?"":!v.customTime.getText().isBlank()?" à "+v.customTime.getText().trim():v.schedule.getValue()==null?"":" à "+ScreenFormats.time(v.schedule.getValue().data().path("heureCelebration").asText());
-        return "Fidèle : "+ScreenFormats.faithful(request)+"\nTéléphone : "+request.path("telFidele").asText()+(email.isBlank()?"":"\nE-mail : "+email)
-            +"\nCélébration : "+ScreenFormats.dates(request)+hours+"\nForfait : "+v.plan.getValue().label()+"\nPaiement : "+v.payment.getValue().label()+"\n\nIntention : "+request.path("intention").asText();
+        var request=RequestValidation.forSubmission(formData());String email=request.path("emailFidele").asText();
+        String hours=configuredSlots!=null&&v.extraDates.getItems().size()>0?"":!v.customTime.getText().isBlank()?" à "+ScreenFormats.hour(v.customTime.getText().trim()):v.schedule.getValue()==null?"":" à "+ScreenFormats.hour(v.schedule.getValue().data().path("heureCelebration").asText());
+        return request.path("intention").asText()+"\n\n"+ScreenFormats.faithful(request)+", "+request.path("telFidele").asText()+(email.isBlank()?"":", "+email)
+            +"\n"+(ScreenFormats.days(request).size()==1?ScreenFormats.longDay(ScreenFormats.days(request).get(0)):ScreenFormats.mass(request,catalog,true))+hours+"\n"+v.plan.getValue().data().path("nomForfait").asText()+", "+ScreenFormats.money(v.plan.getValue().data().path("montantForfait"));
     }
-    private record Finalized(Snapshot snapshot,String requestId){}
+    /** Une seule fenêtre : relire, puis dire si l'argent est reçu. Vide si la personne revient à la saisie. */
+    private Optional<Boolean> confirmRequest(int amount){
+        String sum=ScreenFormats.money(json.getNodeFactory().numberNode(amount));
+        if(!receivesCash())return confirm("Enregistrer cette demande ?",recap(),"Enregistrer la demande",false)?Optional.of(false):Optional.empty();
+        var received=new ButtonType("Oui, encaisser",ButtonBar.ButtonData.OK_DONE);var later=new ButtonType("Enregistrer sans encaisser",ButtonBar.ButtonData.NO);var back=new ButtonType("Revenir",ButtonBar.ButtonData.CANCEL_CLOSE);
+        var dialog=v.decorate(new Alert(Alert.AlertType.CONFIRMATION,recap(),received,later,back));dialog.setTitle("Vérifiez la demande");dialog.setHeaderText("Avez-vous reçu "+sum+" en espèces ?");dialog.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        var answer=dialog.showAndWait().orElse(back);return answer==received?Optional.of(true):answer==later?Optional.of(false):Optional.empty();
+    }
+    private record Finalized(Snapshot snapshot,String requestId,boolean cashed,String cashProblem){}
     private void finalizeForm(){try{
         v.showAction("formError",false);
         requirePermission("demand:edit");var data=formData();RequestValidation.forSubmission(data);String id=editing,context=parish();
-        if(correcting!=null)throw new IllegalArgumentException("Enregistrez d'abord le brouillon de correction.");
+        if(correcting!=null)throw new IllegalArgumentException("Gardez d’abord cette correction en brouillon.");
         int confirmedAmount=v.plan.getValue().data().path("montantForfait").decimalValue().intValueExact();
-        if(!confirm("Vérifiez la demande",recap(),"Finaliser la demande",false))return;
-        run(()->{var request=new LocalRequestService(store).finalizePayload(id,data,confirmedAmount);return new Finalized(snapshot(context),request.path("localRequestId").asText());},result->{display(result.snapshot());reset();v.tabs.getSelectionModel().select(1);v.resetDemandFilters();for(var row:v.demands.getItems())if(result.requestId().equals(row.data().path("localRequestId").asText())){v.demands.getSelectionModel().select(row);v.demands.scrollTo(row);break;}v.status.setText("Demande enregistrée. Vous pouvez poursuivre son traitement.");});
+        var answer=confirmRequest(confirmedAmount);if(answer.isEmpty())return;boolean cashNow=answer.get();
+        run(()->{
+            var service=new LocalRequestService(store);String request=service.finalizePayload(id,data,confirmedAmount).path("localRequestId").asText(),problem=null;
+            // La demande est déjà enregistrée : un encaissement refusé ne doit pas la faire saisir une seconde fois.
+            if(cashNow)try{service.receiveCash(request);}catch(Exception failure){problem=OperationErrors.message(failure);}
+            return new Finalized(snapshot(context),request,cashNow&&problem==null,problem);
+        },result->{
+            display(result.snapshot());reset();for(var row:v.demandRows)if(result.requestId().equals(row.data().path("localRequestId").asText())){v.showDemand(row.data());break;}
+            if(result.cashProblem()!=null)v.error("La demande est enregistrée, mais pas l’encaissement. "+result.cashProblem());
+            else v.status.setText(result.cashed()?"Demande enregistrée et encaissée. Vous pouvez imprimer le reçu.":"Demande enregistrée.");
+        });
     }catch(Exception failure){v.error(failure.getMessage());}}
     private void save(){saveDraft(null);}
     private void saveDraft(Runnable next){try{
         if(parishMode)requirePermission("demand:edit");
         parish();var data=formData();String id=editing,rejected=correcting,context=parish();
-        run(()->{if(rejected!=null)store.correctDraft(rejected,data);else store.draft(id,data);return snapshot(context);},s->{display(s);reset();v.tabs.getSelectionModel().select(2);v.status.setText("Brouillon enregistré. Vous pourrez le compléter avant de le transmettre.");if(next!=null)next.run();});
+        run(()->{if(rejected!=null)store.correctDraft(rejected,data);else store.draft(id,data);return snapshot(context);},s->{display(s);reset();v.tabs.getSelectionModel().select(2);v.status.setText("Brouillon gardé. Vous pourrez le terminer plus tard.");if(next!=null)next.run();});
     }catch(Exception e){v.error(e.getMessage());}}
     private JsonNode selected(TableView<Row> list){if(list.getSelectionModel().getSelectedItem()==null)throw new IllegalArgumentException("Sélectionnez une ligne.");return list.getSelectionModel().getSelectedItem().data();}
     private boolean confirm(String text){return confirm(null,text,"Confirmer",false);}
@@ -494,25 +548,25 @@ public final class WorkbenchController implements AutoCloseable {
     }
     /** Un bouton par décision : la demande est affichée, rien n'est présélectionné. */
     private Optional<String> decide(JsonNode demand){
-        var validate=new ButtonType("Valider la demande",ButtonBar.ButtonData.YES);var reject=new ButtonType("Rejeter la demande",ButtonBar.ButtonData.NO);var cancel=new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE);
-        var dialog=v.decorate(new Alert(Alert.AlertType.CONFIRMATION,ScreenFormats.card(demand),validate,reject,cancel));dialog.setTitle("Décision sur la demande");dialog.setHeaderText("Valider ou rejeter cette demande ?");dialog.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        var validate=new ButtonType("Accepter la demande",ButtonBar.ButtonData.YES);var reject=new ButtonType("Refuser la demande",ButtonBar.ButtonData.NO);var cancel=new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE);
+        var dialog=v.decorate(new Alert(Alert.AlertType.CONFIRMATION,ScreenFormats.summary(demand,catalog),validate,reject,cancel));dialog.setTitle("Répondre à la demande");dialog.setHeaderText("Accepter ou refuser cette demande ?");dialog.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         dialog.getDialogPane().lookupButton(validate).getStyleClass().add("primary-button");((Button)dialog.getDialogPane().lookupButton(validate)).setDefaultButton(false);dialog.getDialogPane().lookupButton(reject).getStyleClass().add("danger-button");
         for(var type:List.of(validate,reject))((Button)dialog.getDialogPane().lookupButton(type)).setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         var answer=dialog.showAndWait().orElse(cancel);return answer==validate?Optional.of("VALIDEE"):answer==reject?Optional.of("REJETEE"):Optional.empty();
     }
-    private void queue(){try{requirePermission("demand:edit");var selected=selected(v.outbox);RequestValidation.forSubmission(selected.path("payload"));String id=selected.path("id").asText(),parish=parish();JsonNode quote=json.missingNode();for(var candidate:catalog.path("forfaits").path(selected.path("payload").path("typeDemandePublicId").asText()))if(candidate.path("publicId").asText().equals(selected.path("payload").path("forfaitTarifPublicId").asText()))quote=candidate.path("montantForfait");if(!quote.isNumber())throw new IllegalArgumentException("Le forfait doit être actualisé avant la finalisation.");int confirmedAmount=quote.decimalValue().intValueExact();if(!confirm("Finaliser cette demande pour "+ScreenFormats.money(quote)+" ?"))return;run(()->{new LocalRequestService(store).finalizeDraft(id,confirmedAmount);return snapshot(parish);},s->{display(s);v.status.setText("Demande enregistrée.");});}catch(Exception e){v.error(e.getMessage());}}
+    private void queue(){try{requirePermission("demand:edit");var selected=selected(v.outbox);RequestValidation.forSubmission(selected.path("payload"));String id=selected.path("id").asText(),parish=parish();JsonNode quote=json.missingNode();for(var candidate:catalog.path("forfaits").path(selected.path("payload").path("typeDemandePublicId").asText()))if(candidate.path("publicId").asText().equals(selected.path("payload").path("forfaitTarifPublicId").asText()))quote=candidate.path("montantForfait");if(!quote.isNumber())throw new IllegalArgumentException("Le tarif doit être actualisé avant d’enregistrer cette demande.");int confirmedAmount=quote.decimalValue().intValueExact();if(!confirm("Enregistrer cette demande ?","Montant à payer : "+ScreenFormats.money(quote),"Enregistrer la demande",false))return;run(()->{new LocalRequestService(store).finalizeDraft(id,confirmedAmount);return snapshot(parish);},s->{display(s);v.status.setText("Demande enregistrée.");});}catch(Exception e){v.error(e.getMessage());}}
     private void returnToDraft(){try{
         var entry=selected(v.outbox);String id=entry.path("id").asText(),context=parish();
-        if(!confirm("Remettre cette demande en brouillon ? Elle ne sera plus envoyée tant que vous ne l’aurez pas finalisée de nouveau."))return;
-        run(()->{store.returnToDraft(id);return snapshot(context);},s->{display(s);v.status.setText("Demande remise en brouillon. Vous pouvez la modifier avant de la transmettre.");});
+        if(!confirm("Remettre cette demande en brouillon ?","Elle ne sera plus envoyée tant que vous ne l’aurez pas enregistrée de nouveau.","Remettre en brouillon",false))return;
+        run(()->{store.returnToDraft(id);return snapshot(context);},s->{display(s);v.status.setText("Demande remise en brouillon. Vous pouvez la modifier.");});
     }catch(Exception e){v.error(e.getMessage());}}
     private void retry(){try{
-        if(api==null)throw new IllegalArgumentException("Reconnectez-vous avant de retenter la transmission.");
+        if(api==null)throw new IllegalArgumentException("Une connexion est nécessaire pour réessayer l’envoi.");
         var selected=selected(v.outbox);String id=selected.path("id").asText(),context=parish();
-        if(!confirm("Réessayer l’envoi maintenant ? Rien ne sera enregistré en double."))return;
+        if(!confirm("Réessayer l’envoi maintenant ?","Rien ne sera enregistré en double.","Réessayer",false))return;
         run(()->{syncService().verifySession();store.retryBlocked(id);return snapshot(context);},this::display);
     }catch(Exception e){v.error(e.getMessage());}}
-    private void archive(){try{String id=selected(v.outbox).path("id").asText(),parish=parish();if(!confirm("Archiver cet élément ?","Il ne sera plus affiché dans l’activité.","Archiver",false))return;run(()->{store.archive(id);return snapshot(parish);},this::display);}catch(Exception e){v.error(e.getMessage());}}
+    private void archive(){try{String id=selected(v.outbox).path("id").asText(),parish=parish();if(!confirm("Retirer de la liste ?","Cette saisie n’a jamais été envoyée. Elle ne sera plus affichée.","Retirer",false))return;run(()->{store.archive(id);return snapshot(parish);},this::display);}catch(Exception e){v.error(e.getMessage());}}
     private void edit(){try{
         if(parishMode)requirePermission("demand:edit");
         var e=selected(v.outbox);String state=e.path("state").asText();
@@ -522,10 +576,10 @@ public final class WorkbenchController implements AutoCloseable {
     }catch(Exception e){v.error(e.getMessage());}}
     private void loadDraft(JsonNode e){
         String state=e.path("state").asText();var p=e.path("payload");
-        manualPlanChoice=true;loading=true;editing="DRAFT".equals(state)?e.path("id").asText():null;correcting="REJECTED".equals(state)?e.path("id").asText():null;choose(v.type,p.path("typeDemandePublicId").asText());fillPlans();choose(v.plan,p.path("forfaitTarifPublicId").asText());choose(v.schedule,p.path("horairePublicId").asText());choose(v.payment,p.path("typePaiementPublicId").asText());v.surname.setText(p.path("nomFidele").asText());v.firstname.setText(p.path("prenomFidele").asText());v.phone.setText(p.path("telFidele").asText());v.email.setText(p.path("emailFidele").asText());v.courier.setText(p.path("nomCoursier").asText());v.intention.setText(p.path("intention").asText());v.date.setValue(p.path("dateDebut").asText().isBlank()?null:LocalDate.parse(p.path("dateDebut").asText()));if(p.has("_invalidDateText"))v.date.getEditor().setText(p.path("_invalidDateText").asText());v.customTime.setText(p.path("_customTimeText").asText(p.path("heurePersonnalisee").asText("")));var extra=new ArrayList<String>();for(var d:p.path("datesCelebration"))if(!d.asText().equals(p.path("dateDebut").asText()))extra.add(d.asText());v.extraDates.getItems().setAll(extra.stream().map(LocalDate::parse).toList());configuredSlots=p.path("celebrationSlots").isArray()?(ArrayNode)p.path("celebrationSlots").deepCopy():null;v.slotsSummary.setText(configuredSlots==null?"":slotCount());v.tabs.getSelectionModel().select(0);loading=false;calendarChanged(false);cleanForm=formData();
+        manualPlanChoice=true;loading=true;editing="DRAFT".equals(state)?e.path("id").asText():null;correcting="REJECTED".equals(state)?e.path("id").asText():null;choose(v.type,p.path("typeDemandePublicId").asText());fillPlans();choose(v.plan,p.path("forfaitTarifPublicId").asText());choose(v.schedule,p.path("horairePublicId").asText());choose(v.payment,p.path("typePaiementPublicId").asText());v.surname.setText(p.path("nomFidele").asText());v.firstname.setText(p.path("prenomFidele").asText());v.phone.setText(p.path("telFidele").asText());v.email.setText(p.path("emailFidele").asText());v.courier.setText(p.path("nomCoursier").asText());v.intention.setText(p.path("intention").asText());v.date.setValue(p.path("dateDebut").asText().isBlank()?null:LocalDate.parse(p.path("dateDebut").asText()));if(p.has("_invalidDateText"))v.date.getEditor().setText(p.path("_invalidDateText").asText());v.customTime.setText(p.path("_customTimeText").asText(p.path("heurePersonnalisee").asText("")));var extra=new ArrayList<String>();for(var d:p.path("datesCelebration"))if(!d.asText().equals(p.path("dateDebut").asText()))extra.add(d.asText());v.extraDates.getItems().setAll(extra.stream().map(LocalDate::parse).toList());configuredSlots=p.path("celebrationSlots").isArray()?(ArrayNode)p.path("celebrationSlots").deepCopy():null;v.slotsSummary.setText(configuredSlots==null?"":slotCount());v.openOffer(v.plan.getSelectionModel().getSelectedIndex()>0||v.type.getSelectionModel().getSelectedIndex()>0);if(!v.email.getText().isBlank()||!v.courier.getText().isBlank())v.openMore(true);v.tabs.getSelectionModel().select(0);loading=false;price();calendarChanged(false);cleanForm=formData();
     }
     private void choose(ComboBox<Choice> box,String id){box.setValue(null);for(var c:box.getItems())if(c.id().equals(id)){box.setValue(c);break;}}
-    private void refresh(){if(api==null){if(reconnectPassword!=null)reconnect();return;}try{String parish=parish();run(()->{var sync=syncService();sync.catalogue(parish);sync.refresh(parish);return snapshot(parish);},s->{display(s);v.status.setText("Les données de votre paroisse sont à jour.");});}catch(Exception e){v.error(e.getMessage());}}
+    private void refresh(){if(api==null){if(reconnectPassword!=null)reconnect();return;}try{String parish=parish();run(()->{var sync=syncService();sync.catalogue(parish);sync.refresh(parish);return snapshot(parish);},s->{display(s);v.status.setText("Tout est à jour.");});}catch(Exception e){v.error(e.getMessage());}}
     private void synchronize(){synchronize(true);}
     private void synchronize(boolean force){
         if(api==null){if(reconnectPassword!=null)reconnect();return;}
@@ -536,44 +590,50 @@ public final class WorkbenchController implements AutoCloseable {
             var sync=new SyncService(expected,client,bound,()->!closed&&!isCancelled()&&epoch==authEpoch);String result=sync.synchronize();
             if(!isCancelled()&&epoch==authEpoch){var revision=dataRevision.check(client,context);if(force||revision.changed()||settingsRefreshing){sync.catalogue(context);sync.refresh(context);dataRevision.acknowledge(revision);}}return result;
         }};syncTask=task;
-        task.setOnSucceeded(event->{if(closed||store!=expected||epoch!=authEpoch)return;synchronizing=false;syncTask=null;transientFailures=0;automaticRetryAfter=0;if(settingsRefreshing){settingsRefreshing=false;dataMessage.setText("Les données de la paroisse sont à jour.");}controls();reloadView(taskGeneration);});
+        task.setOnSucceeded(event->{if(closed||store!=expected||epoch!=authEpoch)return;synchronizing=false;syncTask=null;transientFailures=0;automaticRetryAfter=0;if(settingsRefreshing){settingsRefreshing=false;dataMessage.setText("Tout est à jour.");}controls();reloadView(taskGeneration);});
         task.setOnFailed(event->{
             if(closed||store!=expected||epoch!=authEpoch)return;synchronizing=false;syncTask=null;Throwable failure=task.getException();if(settingsRefreshing){settingsRefreshing=false;dataMessage.setText(OperationErrors.message(failure));}
             if(failure instanceof SyncService.SessionMismatchException||(failure instanceof ApiClient.ApiException rejected&&rejected.status()==401)){client.clear();api=null;clearReconnect();}
             transientFailures=Math.min(transientFailures+1,6);automaticRetryAfter=System.currentTimeMillis()+Math.min(300000L,30000L*(1L<<transientFailures));if(!DeviceCredentials.unavailable(failure))v.status.setText(OperationErrors.message(failure));controls();reloadView(taskGeneration);
         });reconnector.submit(task);
     }
-    private void cash(){try{requirePermission("payment:manage");var demand=selected(v.demands);if("PAYE".equals(demand.path("statutPaiement").asText()))throw new IllegalArgumentException("Cette demande est déjà payée.");if(!confirm("Avez-vous reçu "+ScreenFormats.money(demand.path("montant"))+" en espèces ?",ScreenFormats.card(demand),"Oui, encaisser",false))return;String parish=parish();run(()->{if(demand.path("publicId").asText().startsWith("local:"))new LocalRequestService(store).receiveCash(demand.path("localRequestId").asText());else store.queueCash(demand);return snapshot(parish);},s->{display(s);v.status.setText("Encaissement enregistré. Le reçu est disponible.");});}catch(Exception e){v.error(e.getMessage());}}
+    private void cash(){try{requirePermission("payment:manage");var demand=selected(v.demands);if("PAYE".equals(demand.path("statutPaiement").asText()))throw new IllegalArgumentException("Cette demande est déjà payée.");if(!confirm("Avez-vous reçu "+ScreenFormats.money(demand.path("montant"))+" en espèces ?",ScreenFormats.summary(demand,catalog),"Oui, encaisser",false))return;String parish=parish();run(()->{if(demand.path("publicId").asText().startsWith("local:"))new LocalRequestService(store).receiveCash(demand.path("localRequestId").asText());else store.queueCash(demand);return snapshot(parish);},s->{display(s);v.status.setText("Paiement encaissé. Vous pouvez imprimer le reçu.");});}catch(Exception e){v.error(e.getMessage());}}
     private void recoverPassword(){
-        if(closed||busy)return;var dialog=v.decorate(new TextInputDialog(v.username.getText().contains("@")?v.username.getText():""));dialog.setTitle("Mot de passe oublié");dialog.setHeaderText("Recevoir un lien de réinitialisation");dialog.setContentText("Adresse e-mail du compte");var answer=dialog.showAndWait();if(answer.isEmpty())return;String email=answer.get().strip();if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")){v.error("Indiquez une adresse e-mail valide.");return;}
-        run(()->{var client=new ApiClient(apiBaseUrl);try{return client.post("auth/forgot-password",json.createObjectNode().put("email",email));}finally{client.clear();}},response->v.status.setText("Si un compte correspond à cette adresse, un lien de réinitialisation sera envoyé. Consultez votre messagerie."));
+        if(closed||busy)return;var dialog=v.decorate(new TextInputDialog(v.username.getText().contains("@")?v.username.getText():""));dialog.setTitle("Mot de passe oublié");dialog.setHeaderText("Recevoir un lien par e-mail");dialog.setContentText("E-mail de votre compte");var answer=dialog.showAndWait();if(answer.isEmpty())return;String email=answer.get().strip();if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")){v.error("Indiquez une adresse e-mail valide.");return;}
+        run(()->{var client=new ApiClient(apiBaseUrl);try{return client.post("auth/forgot-password",json.createObjectNode().put("email",email));}finally{client.clear();}},response->v.status.setText("Si un compte existe avec cet e-mail, un lien vient d’être envoyé. Regardez votre messagerie."));
     }
-    private void settings(){settings(null);}
-    private static Label heading(String text){var label=new Label(text);label.getStyleClass().add("field-label");return label;}
-    private void settings(String initialModule){
+    private static Label heading(String text){return com.missanye.desktop.view.Ui.text(text,"field-label");}
+    /** Ce qui concerne ce poste seulement ; les réglages de la paroisse sont dans le menu. */
+    private void settings(){
         if(session==null||store==null||v.parish.getValue()==null)return;
-        var settingsChanged=new java.util.concurrent.atomic.AtomicBoolean();
-        var dialog=v.decorateWorkspace(new Dialog<Void>(),1160);boolean section=initialModule!=null;dialog.setTitle(section?switch(initialModule){case "celebrations","programme"->"Calendrier paroissial";case "types","prices"->"Types et forfaits";case "team","choirs"->"Équipe et chorales";case "profile"->"Mon profil";default->"Trésorerie et factures";}:"Paramètres");dialog.getDialogPane().setId("settingsDialog");dialog.setHeaderText(null);dialog.getDialogPane().getButtonTypes().add(new ButtonType("Fermer",ButtonBar.ButtonData.CANCEL_CLOSE));
-        String role=ScreenFormats.role(session.path("user").path("role").asText(""));var identity=new Label((deployment==null?(v.parish.getValue()==null?"Votre paroisse":v.parish.getValue().label()):deployment.parishName())+"\n"+session.path("user").path("username").asText("")+(role.isBlank()?"":" · "+role));identity.setWrapText(true);
-        var refresh=new Button("Actualiser les données maintenant");refresh.setOnAction(e->{settingsRefreshing=true;dataMessage.setText("Actualisation en cours…");if(api==null)reconnect();else synchronize();});var info=new Label("Les horaires, forfaits et demandes sont actualisés automatiquement lorsque le service est accessible. Votre saisie en cours est conservée.");info.setWrapText(true);
-        var version=new Label("Missanye Desktop · version "+com.missanye.desktop.service.UpdateService.currentVersion());var check=new Button("Rechercher une mise à jour");check.setOnAction(e->checkUpdates(true));updateMessage.setWrapText(true);
-        updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);
-        dataMessage.setWrapText(true);
-        var box=new javafx.scene.layout.VBox(14,identity,new Separator(),heading("Données de la paroisse"),info,refresh,dataMessage,new Separator(),version,check,updateMessage,updateDownload);box.setPrefWidth(490);
-        var service=new com.missanye.desktop.admin.ParishAdministration(api,store,v.parish.getValue().id(),session);var expected=store;long epoch=authEpoch;
-        var administration=new com.missanye.desktop.admin.AdministrationPane(service,v,()->!closed&&store==expected&&authEpoch==epoch,()->{settingsChanged.set(true);dataMessage.setText("Travail enregistré. Vérification des opérations à transmettre…");if(api!=null)synchronize(false);},()->{clearReconnect();try{if(deviceCredentials!=null)deviceCredentials.revoke(apiBaseUrl,session.path("user").path("username").asText());}catch(Exception ignored){}if(api!=null)api.clear();api=null;dataMessage.setText("Mot de passe modifié. Déconnectez-vous puis reconnectez-vous avec le nouveau mot de passe.");v.status.setText(dataMessage.getText());Platform.runLater(dialog::close);},initialModule);
-        updateDownload.setOnAction(e->{if(administration.mayClose())upgrade();});
-        var applicationScroll=new ScrollPane(box);applicationScroll.setFitToWidth(true);applicationScroll.getStyleClass().add("dialog-scroll");var tabs=new TabPane(new Tab("Paroisse",administration),new Tab("Application et mises à jour",applicationScroll));tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);if(section){tabs.getTabs().clear();dialog.getDialogPane().setContent(administration);}else dialog.getDialogPane().setContent(tabs);
-        dialog.setOnCloseRequest(event->{if(!administration.mayClose())event.consume();});
-        var settingsSync=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(10),event->{if(!closed&&store==expected&&authEpoch==epoch&&!busy){service.connection(api);if(api!=null)synchronize(false);else if(reconnectPassword!=null)reconnect();}}));settingsSync.setCycleCount(javafx.animation.Animation.INDEFINITE);settingsSync.play();
-        try{dialog.showAndWait();}finally{settingsSync.stop();administration.close();box.getChildren().removeAll(updateMessage,updateDownload,dataMessage);if(settingsChanged.get()&&api!=null&&!busy)refresh();else controls();}
-
+        var dialog=v.decorate(new Dialog<Void>(),520);dialog.setTitle("Cet ordinateur");dialog.setHeaderText("Cet ordinateur");dialog.getDialogPane().setId("settingsDialog");dialog.getDialogPane().getButtonTypes().add(new ButtonType("Fermer",ButtonBar.ButtonData.CANCEL_CLOSE));
+        var refresh=new Button("Actualiser maintenant");refresh.setDisable(api==null&&reconnectPassword==null);refresh.setOnAction(e->{settingsRefreshing=true;dataMessage.setText("Actualisation en cours…");if(api==null)reconnect();else synchronize();});
+        var check=new Button("Chercher une mise à jour");check.setOnAction(e->checkUpdates(true));updateDownload.setOnAction(e->upgrade());updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);
+        for(var label:List.of(dataMessage,updateMessage)){label.setWrapText(true);if(!label.getStyleClass().contains("muted"))label.getStyleClass().add("muted");}updateMessage.managedProperty().bind(updateMessage.textProperty().isNotEmpty());
+        var box=new javafx.scene.layout.VBox(24,new javafx.scene.layout.VBox(8,heading("Informations de la paroisse"),dataMessage,refresh),
+            new javafx.scene.layout.VBox(8,heading("Missanye, version "+com.missanye.desktop.service.UpdateService.currentVersion()),updateMessage,updateDownload,check));dialog.getDialogPane().setContent(box);
+        try{dialog.showAndWait();}finally{updateMessage.managedProperty().unbind();for(var part:box.getChildren())((javafx.scene.layout.VBox)part).getChildren().removeAll(updateMessage,updateDownload,dataMessage);}
+    }
+    /** Ouvre une rubrique du menu dans la fenêtre principale. */
+    private void openSection(com.missanye.desktop.admin.ParishModules.Entry entry,LocalDate day){
+        if(session==null||store==null||busy||v.parish.getValue()==null)return;if(administration!=null){if(entry.button().equals(v.section())||!administration.mayClose())return;closeSection();}
+        var expected=store;long epoch=authEpoch;administrationChanged=false;administrationService=new com.missanye.desktop.admin.ParishAdministration(api,store,v.parish.getValue().id(),session);
+        administration=new com.missanye.desktop.admin.AdministrationPane(administrationService,v,()->!closed&&store==expected&&authEpoch==epoch,()->{administrationChanged=true;if(api!=null)synchronize(false);},this::passwordChanged,entry.modules(),day);
+        v.showSection(administration,entry.title(),entry.button(),administration.refreshButton());
+    }
+    private void passwordChanged(){
+        clearReconnect();try{if(deviceCredentials!=null)deviceCredentials.revoke(apiBaseUrl,session.path("user").path("username").asText());}catch(Exception ignored){}
+        if(api!=null)api.clear();api=null;v.status.setText("Mot de passe modifié. Déconnectez-vous puis reconnectez-vous avec le nouveau.");Platform.runLater(()->{v.clearSection();controls();});
+    }
+    private void closeSection(){
+        if(administration==null)return;administration.close();administration=null;administrationService=null;v.clearSection();
+        if(administrationChanged&&!closed&&store!=null&&api!=null){settingsRefreshing=true;synchronize();}administrationChanged=false;
     }
     private void checkUpdates(boolean explicit){
         if((!explicit&&Boolean.getBoolean("missanye.disableAutomaticUpdateChecks"))||closed||checkingUpdates||(!explicit&&System.currentTimeMillis()<nextUpdateCheckAt))return;
-        checkingUpdates=true;nextUpdateCheckAt=System.currentTimeMillis()+3600000;if(explicit)updateMessage.setText("Vérification des versions publiées…");
+        checkingUpdates=true;nextUpdateCheckAt=System.currentTimeMillis()+3600000;if(explicit)updateMessage.setText("Recherche en cours…");
         var task=new Task<java.util.Optional<com.missanye.desktop.service.UpdateService.Release>>(){protected java.util.Optional<com.missanye.desktop.service.UpdateService.Release> call()throws Exception{return new com.missanye.desktop.service.UpdateService().check();}};
-        task.setOnSucceeded(e->{if(closed)return;checkingUpdates=false;latestRelease=task.getValue().orElse(null);updateMessage.setText(latestRelease==null?"Aucune version publiée plus récente n'est disponible.":"La version "+latestRelease.version()+" est disponible.");updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);v.setUpdateAvailable(latestRelease!=null);offerUpdate();});
+        task.setOnSucceeded(e->{if(closed)return;checkingUpdates=false;latestRelease=task.getValue().orElse(null);updateMessage.setText(latestRelease==null?"Vous avez la dernière version.":"La version "+latestRelease.version()+" est disponible.");updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);v.setUpdateAvailable(latestRelease!=null);offerUpdate();});
         task.setOnFailed(e->{checkingUpdates=false;nextUpdateCheckAt=System.currentTimeMillis()+300000;if(!closed&&explicit)updateMessage.setText("Impossible de vérifier les versions pour le moment. Vous pouvez continuer à travailler.");});updater.submit(task);
     }
     private void offerUpdate(){
@@ -582,8 +642,8 @@ public final class WorkbenchController implements AutoCloseable {
         var install=new ButtonType("Installer maintenant",ButtonBar.ButtonData.OK_DONE);
         var later=new ButtonType("Plus tard",ButtonBar.ButtonData.CANCEL_CLOSE);
         var notice=v.decorate(new Alert(Alert.AlertType.INFORMATION,
-            "Une nouvelle version de Missanye Desktop est disponible. Le téléchargement sera vérifié avant l’installation. Votre travail en cours sera protégé et Windows demandera les droits administrateur.",install,later));
-        notice.setTitle("Mise à jour disponible");notice.setHeaderText("Missanye Desktop "+release.version());notice.getDialogPane().setId("automaticUpdateDialog");((Button)notice.getDialogPane().lookupButton(install)).setMinWidth(170);
+            "Une nouvelle version est prête. Votre travail est gardé. Windows demandera l’accord d’un administrateur.",install,later));
+        notice.setTitle("Mise à jour disponible");notice.setHeaderText("Installer Missanye "+release.version()+" ?");notice.getDialogPane().setId("automaticUpdateDialog");((Button)notice.getDialogPane().lookupButton(install)).setMinWidth(170);
         if(notice.showAndWait().orElse(later)==install)upgrade();
     }
     private void upgrade(){
@@ -593,11 +653,11 @@ public final class WorkbenchController implements AutoCloseable {
             var release=latestRelease;checkingUpdates=true;updateDownload.setDisable(true);updateMessage.setText("Téléchargement et vérification de la version "+release.version()+"… Vous pouvez continuer à travailler.");v.status.setText(updateMessage.getText());
             var task=new Task<java.nio.file.Path>(){protected java.nio.file.Path call()throws Exception{return new com.missanye.desktop.service.UpdateService().prepare(release,file.toAbsolutePath().getParent().resolve("updates"));}};
             task.setOnSucceeded(event->{checkingUpdates=false;updateDownload.setDisable(false);if(closed)return;
-                updateMessage.setText("Mise à jour vérifiée. Prête à installer. Fermez les fenêtres de dialogue pour poursuivre l’installation.");v.status.setText(updateMessage.getText());
+                updateMessage.setText("Mise à jour vérifiée. Fermez cette fenêtre pour l’installer.");v.status.setText(updateMessage.getText());
                 // Recheck pending work: the user may have edited while the download was running.
                 pendingInstaller=task.getValue();installDownloadedUpdate();
             });
-            task.setOnFailed(event->{checkingUpdates=false;updateDownload.setDisable(false);if(!closed){updateMessage.setText("La mise à jour n’a pas pu être téléchargée ou vérifiée. Réessayez depuis Paramètres → Application et mises à jour. Votre version reste utilisable.");v.decorate(new Alert(Alert.AlertType.ERROR,updateMessage.getText(),ButtonType.OK)).showAndWait();}});updater.submit(task);
+            task.setOnFailed(event->{checkingUpdates=false;updateDownload.setDisable(false);if(!closed){updateMessage.setText("La mise à jour n’a pas pu être téléchargée ou vérifiée. Réessayez depuis Réglages, « Cet ordinateur ». Vous pouvez continuer à travailler.");v.decorate(new Alert(Alert.AlertType.ERROR,updateMessage.getText(),ButtonType.OK)).showAndWait();}});updater.submit(task);
         });
     }
     private void installDownloadedUpdate(){
@@ -607,28 +667,29 @@ public final class WorkbenchController implements AutoCloseable {
     }
     private void copyDemand(String field){try{
         var demand=selected(v.demands);String value=switch(field){case "code"->ScreenFormats.reference(demand);case "phone"->demand.path("telFidele").asText("");default->ScreenFormats.details(demand);};
-        if(value.isBlank())throw new IllegalArgumentException("Aucune information à copier.");var content=new javafx.scene.input.ClipboardContent();content.putString(value);javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);v.clearError();v.status.setText("Copié dans le presse-papiers.");
+        if(value.isBlank())throw new IllegalArgumentException("Aucune information à copier.");var content=new javafx.scene.input.ClipboardContent();content.putString(value);javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);v.clearError();v.status.setText("Copié.");
     }catch(Exception invalid){v.error(invalid.getMessage());}}
+    private static String count(int number,String word){return number+" "+word+(number>1?"s":"");}
     private record SheetSelection(LocalDate date,boolean includeUnpaid,List<LocalTime> hours){}
-    private void printIntention(){try{
-        requirePermission("demand:read");String parish=parish();var dialog=v.decorate(new Dialog<SheetSelection>());dialog.setTitle("Feuille d’intentions");dialog.setHeaderText("Intentions du jour regroupées par heure de messe");dialog.getDialogPane().setId("celebrationSheetDialog");
-        var date=new DatePicker(LocalDate.now(java.time.ZoneId.of("Africa/Lome")));var include=new CheckBox("Inclure les intentions validées non payées");var hours=new ListView<com.missanye.printing.CelebrationSheetPdf.Mass>();hours.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);hours.setPrefHeight(170);hours.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(com.missanye.printing.CelebrationSheetPdf.Mass mass,boolean empty){super.updateItem(mass,empty);setText(empty||mass==null?null:mass.label()+" · "+mass.intentions().size()+" intention(s)");}});
-        var summary=new Label();summary.setWrapText(true);var note=new Label("Sans sélection d’heure, toute la journée sera imprimée. Ctrl+clic permet de sélectionner plusieurs messes.");note.setWrapText(true);
-        var print=new ButtonType("Préparer l’impression",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,print);
-        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());hours.getItems().setAll(groups);summary.setText(groups.stream().mapToInt(g->g.intentions().size()).sum()+" intention(s) · "+groups.size()+" messe(s)");dialog.getDialogPane().lookupButton(print).setDisable(groups.isEmpty());};
-        date.valueProperty().addListener((o,old,value)->refresh.run());include.selectedProperty().addListener((o,old,value)->refresh.run());dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,new Label("Date de célébration"),date,include,new Label("Messes à imprimer"),hours,note,summary));refresh.run();
+    private void printIntention(LocalDate day){try{
+        requirePermission("demand:read");String parish=parish();var dialog=v.decorate(new Dialog<SheetSelection>());dialog.setTitle("Imprimer les intentions");dialog.setHeaderText("Imprimer les intentions");dialog.getDialogPane().setId("celebrationSheetDialog");
+        var date=new DatePicker(day==null?LocalDate.now(java.time.ZoneId.of("Africa/Lome")):day);var include=new CheckBox("Ajouter les demandes pas encore payées");var hours=new ListView<com.missanye.printing.CelebrationSheetPdf.Mass>();hours.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);hours.setPrefHeight(170);hours.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(com.missanye.printing.CelebrationSheetPdf.Mass mass,boolean empty){super.updateItem(mass,empty);setText(empty||mass==null?null:mass.label()+" : "+count(mass.intentions().size(),"intention"));}});
+        var summary=new Label();summary.setWrapText(true);var note=new Label("Sans choix, toutes les messes du jour sont imprimées. Ctrl+clic pour en choisir plusieurs.");note.setWrapText(true);note.getStyleClass().add("muted");
+        var print=new ButtonType("Préparer la feuille",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,print);
+        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());hours.getItems().setAll(groups);summary.setText(groups.isEmpty()?"Aucune intention à lire ce jour-là.":count(groups.stream().mapToInt(g->g.intentions().size()).sum(),"intention")+" en "+count(groups.size(),"messe"));dialog.getDialogPane().lookupButton(print).setDisable(groups.isEmpty());};
+        date.valueProperty().addListener((o,old,value)->refresh.run());include.selectedProperty().addListener((o,old,value)->refresh.run());dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,heading("Quel jour ?"),date,include,heading("Quelles messes ?"),hours,note,summary));refresh.run();
         dialog.setResultConverter(button->button==print?new SheetSelection(date.getValue(),include.isSelected(),hours.getSelectionModel().getSelectedItems().stream().map(com.missanye.printing.CelebrationSheetPdf.Mass::time).filter(java.util.Objects::nonNull).toList()):null);var selection=dialog.showAndWait();if(selection.isEmpty())return;var chosen=selection.get();
-        var chooser=new FileChooser();chooser.setTitle("Imprimer / exporter la feuille d’intentions");chooser.setInitialFileName("feuille-intentions-"+chosen.date()+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
-        run(()->{ReceiptExporter.write(target.toPath(),new LocalRequestService(store).celebrationSheet(parish,chosen.date(),chosen.includeUnpaid(),chosen.hours()));return true;},done->{if(host!=null)host.showDocument(target.toURI().toString());v.status.setText("Feuille d’intentions prête à imprimer dans votre lecteur PDF.");});
+        var chooser=new FileChooser();chooser.setTitle("Où garder la feuille d’intentions ?");chooser.setInitialFileName("feuille-intentions-"+chosen.date()+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
+        run(()->{ReceiptExporter.write(target.toPath(),new LocalRequestService(store).celebrationSheet(parish,chosen.date(),chosen.includeUnpaid(),chosen.hours()));return true;},done->{if(host!=null)host.showDocument(target.toURI().toString());v.status.setText("La feuille est ouverte. Vous pouvez l’imprimer.");});
     }catch(Exception invalid){v.error(invalid.getMessage());}}
     private void receipt(){try{
         if(!hasPermission("invoice:read")&&!hasPermission("receipt:manage"))throw new IllegalArgumentException("Vous ne disposez pas des droits pour éditer un reçu.");
         var demand=selected(v.demands);String code=demand.path("localReference").asText(demand.path("codeSuivie").asText());if(code.isBlank())throw new IllegalArgumentException("Code de suivi absent");
-        var chooser=new FileChooser();chooser.setTitle("Exporter le reçu");chooser.setInitialFileName("recu-"+code.replaceAll("[^A-Za-z0-9_-]","_")+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
+        var chooser=new FileChooser();chooser.setTitle("Où garder le reçu ?");chooser.setInitialFileName("recu-"+code.replaceAll("[^A-Za-z0-9_-]","_")+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
         run(()->{
             byte[] document=new LocalRequestService(store).receiptFor(demand);
             ReceiptExporter.write(target.toPath(),document);return true;
-        },exported->{if(host!=null)host.showDocument(target.toURI().toString());v.status.setText("Reçu prêt à imprimer.");});
+        },exported->{if(host!=null)host.showDocument(target.toURI().toString());v.status.setText("Le reçu est ouvert. Vous pouvez l’imprimer.");});
     }catch(Exception failure){v.error(failure.getMessage());}}
     private void checkout(){try{var d=selected(v.demands);if(api==null)throw new IllegalArgumentException("Une connexion est nécessaire pour effectuer un paiement en ligne.");String code=d.path("codeSuivie").asText();if(!confirm("Préparer le paiement en ligne de "+code+" ? Le prestataire affichera le montant avec ses frais."))return;run(()->api.post("paiements/checkout/"+java.net.URLEncoder.encode(code,java.nio.charset.StandardCharsets.UTF_8),json.createObjectNode()),result->{String url=result.path("paymentUrl").asText();if(!url.isBlank()){var uri=java.net.URI.create(url);if(!"https".equals(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null){v.status.setText("Le lien de paiement ne peut pas être ouvert. Contactez votre administrateur.");return;}if(host!=null)host.showDocument(url);v.status.setText("Paiement ouvert dans le navigateur. Cliquez ensuite sur Vérifier le paiement.");}else v.status.setText(result.path("message").asText("Pas d'URL de paiement disponible."));});}catch(Exception e){v.error(e.getMessage());}}
     private void reconcile(){try{String code=selected(v.demands).path("codeSuivie").asText();run(()->api.post("paiements/reconcile/"+java.net.URLEncoder.encode(code,java.nio.charset.StandardCharsets.UTF_8),json.createObjectNode()),r->{v.status.setText("État vérifié : "+ScreenFormats.state(r.path("statutPaiement").asText()));refresh();});}catch(Exception e){v.error(e.getMessage());}}
@@ -658,5 +719,5 @@ public final class WorkbenchController implements AutoCloseable {
         transientFailures=Math.min(transientFailures+1,6);automaticRetryAfter=System.currentTimeMillis()+Math.min(300000L,30000L*(1L<<transientFailures));
         if(!DeviceCredentials.unavailable(failure))v.status.setText(OperationErrors.message(failure));controls();
     }
-    @Override public void close(){closed=true;cancelReconnect();clearReconnect();reconnector.shutdownNow();updater.shutdownNow();readinessDelay.stop();timer.shutdownNow();worker.shutdownNow();if(api!=null)api.clear();if(!busy&&store!=null)store.close();}
+    @Override public void close(){closed=true;if(administration!=null)administration.close();cancelReconnect();clearReconnect();reconnector.shutdownNow();updater.shutdownNow();readinessDelay.stop();timer.shutdownNow();worker.shutdownNow();if(api!=null)api.clear();if(!busy&&store!=null)store.close();}
 }

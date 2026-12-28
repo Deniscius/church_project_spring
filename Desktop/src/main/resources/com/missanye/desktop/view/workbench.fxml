@@ -1,62 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.shape.SVGPath?>
 <?import javafx.scene.image.*?>
 <BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" styleClass="workbench" stylesheets="@desktop.css">
-  <top>
-    <HBox fx:id="appHeader" spacing="18" alignment="CENTER_LEFT" styleClass="app-header">
-      <VBox spacing="4" HBox.hgrow="ALWAYS"><Label fx:id="headerParish" text="ESPACE PAROISSIAL" styleClass="eyebrow"/><Label fx:id="pageTitle" text="Tableau de bord" styleClass="section-title"/></VBox>
-      <Label fx:id="session" text="Coffre verrouillé" maxWidth="320" minWidth="0" wrapText="true" minHeight="-Infinity" styleClass="session-label"/>
-      <HBox fx:id="headerTools" alignment="CENTER"/>
-      <Button fx:id="lock" text="Déconnexion" disable="true" styleClass="secondary-button"/>
-    </HBox>
-  </top>
   <left>
-    <ScrollPane fx:id="sidebarContainer" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" prefWidth="244" minWidth="76" styleClass="sidebar-scroll">
-      <content><VBox fx:id="sidebar" spacing="4" styleClass="sidebar" minHeight="-Infinity">
-        <HBox spacing="10" alignment="CENTER_LEFT"><StackPane maxWidth="44" minWidth="44" styleClass="brand-logo"><ImageView fitWidth="32" fitHeight="32" preserveRatio="true"><image><Image url="@../branding/missanye.png"/></image></ImageView></StackPane>
-        <Label fx:id="sidebarBrand" text="MISSANYE" styleClass="sidebar-brand"/></HBox>
+    <VBox fx:id="sidebarContainer" prefWidth="232" minWidth="232" maxWidth="232" styleClass="sidebar">
+      <HBox spacing="10" alignment="CENTER_LEFT" styleClass="sidebar-brand">
+        <ImageView fitWidth="38" fitHeight="38" preserveRatio="true" smooth="true"><image><Image url="@../branding/missanye.png" requestedWidth="152" requestedHeight="152" smooth="true"/></image></ImageView>
+        <VBox minWidth="0" HBox.hgrow="ALWAYS"><Label text="Missanye" styleClass="brand-name"/><Label fx:id="headerParish" styleClass="muted"/></VBox>
+      </HBox>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="0" VBox.vgrow="ALWAYS" styleClass="plain-scroll"><content><VBox spacing="2" styleClass="nav-list">
+        <Button fx:id="navHome" text="Aujourd’hui" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navDemands" text="Demandes" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navCelebrations" text="Intentions à lire" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navPayments" text="Paiements" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navActivity" text="Brouillons et envois" maxWidth="Infinity" styleClass="nav-button"/>
         <Separator/>
-        <Button fx:id="navHome" text="Tableau de bord" maxWidth="Infinity" styleClass="nav-button" accessibleText="Tableau de bord"><graphic><SVGPath content="M2 10 L10 3 L18 10 M5 9 V18 H15 V9 M8 18 V12 H12 V18" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navRequest" text="Nouvelle demande" maxWidth="Infinity" styleClass="nav-button" accessibleText="Nouvelle demande"><graphic><SVGPath content="M4 2 H13 L17 6 V19 H4 Z M8 11 H13 M10.5 8.5 V13.5" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navDemands" text="Demandes et paiements" maxWidth="Infinity" styleClass="nav-button" accessibleText="Demandes et paiements"><graphic><SVGPath content="M3 4 H17 V18 H3 Z M3 8 H17 M7 4 V18 M10 12 H14 M10 15 H14" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navActivity" text="Activité paroissiale" maxWidth="Infinity" styleClass="nav-button" accessibleText="Activité paroissiale"><graphic><SVGPath content="M3 10 A7 7 0 1 1 5 16 M3 4 V10 H9 M10 6 V11 L14 13" styleClass="nav-icon"/></graphic></Button>
-        <Label fx:id="sidebarManage" text="GESTION" styleClass="sidebar-caption"/>
-        <Button fx:id="navCalendar" text="Calendrier paroissial" maxWidth="Infinity" styleClass="nav-button" accessibleText="Calendrier paroissial"><graphic><SVGPath content="M3 4 H17 V18 H3 Z M3 8 H17 M7 2 V6 M13 2 V6" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navCatalog" text="Types et forfaits" maxWidth="Infinity" styleClass="nav-button" accessibleText="Types et forfaits"><graphic><SVGPath content="M3 3 H17 V18 H3 Z M6 7 H14 M6 11 H14 M6 15 H11" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navTreasury" text="Trésorerie et factures" maxWidth="Infinity" styleClass="nav-button" accessibleText="Trésorerie et factures"><graphic><SVGPath content="M2 7 L10 2 L18 7 Z M4 9 V16 M10 9 V16 M16 9 V16 M2 18 H18" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="navTeam" text="Équipe et chorales" maxWidth="Infinity" styleClass="nav-button" accessibleText="Équipe et chorales"><graphic><SVGPath content="M6 8 A3 3 0 1 1 6 2 A3 3 0 1 1 6 8 M2 18 V14 A4 4 0 0 1 10 14 V18 M14 4 H18 M16 2 V8" styleClass="nav-icon"/></graphic></Button>
-        <Label fx:id="sidebarAccount" text="COMPTE" styleClass="sidebar-caption"/>
-        <Button fx:id="navProfile" text="Mon profil" maxWidth="Infinity" styleClass="nav-button" accessibleText="Mon profil"><graphic><SVGPath content="M10 9 A4 4 0 1 1 10 1 A4 4 0 1 1 10 9 M3 19 V16 A7 7 0 0 1 17 16 V19" styleClass="nav-icon"/></graphic></Button>
-        <Button fx:id="settings" text="Paramètres" maxWidth="Infinity" styleClass="nav-button" accessibleText="Paramètres"><graphic><SVGPath content="M10 2 V5 M10 15 V18 M2 10 H5 M15 10 H18 M4 4 L6 6 M14 14 L16 16 M4 16 L6 14 M14 6 L16 4 M13 10 A3 3 0 1 1 7 10 A3 3 0 1 1 13 10" styleClass="nav-icon"/></graphic></Button>
-      </VBox></content>
-    </ScrollPane>
+        <Button fx:id="groupAccounts" text="Comptes et quêtes" maxWidth="Infinity" contentDisplay="RIGHT" styleClass="nav-button,nav-group"/>
+        <VBox fx:id="groupAccountsItems" spacing="2" visible="false" managed="false" styleClass="nav-items">
+        <Button fx:id="navTreasury" text="Trésorerie" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navCollections" text="Quêtes et recettes" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navInvoices" text="Factures" maxWidth="Infinity" styleClass="nav-button"/>
+        </VBox>
+        <Button fx:id="groupLife" text="Vie de la paroisse" maxWidth="Infinity" contentDisplay="RIGHT" styleClass="nav-button,nav-group"/>
+        <VBox fx:id="groupLifeItems" spacing="2" visible="false" managed="false" styleClass="nav-items">
+        <Button fx:id="navLiturgy" text="Équipes liturgiques" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navPastoral" text="Vie pastorale" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navChoirs" text="Chorales" maxWidth="Infinity" styleClass="nav-button"/>
+        </VBox>
+        <Button fx:id="groupSettings" text="Réglages" maxWidth="Infinity" contentDisplay="RIGHT" styleClass="nav-button,nav-group"/>
+        <VBox fx:id="groupSettingsItems" spacing="2" visible="false" managed="false" styleClass="nav-items">
+        <Button fx:id="navCalendar" text="Horaires" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navCatalog" text="Messes et tarifs" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navReceipt" text="Reçu" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navTeam" text="Équipe" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="navArchives" text="Demandes archivées" maxWidth="Infinity" styleClass="nav-button"/>
+        <Button fx:id="settings" text="Cet ordinateur" maxWidth="Infinity" styleClass="nav-button"/>
+        </VBox>
+      </VBox></content></ScrollPane>
+      <VBox spacing="4" styleClass="sidebar-account">
+        <Label fx:id="session" text="Coffre verrouillé" wrapText="true" minHeight="-Infinity" styleClass="session-label"/>
+        <FlowPane hgap="14"><Button fx:id="navProfile" text="Mon profil" styleClass="link-button"/><Button fx:id="lock" text="Se déconnecter" disable="true" styleClass="link-button"/></FlowPane>
+      </VBox>
+    </VBox>
   </left>
   <center>
-    <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="workspace-scroll"><content>
-    <VBox fx:id="workspace" spacing="18" disable="true" styleClass="workspace-body">
-      <VBox fx:id="toolbar" spacing="12" styleClass="toolbar">
-        <FlowPane hgap="10" vgap="10">
-          <Label text="Paroisse" styleClass="field-label"/>
-          <Label fx:id="parishIdentity" visible="false" managed="false" styleClass="field-label" wrapText="true" minHeight="-Infinity" maxWidth="280"/>
-          <ComboBox fx:id="parish" prefWidth="240" minWidth="160"/>
-          <Button fx:id="refresh" text="Actualiser" styleClass="secondary-button"/>
-          <Button fx:id="sync" text="Transmettre les opérations" styleClass="primary-button"/>
-          <CheckBox fx:id="auto" text="Envoi automatique" selected="true"/>
-        </FlowPane>
-      </VBox>
-      <TabPane fx:id="tabs" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="navigation-pages">
-        <tabs><Tab text="Nouvelle demande"/><Tab text="Demandes et paiements"/><Tab text="Activité paroissiale"/><Tab text="Tableau de bord"/></tabs>
-      </TabPane>
-    </VBox>
-    </content></ScrollPane>
+    <BorderPane fx:id="workspaceContainer">
+      <center><StackPane alignment="TOP_LEFT" minHeight="0" styleClass="workspace-holder">
+        <VBox fx:id="workspace" spacing="14" minHeight="0" maxWidth="1120" disable="true" styleClass="workspace-body">
+          <HBox fx:id="pageHeader" spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="pageTitle" text="Aujourd’hui" wrapText="true" minHeight="-Infinity" styleClass="page-title"/><Region HBox.hgrow="ALWAYS"/>
+            <HBox fx:id="sectionTools" alignment="CENTER"/>
+            <Button fx:id="refresh" text="Actualiser" minWidth="-Infinity" styleClass="link-button"/>
+            <Button fx:id="printIntention" text="Imprimer les intentions" minWidth="-Infinity" styleClass="secondary-button"/>
+            <Button fx:id="homeRequest" text="Nouvelle demande" minWidth="-Infinity" styleClass="primary-button"/>
+          </HBox>
+          <FlowPane fx:id="toolbar" hgap="10" vgap="8" alignment="CENTER_LEFT">
+            <Label text="Paroisse"/><ComboBox fx:id="parish" prefWidth="240" minWidth="160"/>
+            <Button fx:id="sync" text="Envoyer maintenant" styleClass="secondary-button"/><CheckBox fx:id="auto" text="Envoi automatique" selected="true"/>
+          </FlowPane>
+          <TabPane fx:id="tabs" tabClosingPolicy="UNAVAILABLE" minHeight="0" VBox.vgrow="ALWAYS" styleClass="navigation-pages">
+            <tabs><Tab text="Nouvelle demande"/><Tab text="Demandes"/><Tab text="Brouillons et envois"/><Tab text="Aujourd’hui"/><Tab text="Rubrique"/></tabs>
+          </TabPane>
+        </VBox>
+      </StackPane></center>
+      <bottom>
+        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="status-bar">
+          <ProgressIndicator fx:id="busyIndicator" prefWidth="16" prefHeight="16" maxWidth="16" maxHeight="16" visible="false" managed="false"/>
+          <Label fx:id="status" text="Connectez-vous pour ouvrir votre paroisse." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        </HBox>
+      </bottom>
+    </BorderPane>
   </center>
-  <bottom>
-    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="status-bar">
-      <ProgressIndicator fx:id="busyIndicator" prefWidth="18" prefHeight="18" maxWidth="18" maxHeight="18" visible="false" managed="false"/>
-      <Label fx:id="status" text="Connectez-vous pour accéder à votre espace paroissial." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-    </HBox>
-  </bottom>
 </BorderPane>

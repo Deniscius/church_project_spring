@@ -13,7 +13,7 @@ async function blobLooksLikePdf(blob) {
 function humanizeReceiptError(err) {
   const raw = err instanceof Error ? err.message : String(err || '');
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
-    return 'Impossible de récupérer le reçu depuis l’API. Vérifiez la connexion et la configuration CORS de Render.';
+    return 'Impossible de récupérer le reçu. Vérifiez votre connexion, puis réessayez.';
   }
   return raw || 'Impossible de charger le reçu.';
 }
@@ -80,7 +80,7 @@ export default function ReceiptPreviewButton({
         { signal: controller.signal }
       );
       if (!(await blobLooksLikePdf(blob))) {
-        throw new Error('L’API n’a pas renvoyé un fichier PDF valide.');
+        throw new Error('Le fichier du reçu est illisible. Réessayez dans un instant.');
       }
       if (!controller.signal.aborted) setPdfBlob(blob);
     } catch (err) {

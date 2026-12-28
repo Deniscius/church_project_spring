@@ -6,13 +6,11 @@ import com.eyram.dev.church_project_spring.business.entities.Paroisse;
 import com.eyram.dev.church_project_spring.business.entities.ParoisseAbonnement;
 import com.eyram.dev.church_project_spring.business.entities.PlanSaas;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseAbonnementRepository;
-import com.eyram.dev.church_project_spring.business.repositories.ParoisseAccessRepository;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
-import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.PlanSaasService;
 import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.business.service.payment.saspay.SasPayClient;
 import com.eyram.dev.church_project_spring.business.service.payment.saspay.SasPayCheckoutStore;
 import com.eyram.dev.church_project_spring.business.service.tenant.TenantCatalogBootstrapService;
@@ -41,9 +39,7 @@ class SubscriptionBillingServicePricingTest {
     @Mock private PlanSaasService planSaasService;
     @Mock private TenantCatalogBootstrapService tenantCatalogBootstrapService;
     @Mock private TenantAccessService tenantAccessService;
-    @Mock private ProfessionalEmailService professionalEmailService;
-    @Mock private ParoisseAccessRepository paroisseAccessRepository;
-    @Mock private UserRepository userRepository;
+    @Mock private EmailAddressService emailAddressService;
     @Mock private TransactionTemplate transactionTemplate;
     @Mock private CacheManager cacheManager;
     @Mock private AdministrativeAuditService administrativeAuditService;
@@ -62,9 +58,7 @@ class SubscriptionBillingServicePricingTest {
                 planSaasService,
                 tenantCatalogBootstrapService,
                 tenantAccessService,
-                professionalEmailService,
-                paroisseAccessRepository,
-                userRepository,
+                emailAddressService,
                 transactionTemplate,
                 cacheManager,
                 administrativeAuditService

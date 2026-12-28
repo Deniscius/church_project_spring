@@ -14,12 +14,17 @@ import org.springframework.web.bind.annotation.*;
 @RestController @RequiredArgsConstructor @RequestMapping("/paroisses/{parishId}/pastorale")
 public class PastoralController {
     private final PastoralService service;
+    private final com.eyram.dev.church_project_spring.business.service.email.EmailAddressService emails;
     @GetMapping public ResponseEntity<Map<String,Object>> snapshot(@PathVariable UUID parishId,
         @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
         @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to){
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.snapshot(parishId,from,to));
     }
-    @PostMapping("/operations") public Saved command(@PathVariable UUID parishId,@Valid @RequestBody Command command){return service.command(parishId,command);}
+    @PostMapping("/operations") public Saved command(@PathVariable UUID parishId,@Valid @RequestBody Command command){
+        // Vérifiée à la saisie en ligne ; une reprise hors connexion ne passe pas par ici.
+        if(command.values()!=null)emails.requireReachable(command.values().path("email").asText(null));
+        return service.command(parishId,command);
+    }
     @PostMapping(value="/import/apercu",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> preview(@PathVariable UUID parishId,@RequestParam("file") org.springframework.web.multipart.MultipartFile file)throws java.io.IOException{
         if(file.getSize()>2_000_000)throw new com.eyram.dev.church_project_spring.shared.BusinessRuleException("Choisissez un DOCX de 2 Mo maximum.");

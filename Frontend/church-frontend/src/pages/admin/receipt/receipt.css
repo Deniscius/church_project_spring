@@ -1,0 +1,8 @@
+.receipt-head { display: flex; align-items: center; gap: 20px; margin: 12px 0 18px; border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.receipt-head img, .receipt-nologo { width: 76px; height: 76px; flex: none; object-fit: contain; }
+.receipt-nologo { display: grid; place-items: center; border-radius: 8px; background: var(--tint); color: var(--muted); font-size: 0.9375rem; text-align: center; }
+.receipt-head p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.receipt-head strong, .receipt-head small { display: block; }
+.receipt-head strong { font-size: 1.25rem; }
+.receipt-head small { color: var(--muted); font-size: 1rem; }
+.btn:has(input:focus-visible) { outline: 3px solid var(--primary); outline-offset: 3px; }

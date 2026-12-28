@@ -12,6 +12,8 @@ public record DemandeParoisseStatsResponse(
         /** Demandes non payées dont la 1ère célébration est dans les 3 jours. */
         long impayeesProchesCelebration,
         /** Aperçu borné aux 5 demandes les plus urgentes ; total dans impayeesProchesCelebration. */
-        List<DemandeResponse> impayeesProches
+        List<DemandeResponse> impayeesProches,
+        /** Taille de la liste « À traiter » : réponses attendues et messes proches impayées. */
+        long aTraiter
 ) {
 }

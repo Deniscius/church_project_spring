@@ -26,6 +26,7 @@ export const ROUTES = {
   DASHBOARD: '/admin/dashboard',
   DAILY_PROGRAMME: '/admin/programmations/:date',
   REQUESTS: '/admin/demandes',
+  REQUEST_CREATE: '/admin/demandes/nouvelle',
   REQUEST_DETAILS: '/admin/demandes/:id',
   REQUEST_EDIT: '/admin/demandes/:id/modifier',
   CELEBRATION_SHEET: '/admin/feuille-intentions',
@@ -51,9 +52,13 @@ export const ROUTES = {
   PROFILE: '/admin/profil',
 
   // Plateforme (super admin / comptable)
+  PLATFORM_HOME: '/admin/plateforme',
   PARISH_INSCRIPTIONS: '/admin/inscriptions-paroisse',
+  PARISH_INSCRIPTION: '/admin/inscriptions-paroisse/:id',
   SUBSCRIPTIONS: '/admin/abonnements',
   SAAS_PRICING: '/admin/tarification-saas',
+  /** Part de la plateforme sur les demandes payées en ligne. */
+  EARNINGS: '/admin/gains',
   REVERSEMENTS: '/admin/reversements',
   CATALOGUE_MODELE: '/admin/catalogue-modele',
   /** Audit global des demandes (toutes paroisses, y compris archivées). */
@@ -63,10 +68,13 @@ export const ROUTES = {
   MONITORING: '/admin/suivi-technique',
   PARISHES: '/admin/paroisses',
   PARISH_CREATE: '/admin/paroisses/nouvelle',
+  PARISH_DETAILS: '/admin/paroisses/:id',
   PARISH_EDIT: '/admin/paroisses/:id/modifier',
   USERS: '/admin/utilisateurs',
   USER_CREATE: '/admin/utilisateurs/nouveau',
   USER_EDIT: '/admin/utilisateurs/:id/modifier',
+  USER_NOMINATE: '/admin/utilisateurs/:id/nomination',
+  /** Ancienne adresse : les accès se lisent dans Utilisateurs et sur la fiche de chaque paroisse. */
   PARISH_ACCESS: '/admin/acces-paroisses',
   DEANERIES: '/admin/doyennes',
   PAYMENT_TYPES: '/admin/types-paiement',

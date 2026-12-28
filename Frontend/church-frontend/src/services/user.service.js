@@ -72,6 +72,16 @@ export const userService = {
       { auth: true }
     ),
 
+  /** Nomme la personne dans une autre paroisse ; l'ancien accès s'arrête aussitôt (plateforme). */
+  nominate: (userId, { paroisseId, role }) =>
+    apiClient(`${API_BASE}/${userId}/nomination`, { method: 'POST', body: JSON.stringify({ paroisseId, role }) }, { auth: true }),
+
+  /** Paroisses où la personne a servi, la plus récente d'abord (plateforme). */
+  getAffectations: (userId) => apiClient(`${API_BASE}/${userId}/affectations`, {}, { auth: true }),
+
+  /** Personnes qui ont quitté la paroisse. */
+  getFormerMembers: (paroisseId) => apiClient(`${API_BASE}/paroisse/${paroisseId}/anciens`, {}, { auth: true }),
+
   /**
    * Récupère les paroisses d'un utilisateur
    * GET /admin/users/{userId}/paroisses
@@ -100,6 +110,10 @@ export const profileService = {
       { method: 'PUT', body: JSON.stringify({ nom, prenom, email, telephone }) },
       { auth: true }
     ),
+
+  /** Envoie un code à la nouvelle adresse, puis l’enregistre quand le code est recopié. */
+  sendEmailCode: (email) => apiClient(`${PROFILE_BASE}/email`, { method: 'POST', body: JSON.stringify({ email }) }, { auth: true }),
+  confirmEmail: (code) => apiClient(`${PROFILE_BASE}/email/confirm`, { method: 'POST', body: JSON.stringify({ code }) }, { auth: true }),
 
   changePassword: ({ currentPassword, newPassword }) =>
     apiClient(

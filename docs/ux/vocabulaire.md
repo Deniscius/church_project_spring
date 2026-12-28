@@ -11,17 +11,18 @@ Vouvoiement partout. Phrases courtes, voix active, un mot par notion. Écrire co
 | code OTP | « code à 6 chiffres reçu par e-mail » |
 | tenant | paroisse |
 | SaaS, plan SaaS, pipeline | abonnement, formule, étapes d'inscription |
-| Dashboard | Tableau de bord |
+| Dashboard, tableau de bord | Aujourd’hui |
 | Liste paginée des demandes | (supprimer) |
 | Mode de paiement, sans contexte | « Comment voulez-vous payer ? » |
-| Sous-total hors frais SasPay | « Avant frais de paiement » + une phrase d'explication |
+| Total débité, frais SasPay compris | « Total à payer », ou « … F CFA, frais compris » |
+| Sous-total quand les frais SasPay sont inconnus (carte) | « Total avant frais bancaires » + une phrase d'explication |
 | Erreur, Champ invalide | ce qui ne va pas et comment le corriger |
 
 Les termes d'Église (intention, triduum, neuvaine, trentaine) sont justes : les garder, avec une explication courte (« Neuvaine : 9 messes »). `getForfaitDureeLabel` ne donne que le nom.
 
 ## Statuts
 
-Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. `AppBadge` traduit les codes connus ; pour un paiement, passer `label={paymentStatusLabel(…)}`, car `EN_ATTENTE` y signifie « Paiement en cours ».
+Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. Pour un paiement, utiliser `paymentStatusLabel(…)`, car `EN_ATTENTE` y signifie « Paiement en cours ».
 
 | Code | Paiement | Demande et validation |
 |---|---|---|

@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" spacing="14" styleClass="content-card">
-  <VBox spacing="14">
-    <VBox spacing="5"><Label text="Activité paroissiale" styleClass="section-title"/><Label text="Vos brouillons et le suivi de tout ce qui a été enregistré sur ce poste." wrapText="true" minHeight="-Infinity" styleClass="muted"/></VBox>
-    <ComboBox fx:id="queueFilter" prefWidth="230" maxWidth="320"/>
+<?import com.missanye.desktop.view.PillBar?>
+<HBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" spacing="28" minHeight="0">
+  <VBox fx:id="activityList" spacing="12" minWidth="0" minHeight="0" HBox.hgrow="ALWAYS">
+    <Label text="Ce que vous enregistrez part tout seul dès que la connexion le permet." wrapText="true" minHeight="-Infinity" styleClass="muted"/>
+    <PillBar fx:id="queueFilter"/>
+    <TableView fx:id="outbox" minHeight="120" VBox.vgrow="ALWAYS" styleClass="row-table">
+      <columns><TableColumn fx:id="activityKind" minWidth="170" text="Enregistrement" prefWidth="330"/><TableColumn fx:id="activityDate" minWidth="100" text="Date" prefWidth="120"/><TableColumn fx:id="activityState" minWidth="130" text="État" prefWidth="150"/></columns>
+      <placeholder><VBox alignment="TOP_LEFT" styleClass="empty"><Label text="Rien ici pour le moment." styleClass="muted"/></VBox></placeholder>
+    </TableView>
   </VBox>
-  <TableView fx:id="outbox" minHeight="120" prefHeight="240" VBox.vgrow="ALWAYS" styleClass="data-table">
-    <columns>
-      <TableColumn fx:id="activityDate" minWidth="100" text="Date" prefWidth="110"/>
-      <TableColumn fx:id="activityKind" minWidth="100" text="Opération" prefWidth="180"/>
-      <TableColumn fx:id="activityReference" minWidth="125" text="Référence" prefWidth="165"/>
-      <TableColumn fx:id="activityIntention" minWidth="100" text="Intention / demande" prefWidth="250"/>
-      <TableColumn fx:id="activityState" minWidth="100" text="État" prefWidth="125"/>
-    </columns>
-    <placeholder><VBox alignment="CENTER" spacing="8"><Label text="Rien à afficher ici" styleClass="empty-title"/><Label text="Les brouillons et opérations correspondant à ce choix apparaîtront ici." styleClass="muted"/></VBox></placeholder>
-  </TableView>
-  <Label fx:id="queueDetail" maxWidth="Infinity" minHeight="-Infinity" text="Sélectionnez une opération pour consulter son état." wrapText="true" styleClass="selection-panel"/>
-  <FlowPane fx:id="activityActions" hgap="8" vgap="8"><Button fx:id="queue" text="Finaliser la demande" styleClass="primary-button"/><Button fx:id="edit" text="Modifier le brouillon"/><Button fx:id="returnToDraft" text="Revenir au brouillon"/><Button fx:id="retry" text="Réessayer l’envoi"/><Button fx:id="archive" text="Archiver"/></FlowPane>
-</VBox>
+  <VBox fx:id="activityDetail" spacing="8" minHeight="0">
+    <Button fx:id="activityBack" text="Brouillons et envois" styleClass="back-button"/>
+    <ScrollPane fitToWidth="true" minHeight="0" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="plain-scroll"><content><VBox fx:id="activityActions" spacing="16" styleClass="detail">
+      <Label fx:id="activityTitle" wrapText="true" minHeight="-Infinity" styleClass="section-title"/>
+      <VBox spacing="10" styleClass="next-step"><Label fx:id="queueDetail" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/><Button fx:id="queue" text="Enregistrer la demande" maxWidth="Infinity" styleClass="primary-button"/><Button fx:id="edit" text="Continuer la saisie" maxWidth="Infinity" styleClass="secondary-button"/><Button fx:id="retry" text="Réessayer l’envoi" maxWidth="Infinity" styleClass="primary-button"/></VBox>
+      <GridPane fx:id="activityFacts"/>
+      <FlowPane hgap="16" vgap="4"><Button fx:id="returnToDraft" text="Remettre en brouillon" styleClass="link-button"/><Button fx:id="archive" text="Retirer de la liste" styleClass="link-button"/></FlowPane>
+    </VBox></content></ScrollPane>
+  </VBox>
+</HBox>

@@ -34,6 +34,15 @@ public interface ParoisseAccessRepository extends JpaRepository<ParoisseAccess, 
 
     Optional<ParoisseAccess> findByUserAndParoisseAndStatusDelFalse(User user, Paroisse paroisse);
 
+    /** Accès fermés compris : le parcours d'une personne, du plus récent au plus ancien. */
+    @EntityGraph(attributePaths = {"user", "paroisse"})
+    @Query("SELECT a FROM ParoisseAccess a WHERE a.user = :user ORDER BY a.id DESC")
+    List<ParoisseAccess> findHistoryByUser(@Param("user") User user);
+
+    @EntityGraph(attributePaths = {"user", "paroisse"})
+    @Query("SELECT a FROM ParoisseAccess a WHERE a.paroisse = :paroisse ORDER BY a.id DESC")
+    List<ParoisseAccess> findHistoryByParoisse(@Param("paroisse") Paroisse paroisse);
+
     boolean existsByUserAndParoisseAndStatusDelFalse(User user, Paroisse paroisse);
 
     boolean existsByUserAndParoisseAndActiveTrueAndStatusDelFalse(User user, Paroisse paroisse);

@@ -27,6 +27,8 @@ import java.util.UUID;
 @Transactional
 public class ForfaitTarifServiceImpl implements ForfaitTarifService {
 
+    private static final String NATURE_TAKEN = "Cette demande a déjà un tarif pour ce genre de messe. Modifiez-le.";
+
     private final ForfaitTarifRepository forfaitTarifRepository;
     private final TypeDemandeRepository typeDemandeRepository;
     private final ForfaitTarifMapper forfaitTarifMapper;
@@ -41,12 +43,17 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
 
         String codeForfait = resolveCreateCode(request, typeDemande);
         if (forfaitTarifRepository.existsByCodeForfaitAndStatusDelFalse(codeForfait)) {
-            throw new AlreadyExistException("Un forfait avec ce code existe déjà");
+            throw new AlreadyExistException("Un tarif avec ce code existe déjà");
         }
 
         if (forfaitTarifRepository.existsByNomForfaitIgnoreCaseAndTypeDemandeAndStatusDelFalse(
                 request.nomForfait(), typeDemande)) {
-            throw new AlreadyExistException("Un forfait avec ce nom existe déjà pour ce type de demande");
+            throw new AlreadyExistException("Un tarif avec ce nom existe déjà pour cette demande");
+        }
+
+        if (forfaitTarifRepository.existsByTypeDemandeAndNatureForfaitAndStatusDelFalse(
+                typeDemande, request.natureForfait())) {
+            throw new AlreadyExistException(NATURE_TAKEN);
         }
 
         validateJoursCelebration(typeDemande, request.joursCelebrationAutorises());
@@ -66,7 +73,7 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
     public ForfaitTarifResponse update(UUID publicId, ForfaitTarifRequest request) {
 
         ForfaitTarif existingForfaitTarif = forfaitTarifRepository.findByPublicIdAndStatusDelFalse(publicId)
-                .orElseThrow(() -> new ResourceNotFoundException("Forfait tarif introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable"));
         tenantAccessService.checkParoisseAccess(existingForfaitTarif.getTypeDemande().getParoisse());
 
         TypeDemande typeDemande = typeDemandeRepository.findByPublicIdAndStatusDelFalse(request.typeDemandePublicId())
@@ -76,7 +83,7 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
         String nextCode = resolveUpdateCode(existingForfaitTarif, request.codeForfait());
         if (!existingForfaitTarif.getCodeForfait().equals(nextCode)
                 && forfaitTarifRepository.existsByCodeForfaitAndStatusDelFalse(nextCode)) {
-            throw new AlreadyExistException("Un forfait avec ce code existe déjà");
+            throw new AlreadyExistException("Un tarif avec ce code existe déjà");
         }
 
         boolean changed =
@@ -85,7 +92,12 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
 
         if (changed && forfaitTarifRepository.existsByNomForfaitIgnoreCaseAndTypeDemandeAndStatusDelFalse(
                 request.nomForfait(), typeDemande)) {
-            throw new AlreadyExistException("Un forfait avec ce nom existe déjà pour ce type de demande");
+            throw new AlreadyExistException("Un tarif avec ce nom existe déjà pour cette demande");
+        }
+
+        if (forfaitTarifRepository.existsByTypeDemandeAndNatureForfaitAndStatusDelFalseAndPublicIdNot(
+                typeDemande, request.natureForfait(), publicId)) {
+            throw new AlreadyExistException(NATURE_TAKEN);
         }
 
         validateJoursCelebration(typeDemande, request.joursCelebrationAutorises());
@@ -104,7 +116,7 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
     @Override
     public ForfaitTarifResponse getByPublicId(UUID publicId) {
         ForfaitTarif forfaitTarif = forfaitTarifRepository.findByPublicIdAndStatusDelFalse(publicId)
-                .orElseThrow(() -> new ResourceNotFoundException("Forfait tarif introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable"));
         tenantAccessService.checkParoisseAccess(forfaitTarif.getTypeDemande().getParoisse());
 
         return forfaitTarifMapper.modelToDtoWithMeta(forfaitTarif);
@@ -144,7 +156,7 @@ public class ForfaitTarifServiceImpl implements ForfaitTarifService {
     @Override
     public void deleteByPublicId(UUID publicId) {
         ForfaitTarif forfaitTarif = forfaitTarifRepository.findByPublicIdAndStatusDelFalse(publicId)
-                .orElseThrow(() -> new ResourceNotFoundException("Forfait tarif introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable"));
         tenantAccessService.checkParoisseAccess(forfaitTarif.getTypeDemande().getParoisse());
 
         forfaitTarif.setStatusDel(true);

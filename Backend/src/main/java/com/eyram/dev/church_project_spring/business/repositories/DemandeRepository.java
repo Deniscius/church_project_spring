@@ -23,6 +23,12 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
     @EntityGraph(attributePaths = {"paroisse", "typeDemande", "forfaitTarif", "horaire", "user", "typePaiement"})
     List<Demande> findByParoisseAndPublicIdInAndStatusDelFalse(Paroisse paroisse, Collection<UUID> publicIds);
 
+    /** Actives et archivées : l'appelant a déjà vérifié le droit de lire les archives. */
+    @EntityGraph(attributePaths = {
+            "paroisse", "typeDemande", "forfaitTarif", "horaire", "user", "typePaiement"
+    })
+    List<Demande> findByParoisseAndPublicIdIn(Paroisse paroisse, Collection<UUID> publicIds);
+
     Optional<Demande> findByPublicIdAndStatusDelFalse(UUID publicId);
 
     @Query("select d.publicId from Demande d where d.statusDel=false and (d.codeSuivie=:code or exists(select r.reference from DesktopTrackingReference r where r.demandePublicId=d.publicId and r.reference=:code))")
@@ -177,6 +183,13 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
             WHERE d.statusDel = false
             """)
     List<Demande> findAllActiveWithAssociations();
+
+    /** Audit plateforme : les demandes d'une page de recherche, archives comprises. */
+    @EntityGraph(attributePaths = {
+            "paroisse", "typeDemande", "forfaitTarif", "horaire", "user", "typePaiement"
+    })
+    @Query("SELECT d FROM Demande d WHERE d.publicId IN :publicIds")
+    List<Demande> findForPlatformAudit(@Param("publicIds") Collection<UUID> publicIds);
 
     /** Audit plateforme : toutes les demandes (actives + soft-supprimées). */
     @EntityGraph(attributePaths = {

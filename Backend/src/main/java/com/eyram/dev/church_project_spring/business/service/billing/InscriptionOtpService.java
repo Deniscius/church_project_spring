@@ -3,12 +3,14 @@ package com.eyram.dev.church_project_spring.business.service.billing;
 import com.eyram.dev.church_project_spring.business.DTO.response.InscriptionOtpVerifyResponse;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseInscriptionRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.SlugService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.business.utils.BusinessCodeGenerator;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.MailException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -35,7 +37,8 @@ public class InscriptionOtpService {
     private static final int MAX_ATTEMPTS = 5;
 
     private final AppMailService mailService;
-    private final ProfessionalEmailService professionalEmailService;
+    private final SlugService slugService;
+    private final EmailAddressService emailAddressService;
     private final UserRepository userRepository;
     private final ParoisseInscriptionRepository inscriptionRepository;
     private final SecureRandom random = new SecureRandom();
@@ -44,11 +47,12 @@ public class InscriptionOtpService {
     private final ConcurrentHashMap<String, ProofEntry> proofs = new ConcurrentHashMap<>();
 
     public Map<String, Object> sendOtp(String emailRaw) {
-        String email = normalizeEmail(emailRaw);
+        String email = emailAddressService.requireReachable(normalizeEmail(emailRaw));
         String code = String.format("%06d", random.nextInt(1_000_000));
         otps.put(email, new OtpEntry(code, Instant.now().plusSeconds(OTP_TTL_SECONDS), 0));
 
-        mailService.sendText(
+        try {
+            mailService.sendText(
                 email,
                 "Code de vérification — Missanye",
                 """
@@ -60,7 +64,11 @@ public class InscriptionOtpService {
 
                         — Missanye · www.missanye.com
                         """.formatted(code)
-        );
+            );
+        } catch (MailException ex) {
+            otps.remove(email);
+            throw new BusinessRuleException("Le code n'a pas pu partir. Vérifiez l'adresse, puis réessayez.");
+        }
 
         return Map.of(
                 "email", email,
@@ -92,6 +100,11 @@ public class InscriptionOtpService {
             throw new BusinessRuleException("Code incorrect.");
         }
         otps.remove(email);
+        // Dit seulement à qui a prouvé que l'adresse est la sienne.
+        if (emailAddressService.isTaken(email, null)) {
+            throw new BusinessRuleException(
+                    "Cette adresse a déjà un compte Missanye. Connectez-vous, ou utilisez une autre adresse.");
+        }
 
         String username = uniqueUsername(prenom, nom, nomParoisse);
         String password = generatePassword();
@@ -119,7 +132,7 @@ public class InscriptionOtpService {
                         Mot de passe temporaire : %s
 
                         Ce mot de passe n'apparaît que dans cet e-mail (jamais dans l'application web).
-                        Conservez-le précieusement. Après validation de votre dossier et activation de l'abonnement, vous pourrez aussi vous connecter avec votre e-mail professionnel paroisse (généré automatiquement).
+                        Conservez-le précieusement. Après validation de votre dossier et activation de l'abonnement, vous vous connecterez avec cet identifiant ou avec cette adresse e-mail.
 
                         — Missanye · www.missanye.com
                         """.formatted(
@@ -214,13 +227,13 @@ public class InscriptionOtpService {
      */
     private String uniqueUsername(String prenom, String nom, String nomParoisse) {
         String parishSlug = StringUtils.hasText(nomParoisse)
-                ? professionalEmailService.slugify(nomParoisse)
+                ? slugService.slugify(nomParoisse)
                 : "";
         String initials = StringUtils.hasText(nomParoisse)
                 ? BusinessCodeGenerator.parishInitials(nomParoisse).toLowerCase(Locale.ROOT)
                 : "";
-        String prenomSlug = professionalEmailService.slugify(prenom);
-        String nomSlug = professionalEmailService.slugify(nom);
+        String prenomSlug = slugService.slugify(prenom);
+        String nomSlug = slugService.slugify(nom);
 
         String base;
         if (StringUtils.hasText(parishSlug) && !"paroisse".equals(parishSlug)) {

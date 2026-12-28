@@ -33,16 +33,15 @@ export function badgeLabel(status) {
 
 /**
  * Cycle de vie commercial d'une paroisse, aligné sur l'enum StatutTenant du
- * backend. « Annuaire » désigne les paroisses du diocèse importées sans
- * démarche commerciale : elles ne sont pas en attente, elles sont à démarcher.
+ * backend. « Sans abonnement » : paroisse du diocèse connue de l’annuaire, pas encore inscrite.
  */
 export const TENANT_STATUS_LABELS = {
-  PROSPECT: 'Annuaire',
-  EN_ATTENTE_PAIEMENT: 'En attente de paiement',
+  PROSPECT: 'Sans abonnement',
+  EN_ATTENTE_PAIEMENT: 'Paiement attendu',
   ACTIVE: 'Abonnée',
-  EN_TOLERANCE: 'Échéance dépassée',
-  SUSPENDUE: 'Suspendue',
-  RESILIEE: 'Résiliée',
+  EN_TOLERANCE: 'Abonnement fini',
+  SUSPENDUE: 'Accès fermé',
+  RESILIEE: 'Abonnement arrêté',
 };
 
 export function tenantStatusLabel(statut) {

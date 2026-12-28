@@ -19,12 +19,14 @@ import com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutValidationEnum;
+import com.eyram.dev.church_project_spring.business.enums.VueDemandesEnum;
 import com.eyram.dev.church_project_spring.business.config.CacheConfig;
 import com.eyram.dev.church_project_spring.business.service.cache.ParishResponseCache;
 import com.eyram.dev.church_project_spring.business.config.DemandePaymentProperties;
 import com.eyram.dev.church_project_spring.business.mappers.DemandeMapper;
 import com.eyram.dev.church_project_spring.business.repositories.*;
 import com.eyram.dev.church_project_spring.business.repositories.projection.DemandeParoisseStatsProjection;
+import com.eyram.dev.church_project_spring.business.security.Permission;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.DemandePaymentEligibilityService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
@@ -106,6 +108,7 @@ public class DemandeServiceImpl implements DemandeService {
     private final DetailsPaiementRepository detailsPaiementRepository;
     private final DemandeDateRepository demandeDateRepository;
     private final DashboardUnpaidRepository dashboardUnpaidRepository;
+    private final DemandeListeRepository demandeListeRepository;
     private final TenantAccessService tenantAccessService;
     private final DemandeSchedulingPolicy demandeSchedulingPolicy;
     private final DemandePaymentEligibilityService demandePaymentEligibilityService;
@@ -177,6 +180,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         TypePaiement typePaiement = typePaiementRepository.findByPublicIdAndStatusDelFalse(request.typePaiementPublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Type de paiement introuvable"));
+        requireCashAtParish(typePaiement, paroisse);
 
         String intention = IntentionTextUtils.requireValid(request.intention());
 
@@ -448,6 +452,7 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         User validator = tenantAccessService.getCurrentUser();
+        boolean nouvelleReponse = demande.getStatutValidation() != request.statut();
         demande.setStatutValidation(request.statut());
         demande.setStatutDemande(
                 request.statut() == StatutValidationEnum.VALIDEE
@@ -458,6 +463,9 @@ public class DemandeServiceImpl implements DemandeService {
 
         Demande saved = demandeRepository.save(demande);
         auditDemand("DEMAND_VALIDATION_UPDATED", saved);
+        if (nouvelleReponse) {
+            sendAnswerEmail(saved);
+        }
         return buildDemandeResponse(saved);
     }
 
@@ -528,7 +536,7 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted) {
+    public PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted, String recherche) {
         if (!tenantAccessService.isGlobalUser()) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Réservé à l’équipe plateforme (comptable / super admin)"
@@ -540,6 +548,12 @@ public class DemandeServiceImpl implements DemandeService {
 
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
+        if (org.springframework.util.StringUtils.hasText(recherche)) {
+            PageResponse<UUID> ids = demandeListeRepository.findPlatform(recherche, includeDeleted, safePage, safeSize);
+            return PageResponse.of(
+                    dansLOrdre(ids.content(), demandeRepository::findForPlatformAudit),
+                    safePage, safeSize, ids.totalElements());
+        }
         PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Demande> demandePage = includeDeleted
                 ? demandeRepository.findAllForPlatformAudit(pageable)
@@ -615,6 +629,42 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<DemandeResponse> getListe(
+            UUID paroissePublicId, DemandeListeRepository.Filtre filtre, int page, int size) {
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
+        tenantAccessService.checkParoisseAccess(paroisse);
+        if (filtre.vue() == VueDemandesEnum.ARCHIVEES) {
+            tenantAccessService.requireIncludeDeletedDemandes();
+        }
+
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        PageResponse<UUID> ids = demandeListeRepository.find(
+                paroisse.getId(), filtre, LocalDateTime.now(clock), limiteRappelImpaye(), safePage, safeSize);
+        return PageResponse.of(
+                dansLOrdre(ids.content(), publicIds -> demandeRepository.findByParoisseAndPublicIdIn(paroisse, publicIds)),
+                safePage, safeSize, ids.totalElements());
+    }
+
+    /** Charge les demandes d'une page et garde l'ordre choisi par la base. */
+    private List<DemandeResponse> dansLOrdre(
+            List<UUID> ids, java.util.function.Function<List<UUID>, List<Demande>> lecture) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, DemandeResponse> parId = buildDemandeResponses(lecture.apply(ids))
+                .stream().collect(Collectors.toMap(DemandeResponse::publicId, demande -> demande));
+        return ids.stream().map(parId::get).filter(Objects::nonNull).toList();
+    }
+
+    private LocalDateTime limiteRappelImpaye() {
+        return LocalDateTime.now(clock)
+                .plusDays(Math.max(1, demandePaymentProperties.getUnpaidReminderDaysBefore()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public DemandeParoisseStatsResponse getParoisseStats(UUID paroissePublicId) {
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
@@ -678,7 +728,10 @@ public class DemandeServiceImpl implements DemandeService {
                 stats.getVolumeMontant() != null ? stats.getVolumeMontant() : BigDecimal.ZERO,
                 recentes,
                 unpaid.totalElements(),
-                impayeesProches
+                impayeesProches,
+                demandeListeRepository.count(paroisse.getId(),
+                        DemandeListeRepository.Filtre.vue(VueDemandesEnum.A_TRAITER),
+                        LocalDateTime.now(clock), limiteRappelImpaye())
         );
     }
 
@@ -836,8 +889,7 @@ public class DemandeServiceImpl implements DemandeService {
     private PageResponse<UnpaidApproachingResponse> buildUnpaidApproachingPage(
             Paroisse paroisse, int page, int size) {
         LocalDateTime now = LocalDateTime.now(clock);
-        int daysBefore = Math.max(1, demandePaymentProperties.getUnpaidReminderDaysBefore());
-        return dashboardUnpaidRepository.findUpcoming(paroisse.getId(), now, now.plusDays(daysBefore), page, size);
+        return dashboardUnpaidRepository.findUpcoming(paroisse.getId(), now, limiteRappelImpaye(), page, size);
     }
 
     private LocalDateTime resolveCelebrationAt(Demande demande, DemandeDate firstDate) {
@@ -857,11 +909,56 @@ public class DemandeServiceImpl implements DemandeService {
         return LocalDateTime.of(firstDate.getDateCelebration(), celebrationTime);
     }
 
-    private void sendUnpaidReminderEmail(Demande demande, LocalDateTime celebrationAt) {
+    /** Réponse de la paroisse à une messe spéciale, avec la suite à donner. */
+    private void sendAnswerEmail(Demande demande) {
+        if (!StringUtils.hasText(demande.getEmailFidele())) {
+            return;
+        }
+        boolean accepted = demande.getStatutValidation() == StatutValidationEnum.VALIDEE;
+        String next;
+        if (!accepted) {
+            next = "Pour en parler ou choisir un autre jour, adressez-vous au secrétariat de la paroisse.";
+        } else if (demande.getStatutPaiement() == StatutPaiementEnum.PAYE) {
+            next = "Elle est déjà payée : vous n'avez plus rien à faire.";
+        } else {
+            next = "Il reste à payer " + demande.getMontant().toPlainString()
+                    + " F CFA, sur le site ou au secrétariat :\n" + trackingUrl(demande);
+        }
+        String body = """
+                Bonjour %s,
+
+                %s %s votre demande de messe.
+
+                Intention : %s
+                Code de suivi : %s
+
+                %s
+
+                Missanye
+                """.formatted(
+                FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele()),
+                demande.getParoisse().getNom(),
+                accepted ? "a accepté" : "n'a pas pu accepter",
+                demande.getIntention(),
+                demande.getCodeSuivie(),
+                next
+        );
+        appMailService.sendTextAsync(
+                demande.getEmailFidele().trim(),
+                (accepted ? "Votre demande de messe est acceptée" : "Réponse à votre demande de messe")
+                        + " (" + demande.getCodeSuivie() + ")",
+                body);
+    }
+
+    private String trackingUrl(Demande demande) {
         String base = StringUtils.hasText(demandePaymentProperties.getPublicBaseUrl())
                 ? demandePaymentProperties.getPublicBaseUrl().replaceAll("/+$", "")
                 : "http://localhost:5173";
-        String suiviUrl = base + "/suivi/resultat?code=" + demande.getCodeSuivie();
+        return base + "/suivi/resultat?code=" + demande.getCodeSuivie();
+    }
+
+    private void sendUnpaidReminderEmail(Demande demande, LocalDateTime celebrationAt) {
+        String suiviUrl = trackingUrl(demande);
         String paroisseNom = demande.getParoisse() != null ? demande.getParoisse().getNom() : "votre paroisse";
         String fidel = FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele());
 
@@ -990,6 +1087,24 @@ public class DemandeServiceImpl implements DemandeService {
         if (!active) {
             throw new BusinessRuleException(message);
         }
+    }
+
+    /**
+     * Espèces : reçues à la paroisse seulement. La demande est alors enregistrée
+     * par son secrétariat, jamais par le site public.
+     */
+    private void requireCashAtParish(TypePaiement typePaiement, Paroisse paroisse) {
+        if (typePaiement.getMode() != ModePaiement.ESPECES) {
+            return;
+        }
+        if (!tenantAccessService.isAuthenticated()
+                || !tenantAccessService.hasPermission(Permission.DEMAND_EDIT)) {
+            throw new BusinessRuleException(
+                    "Le paiement en espèces se fait à la paroisse, auprès du secrétariat. "
+                            + "Pour demander en ligne, choisissez TMoney, Flooz ou carte."
+            );
+        }
+        tenantAccessService.checkParoisseAccess(paroisse);
     }
 
     private void applyInitialStatuses(Demande demande, ForfaitTarif forfaitTarif) {
@@ -1489,13 +1604,10 @@ public class DemandeServiceImpl implements DemandeService {
             TypeDemande typeDemande,
             ForfaitTarif forfaitTarif
     ) {
-        List<DemandeDate> anciennesDates =
-                demandeDateRepository.findByDemande_IdAndStatusDelFalse(demande.getId());
-
-        if (!anciennesDates.isEmpty()) {
-            anciennesDates.forEach(item -> item.setStatusDel(true));
-            demandeDateRepository.saveAll(anciennesDates);
-        }
+        // Une date archivée garderait son rang et sa journée, uniques par demande :
+        // la remplaçante serait refusée. Aucune n'est célébrée ni payée à ce stade.
+        demandeDateRepository.deleteAllInBatch(
+                demandeDateRepository.findByDemande_IdAndStatusDelFalse(demande.getId()));
 
         generateDemandeDates(demande, request, typeDemande, forfaitTarif);
     }

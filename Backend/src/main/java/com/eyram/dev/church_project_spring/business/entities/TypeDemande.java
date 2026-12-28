@@ -17,12 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 
 @Entity
-@Table(
-        name = "type_demande",
-        uniqueConstraints = {
-                @UniqueConstraint(columnNames = {"libelle", "paroisse_id", "type_principal"})
-        }
-)
+// Unicité (paroisse, libellé, catégorie) : index partiel sur les lignes actives (V50).
+@Table(name = "type_demande")
 @Filter(
         name = "tenantFilter",
         condition = "{typeDemande}.paroisse_id = :tenantId",

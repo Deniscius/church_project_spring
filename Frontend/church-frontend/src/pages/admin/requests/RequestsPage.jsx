@@ -1,370 +1,152 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppTable from '../../../components/ui/AppTable';
-import AppBadge from '../../../components/ui/AppBadge';
-import { paymentStatusLabel } from '../../../utils/statusMapper';
-import AppDialog from '../../../components/ui/AppDialog';
-import { useTenant } from '../../../hooks/useTenant';
-import { requestService } from '../../../services/request.service';
-import { formatDateShort } from '../../../utils/formatDate';
-import { mapDemandeToRequestRow } from '../../../utils/apiMappers';
-import { usePermissions } from '../../../hooks/usePermissions';
+import Chevron from '../../../components/ui/Chevron';
+import LoadError from '../../../components/ui/LoadError';
+import Pager from '../../../components/ui/Pager';
+import ViewTabs from '../../../components/ui/ViewTabs';
 import { PERMISSIONS } from '../../../constants/roles';
-import { useParishRevision } from '../../../hooks/useParishRevision';
-import {
-  useInvalidateParishDemandes,
-  useParishDemandesAll,
-  useParishDemandesPage,
-} from '../../../hooks/queries/useParishDemandes';
+import { ROUTES } from '../../../constants/routes';
+import { useParishDemandeStats, useParishListe } from '../../../hooks/queries/useParishDemandes';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { useTenant } from '../../../hooks/useTenant';
+import { demandeDates, demandeState } from '../../../utils/demandeState';
+import { formatDateShort } from '../../../utils/formatDate';
+import { formatFideleName } from '../../../utils/personName';
 
-const PAGE_SIZE = 20;
-const REQUEST_STATUS_FILTERS = new Set(['EN_ATTENTE', 'VALIDEE', 'REJETEE', 'ANNULEE']);
-const PAYMENT_STATUS_FILTERS = new Set(['NON_PAYE', 'PAYE', 'ECHOUE']);
+const VIEWS = { 'a-traiter': 'A_TRAITER', 'a-venir': 'A_VENIR', toutes: 'TOUTES', archives: 'ARCHIVEES' };
 
-const columns = [
-  { key: 'trackingCode', label: 'Code' },
-  { key: 'applicant', label: 'Demandeur' },
-  { key: 'requestType', label: 'Type' },
-  { key: 'celebrationDates', label: 'Célébration' },
-  { key: 'requestStatus', label: 'Demande' },
-  { key: 'paymentStatus', label: 'Paiement' },
-  { key: 'createdAt', label: 'Déposée le' },
-  { key: 'actions', label: 'Actions' },
+/** Un seul choix au lieu de deux listes à combiner. */
+const FILTERS = [
+  { value: '', label: 'Toutes les demandes' },
+  { value: 'a-accepter', label: 'À accepter', statut: 'EN_ATTENTE' },
+  { value: 'a-payer', label: 'À payer', statut: 'VALIDEE', paiement: 'NON_PAYE' },
+  { value: 'paiement-echoue', label: 'Paiement échoué', statut: 'VALIDEE', paiement: 'ECHOUE' },
+  { value: 'payees', label: 'Payées', paiement: 'PAYE' },
+  { value: 'celebrees', label: 'Messes célébrées', statut: 'TERMINEE' },
+  { value: 'refusees', label: 'Refusées', statut: 'REJETEE' },
+  { value: 'annulees', label: 'Annulées', statut: 'ANNULEE' },
 ];
 
-/** « 25/12/2026 » ou « 25/12/2026 + 8 autres » : une trentaine ne remplit plus la ligne. */
-function celebrationSummary(row) {
-  const dates = row._raw?.datesCelebration || [];
-  if (!dates.length) return '—';
-  const others = dates.length - 1;
-  return `${formatDateShort(dates[0])}${others ? ` + ${others} autre${others > 1 ? 's' : ''}` : ''}`;
-}
+const EMPTY = {
+  'a-traiter': 'Rien à traiter : aucune réponse attendue, et les messes proches sont payées.',
+  'a-venir': 'Aucune messe à venir.',
+  toutes: 'Aucune demande ici.',
+  archives: 'Aucune demande archivée.',
+};
 
-function normalizeSearchText(value) {
-  return String(value ?? '').trim().toLocaleLowerCase('fr');
-}
-
-function digitsOnly(value) {
-  return String(value ?? '').replace(/\D/g, '');
+function RequestRow({ demande }) {
+  const state = demandeState(demande);
+  return (
+    <li>
+      <Link className="row-link row-link--wide" to={`${ROUTES.REQUESTS}/${demande.publicId}`}>
+        <span>
+          <strong>{formatFideleName(demande.prenomFidele, demande.nomFidele)}</strong>
+          <small className="clamp">{demande.intention}</small>
+        </span>
+        <span className="row-side row-when">{demandeDates(demande)}</span>
+        <span className={`row-side row-state${state.due ? ' due' : ''}`}>
+          {state.label}
+          {demande.deletedAt ? (
+            <small>{formatDateShort(demande.deletedAt)}{demande.deletedByNom ? `, par ${demande.deletedByNom}` : ''}</small>
+          ) : null}
+        </span>
+        <Chevron />
+      </Link>
+    </li>
+  );
 }
 
 export default function RequestsPage() {
-  const revision = useParishRevision();
   const { activeParish } = useTenant();
   const { has } = usePermissions();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const canAudit = has(PERMISSIONS.DEMAND_AUDIT);
-  const canDelete = has(PERMISSIONS.DEMAND_DELETE);
-
+  const { state: arrival } = useLocation();
+  const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [listScope, setListScope] = useState(canAudit ? 'ALL' : 'ACTIVE');
-  const [deletedRows, setDeletedRows] = useState([]);
-  const [deletedLoading, setDeletedLoading] = useState(false);
-  const [deletedError, setDeletedError] = useState(null);
-  const [pendingDelete, setPendingDelete] = useState(null);
-  const [deleting, setDeleting] = useState(false);
-  const invalidate = useInvalidateParishDemandes();
+  // Terme saisi sur l’accueil : transmis hors de l’adresse, car ce peut être un code de suivi.
+  const [search, setSearch] = useState(arrival?.search || '');
+  const term = useDebouncedValue(search.trim());
 
-  const statusParam = searchParams.get('statut') || '';
-  const paymentParam = searchParams.get('paiement') || '';
-  const statusFilter = REQUEST_STATUS_FILTERS.has(statusParam) ? statusParam : '';
-  const paymentFilter = PAYMENT_STATUS_FILTERS.has(paymentParam) ? paymentParam : '';
+  const canAudit = has(PERMISSIONS.DEMAND_AUDIT);
+  const asked = params.get('vue');
+  const chosen = VIEWS[asked] && (asked !== 'archives' || canAudit) ? asked : 'a-traiter';
+  // Une recherche porte sur toutes les demandes, quel que soit l’onglet ouvert.
+  const vue = term && chosen !== 'archives' ? 'toutes' : chosen;
+  const filter = (!term && vue === 'toutes' && FILTERS.find((item) => item.value === params.get('filtre'))) || FILTERS[0];
 
-  const updateFilterParam = (key, value) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (value) nextParams.set(key, value);
-    else nextParams.delete(key);
-    setSearchParams(nextParams, { replace: true });
-    setPage(0);
-  };
-
-  const includeDeleted = canAudit && listScope === 'ALL';
-  const showDeletedOnly = canAudit && listScope === 'DELETED';
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const filtering = Boolean(statusFilter || paymentFilter);
-  const paged = useParishDemandesPage(
-    showDeletedOnly || filtering ? null : activeParish?.id,
-    page,
-    PAGE_SIZE,
-    includeDeleted,
-    debouncedSearch
-  );
-  const full = useParishDemandesAll(activeParish?.id, {
-    enabled: filtering && !showDeletedOnly,
-    includeDeleted,
-    search: debouncedSearch,
+  const { data: stats } = useParishDemandeStats(activeParish?.id);
+  const list = useParishListe(activeParish?.id, {
+    vue: VIEWS[vue], statut: filter.statut, paiement: filter.paiement, q: term, page, size: 20,
   });
-  const { data, isLoading, error, isFetching } = filtering ? full : paged;
+  const rows = list.data?.content || [];
 
-  useEffect(() => {
-    if (!showDeletedOnly || !activeParish?.id) {
-      setDeletedRows([]);
-      return undefined;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        setDeletedLoading(true);
-        setDeletedError(null);
-        const raw = await requestService.getDeletedByParish(activeParish.id);
-        if (!cancelled) {
-          setDeletedRows((raw || []).map((d) => ({
-            ...mapDemandeToRequestRow(d),
-            statusDel: true,
-          })));
-        }
-      } catch (e) {
-        if (!cancelled) setDeletedError(e instanceof Error ? e.message : 'Erreur');
-      } finally {
-        if (!cancelled) setDeletedLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [showDeletedOnly, activeParish?.id, revision]);
-
-  const rows = useMemo(
-    () => (data?.content || []).map(mapDemandeToRequestRow),
-    [data]
-  );
-
-  const filteredRows = useMemo(() => {
-    const source = showDeletedOnly ? deletedRows : rows;
-    const term = normalizeSearchText(search);
-    const phoneTerm = digitsOnly(search);
-
-    return source.filter((row) => {
-      const rawPhone = row._raw?.telFidele || '';
-      const matchesPhone = Boolean(term) && (
-        normalizeSearchText(rawPhone).includes(term)
-        || (phoneTerm.length >= 4 && digitsOnly(rawPhone).includes(phoneTerm))
-      );
-      const matchesSearch = !term
-        || normalizeSearchText(row.trackingCode).includes(term)
-        || normalizeSearchText(row.applicant).includes(term)
-        || matchesPhone;
-      if (showDeletedOnly) return matchesSearch;
-      return matchesSearch
-        && (!statusFilter || row.requestStatus === statusFilter)
-        && (!paymentFilter || row.paymentStatus === paymentFilter);
-    });
-  }, [rows, deletedRows, showDeletedOnly, search, statusFilter, paymentFilter]);
-
-  const confirmRemove = async () => {
-    if (!canDelete || !pendingDelete) return;
-    try {
-      setDeleting(true);
-      await requestService.remove(pendingDelete.id);
-      setPendingDelete(null);
-      invalidate(activeParish?.id);
-      if (showDeletedOnly) {
-        setDeletedRows((current) => current.filter((r) => r.id !== pendingDelete.id));
-      }
-    } finally {
-      setDeleting(false);
-    }
+  const open = (next) => {
+    setSearch('');
+    setPage(0);
+    setParams(next, { replace: true });
   };
 
-  const totalPages = data?.totalPages ?? 0;
-  const totalElements = showDeletedOnly || filtering ? filteredRows.length : (data?.totalElements ?? 0);
+  const tabs = [
+    { value: 'a-traiter', label: 'À traiter', count: stats?.aTraiter },
+    { value: 'a-venir', label: 'À venir' },
+    { value: 'toutes', label: 'Toutes' },
+    ...(canAudit ? [{ value: 'archives', label: 'Archives' }] : []),
+  ];
 
   return (
     <div className="stack">
       <PageHeader
         title="Demandes"
-        subtitle={
-          canAudit
-            ? 'Demandes en cours et archivées de la paroisse.'
-            : 'Retrouvez une demande par son code, le nom ou le téléphone.'
-        }
+        actions={has(PERMISSIONS.DEMAND_EDIT) ? (
+          <Link className="btn btn-primary" to={ROUTES.REQUEST_CREATE}>Nouvelle demande</Link>
+        ) : null}
       />
-      {error || deletedError ? (
-        <p className="text-red-600">
-          {(error && (error.message || String(error))) || deletedError}
-        </p>
-      ) : null}
-      {(isLoading && !showDeletedOnly) || (deletedLoading && showDeletedOnly) ? (
-        <p className="muted">Chargement…</p>
-      ) : null}
-      <div className="card filters">
-        <div className="form-field filters-search">
-          <label htmlFor="requests-search">Rechercher</label>
-          <input
-            id="requests-search"
-            type="search"
-            className="input"
-            placeholder="Code, nom ou téléphone"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-          />
-        </div>
-        {!showDeletedOnly ? (
-          <>
-            <div className="form-field">
-              <label htmlFor="requests-status">Statut de la demande</label>
-              <select
-                id="requests-status"
-                className="select"
-                value={statusFilter}
-                onChange={(e) => updateFilterParam('statut', e.target.value)}
-              >
-                <option value="">Tous</option>
-                <option value="EN_ATTENTE">En attente</option>
-                <option value="VALIDEE">Validée</option>
-                <option value="REJETEE">Rejetée</option>
-                <option value="ANNULEE">Annulée</option>
-              </select>
-            </div>
-            <div className="form-field">
-              <label htmlFor="requests-payment">Paiement</label>
-              <select
-                id="requests-payment"
-                className="select"
-                value={paymentFilter}
-                onChange={(e) => updateFilterParam('paiement', e.target.value)}
-              >
-                <option value="">Tous</option>
-                <option value="NON_PAYE">Non payée</option>
-                <option value="PAYE">Payée</option>
-                <option value="ECHOUE">Échouée</option>
-              </select>
-            </div>
-          </>
-        ) : null}
-        {canAudit ? (
-          <div className="form-field">
-            <label htmlFor="requests-scope">Afficher</label>
-            <select
-              id="requests-scope"
-              className="select"
-              value={listScope}
-              onChange={(e) => {
-                setListScope(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="ALL">En cours et archivées</option>
-              <option value="ACTIVE">En cours</option>
-              <option value="DELETED">Archivées</option>
-            </select>
-          </div>
-        ) : null}
+      {arrival?.info ? <p className="alert-success" role="status">{arrival.info}</p> : null}
+
+      <div className="form-field">
+        <label htmlFor="requests-search">Retrouver une demande</label>
+        <input
+          id="requests-search"
+          type="search"
+          className="input"
+          autoComplete="off"
+          aria-describedby="requests-search-hint"
+          value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(0); }}
+        />
+        <small id="requests-search-hint">Nom, téléphone ou code de suivi</small>
       </div>
-      {(showDeletedOnly ? deletedLoading : isLoading) ? null : <AppTable
-        columns={columns}
-        rows={filteredRows}
-        ariaLabel="Demandes de la paroisse"
-        emptyMessage="Aucune demande ne correspond. Élargissez la recherche ou les filtres."
-        renderCell={(row, column) => {
-          if (column.key === 'trackingCode') {
-            return (
-              <Link to={`/admin/demandes/${row.id}`}>{row.trackingCode}</Link>
-            );
-          }
-          if (column.key === 'paymentStatus') {
-            return <AppBadge value={row.paymentStatus} label={paymentStatusLabel(row.paymentStatus)} />;
-          }
-          if (column.key === 'requestStatus') {
-            if (!row.statusDel) return <AppBadge value={row.requestStatus} />;
-            return (
-              <span>
-                <AppBadge value="SUPPRIMEE" />
-                {row.deletedAt ? (
-                  <small className="muted" style={{ display: 'block' }}>
-                    {formatDateShort(row.deletedAt)}{row.deletedByNom ? ` par ${row.deletedByNom}` : ''}
-                  </small>
-                ) : null}
-              </span>
-            );
-          }
-          if (column.key === 'createdAt') return formatDateShort(row.createdAt) || '—';
-          if (column.key === 'celebrationDates') return celebrationSummary(row);
-          if (column.key === 'actions') {
-            return (
-              <div className="button-row">
-                <Link className="btn btn-secondary" to={`/admin/demandes/${row.id}`}>Voir</Link>
-                {!row.statusDel && canDelete ? (
-                  <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(row)}>
-                    Archiver
-                  </button>
-                ) : null}
-              </div>
-            );
-          }
-          return row[column.key];
-        }}
-      />}
-      {full.data?.truncated && filtering ? (
-        <p className="muted" role="status">
-          Les 2 000 demandes les plus récentes sont prises en compte. Recherchez un nom ou un code pour aller plus loin.
-        </p>
-      ) : null}
-      {!showDeletedOnly && !filtering ? (
-        <div className="button-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <p className="muted" style={{ margin: 0 }}>
-            {totalElements} demande{totalElements > 1 ? 's' : ''}
-            {includeDeleted ? ', archives comprises' : ''}
-            {isFetching && !isLoading ? ' · actualisation…' : ''}
-          </p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={page <= 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-            >
-              Précédent
-            </button>
-            <span className="muted">
-              Page {totalPages === 0 ? 0 : page + 1} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={page >= totalPages - 1 || totalPages === 0}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Suivant
-            </button>
-          </div>
+
+      <div className="list-head">
+        <ViewTabs label="Demandes affichées" options={tabs} value={vue} onChange={(value) => open({ vue: value })} />
+      {vue === 'toutes' && !term ? (
+        <div className="list-filter">
+          <label htmlFor="requests-filter">Afficher</label>
+          <select
+            id="requests-filter"
+            className="select"
+            value={filter.value}
+            onChange={(event) => open({ vue: 'toutes', ...(event.target.value ? { filtre: event.target.value } : {}) })}
+          >
+            {FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
         </div>
+      ) : null}
+      </div>
+
+      {list.error ? <LoadError onRetry={list.refetch}>Impossible d’afficher les demandes.</LoadError> : null}
+      {list.isLoading ? <p className="muted">Chargement…</p> : null}
+      {list.isLoading || list.error ? null : rows.length ? (
+        <ul className="rows" aria-busy={list.isPlaceholderData}>
+          {rows.map((demande) => <RequestRow key={demande.publicId} demande={demande} />)}
+        </ul>
       ) : (
-        <p className="muted">
-          {totalElements} demande{totalElements > 1 ? 's' : ''}
-          {showDeletedOnly ? ` archivée${totalElements > 1 ? 's' : ''}` : ''}
-          {isFetching && !isLoading ? ' · actualisation…' : ''}
+        <p className="muted" role="status">
+          {term ? `Aucune demande trouvée pour « ${term} ». Vérifiez le nom, le téléphone ou le code.` : EMPTY[vue]}
         </p>
       )}
-
-      <AppDialog
-        open={Boolean(pendingDelete) && canDelete}
-        title="Archiver la demande"
-        confirmLabel="Archiver"
-        cancelLabel="Annuler"
-        danger
-        busy={deleting}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={confirmRemove}
-      >
-        {pendingDelete ? (
-          <p style={{ margin: 0 }}>
-            Archiver la demande « {pendingDelete.trackingCode} » de {pendingDelete.applicant} ? Elle disparaît
-            des listes courantes. Une trace reste consultable, avec votre nom et l’heure.
-          </p>
-        ) : null}
-      </AppDialog>
+      <Pager data={list.data} page={page} onChange={setPage} busy={list.isPlaceholderData} />
     </div>
   );
 }

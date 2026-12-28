@@ -10,6 +10,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PERMISSIONS } from '../src/constants/roles.js';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -45,23 +46,122 @@ const type = { publicId: 't1', libelle: 'Messe d’action de grâce', typeDemand
 const forfait = (id, nature, montant, n) => ({ publicId: id, nomForfait: `Forfait ${id}`, natureForfait: nature, montantForfait: montant, nombreJour: n, nombreCelebration: n, joursCelebrationAutorises: DAYS, heurePersonnalise: false, isActive: true, typeDemandePublicId: 't1', statusDel: false });
 const demande = {
   publicId: 'd1', codeSuivie: CODE, intention: 'Action de grâce pour la famille', nomFidele: 'Akossiwa', prenomFidele: 'Afi',
-  paroisseNom: parish.nom, paroissePublicId: 'p1', typeDemandeLibelle: type.libelle, statutDemande: 'EN_ATTENTE', statutValidation: 'EN_ATTENTE',
+  paroisseNom: parish.nom, paroissePublicId: 'p1', typeDemandeLibelle: type.libelle, statutDemande: 'EN_ATTENTE', statutValidation: 'VALIDEE',
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
-  dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], createdAt: '2029-12-20T10:00:00',
+  dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
+// Écrans « plateforme-… » : compte global, sans paroisse ouverte.
+const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
 
-function mock(path, authed) {
+const members = [
+  { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
+  { publicId: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', isActive: true, email: 'akouvi@paroisse.test' },
+];
+const card = (id, values) => ({ id, version: 1, values });
+const pastoral = {
+  years: [card('y1', { name: '2029-2030', startsOn: '2020-09-01', endsOn: '2040-08-31', zone: 'Africa/Lome' })],
+  people: [card('i1', { name: 'Père Jean Amouzou', kind: 'PRIEST', phone: '90 11 22 33' }), card('i2', { name: 'Afi Lawson', kind: 'PERSON' })],
+  structures: [card('s1', { name: 'Conseil pastoral', kind: 'CPP', active: true }), card('s2', { name: 'Commission liturgie', kind: 'COMMISSION', active: true })],
+  mandates: [card('m1', { participantId: 'i2', structureId: 's1', responsibility: 'Présidente', startsOn: '2024-01-01', endsOn: null })],
+  activities: [card('a1', { title: 'Réunion du conseil pastoral', yearId: 'y1', structureId: 's1', startsOn: '2030-01-05', time: '18:00:00', durationMinutes: 60, frequency: 'ONCE', place: 'Salle paroissiale', state: 'DRAFT' }), card('a2', { title: 'Pèlerinage', yearId: 'y1', startsOn: null, durationMinutes: 480, frequency: 'ONCE', place: 'Togoville', state: 'DRAFT' })],
+  occurrences: [{ activityId: 'a1', title: 'Réunion du conseil pastoral', date: '2030-01-05', startsAt: '2030-01-05T18:00:00', endsAt: '2030-01-05T19:00:00', place: 'Salle paroissiale', state: 'DRAFT', timing: 'Heure fixe' }],
+  choirs: [], celebrations: [], contactsVisible: true,
+};
+
+const annuaire = [
+  ['p1', 'Paroisse Saint-Pierre', 'ACTIVE'], ['p2', 'Paroisse Sainte-Rita', 'EN_ATTENTE_PAIEMENT'], ['p3', 'Paroisse Christ-Roi de Kpalimé et de ses environs', 'SUSPENDUE'], ['p4', 'Paroisse Saint-Joseph', 'PROSPECT'],
+].map(([id, nom, statutTenant]) => ({ ...parish, publicId: id, id, nom, statutTenant, isActive: statutTenant === 'ACTIVE', doyennePublicId: 'y1', email: `${id}@paroisse.test`, telephone: '+22890112233' }));
+const abonnement = (id, values) => ({ publicId: `s${id}`, paroissePublicId: id, paroisseNom: annuaire.find((row) => row.publicId === id).nom, paroisseActive: true, plan: 'ANNUEL', montant: 100000, statut: 'ACTIF', ...values });
+const dossier = { publicId: 'i1', nomParoisse: 'Paroisse Saint-Michel', adresse: 'Adidogomé, Lomé', doyenneNom: 'Lomé Ouest', email: 'saint-michel@paroisse.test', telephone: '+22890445566', adminPrenom: 'Kossi', adminNom: 'Mensah', adminEmail: 'kossi@paroisse.test', adminTelephone: '+22891223344', adminUsername: 'kossi.mensah', planAbonnement: 'ANNUEL', montantAbonnement: 100000, statut: 'SOUMISE', mandatCurePresent: true, adminCniPresent: true, createdAt: '2030-01-03T09:00:00', membres: [{ prenom: 'Ama', nom: 'Doe', username: 'ama.doe', roleParoisse: 'SECRETAIRE', email: 'ama@paroisse.test' }] };
+const formules = [['MENSUEL', 'Mensuel', 10000, 1], ['ANNUEL', 'Annuel', 100000, 12]].map(([code, nom, montantXof, dureeMois], i) => ({ publicId: `l${i}`, code, nom, montantXof, dureeMois, actif: true, featured: i === 1, ordreAffichage: i * 10 }));
+const gain = (nombre) => ({ nombre, montant: nombre * 150 });
+
+/** Réponses propres à la plateforme. undefined : la réponse commune convient. */
+function platformMock(path) {
+  if (path.includes('/auth/me')) return { user: platformUser, paroisses: [], selectedParoisse: null };
+  if (path.includes('/monitoring/incidents')) return [{ id: 'n1', source: 'SERVEUR', severity: 'ERREUR', title: 'Enregistrement impossible', location: 'POST /demandes', component: 'DemandeService', errorType: 'IllegalStateException', message: 'Valeur absente', occurrences: 3, firstSeen: '2030-01-04T08:00:00', lastSeen: '2030-01-05T08:00:00', requestIds: ['0b3a7a52-7d0f-4f1e-9a51-0d5a6a0c7b11'], stack: 'DemandeService.create(DemandeService.java:120)' }];
+  if (path.includes('/monitoring')) return {
+    services: [{ code: 'DATABASE', state: 'OK', detail: 'Répond en 4 ms' }, { code: 'MAIL', state: 'ATTENTION', detail: '2 e-mails en attente' }],
+    tasks: [{ code: 'MailOutboxWorker.deliver', state: 'OK', lastRun: '2030-01-05T08:00:00', nextRun: '2030-01-05T08:01:00' }],
+    interruptions: [{ kind: 'REDEMARRAGE', from: '2030-01-05T03:00:00', until: '2030-01-05T03:01:10' }],
+    points: Array.from({ length: 24 }, (_, i) => ({ at: `2030-01-05T${String(i).padStart(2, '0')}:00:00`, requests: 20 + i * 3, serverErrors: i % 9 === 0 ? 1 : 0, averageMs: 40 + i, memoryPercent: 50 + i % 7 })),
+    routes: [{ name: 'GET /api/v1/demandes/paroisse/{id}/liste', requests: 1240, averageMs: 62, errors: 0 }, { name: 'POST /api/v1/demandes', requests: 210, averageMs: 95, errors: 2 }],
+    totals: { requests: 1450, serverErrors: 2, averageMs: 58, maxMs: 910 }, openIncidents: 1, state: 'ATTENTION', checkedAt: '2030-01-05T08:00:00', startedAt: '2030-01-05T03:01:10', version: 'abcdef1', sampleEverySeconds: 60,
+  };
+  if (path.includes('/gains')) return { mois: '2030-01', aujourdhui: gain(4), duMois: gain(212), depuisLeDebut: gain(1890), paroisses: annuaire.slice(0, 2).map((row, i) => ({ paroissePublicId: row.publicId, nom: row.nom, ...gain(130 - i * 48) })), jours: ['2030-01-05', '2030-01-04'].map((date, i) => ({ date, ...gain(4 + i) })) };
+  if (path.includes('/administrative-audit')) return { content: [{ publicId: 'a1', action: 'DEMAND_VALIDATION_UPDATED', outcome: 'SUCCESS', actorName: 'Akouvi Lawson', actorUsername: 'akouvi.lawson', targetType: 'DEMANDE', occurredAt: '2030-01-05T10:12:00' }, { publicId: 'a2', action: 'DB_UPDATE_PAROISSE', outcome: 'DENIED', actorName: 'Opération SQL', actorUsername: 'SYSTEM', targetType: 'PAROISSE', occurredAt: '2030-01-05T09:00:00' }], totalElements: 60, totalPages: 3, number: 0, size: 25 };
+  if (path.includes('/plans-saas')) return formules;
+  if (path.includes('/abonnements')) return [abonnement('p1', { finAt: '2030-12-01T00:00:00', joursRestants: 320, activatedAt: '2029-12-01T10:00:00', activationSource: 'MANUEL', activatedByNom: 'Équipe Missanye' }), abonnement('p2', { statut: 'EN_ATTENTE', paroisseActive: false }), abonnement('p3', { statut: 'EXPIRE', paroisseActive: false, finAt: '2030-01-01T00:00:00', joursRestants: -12 })];
+  if (path.includes('/reversements')) return [['EN_ATTENTE', 50000], ['PAYE', 125000]].map(([statut, montant], i) => ({ publicId: `v${i}`, paroissePublicId: 'p1', paroisseNom: parish.nom, montant, statut, titulaireCompte: 'Paroisse Saint-Pierre', nomBanque: 'Orabank Togo', ibanOrRib: 'TG53TG0090604310346500400070', createdAt: '2030-01-05T10:00:00', traiteAt: i ? '2030-01-06T10:00:00' : null, referenceVirement: i ? 'VIR-2030-11' : null }));
+  if (path.includes('/inscriptions-paroisse')) return [dossier, { ...dossier, publicId: 'i2', nomParoisse: 'Paroisse Sainte-Rita', statut: 'APPROUVEE', paroissePublicId: 'p2', paroisseActive: false }];
+  if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1, description: 'Centre-ville et bord de mer' }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
+  if (path.includes('/affectations')) return [passage('s1', parish.nom, 'SECRETAIRE', '2029-09-01T08:00:00'), passage('s2', 'Paroisse Sainte-Rita', 'SECRETAIRE', '2027-02-01T08:00:00', '2029-08-31T18:00:00')];
+  if (path.includes('/admin/users/u2')) return members[1];
+  if (path.includes('/admin/users')) return [{ ...members[0], isGlobal: true, role: 'SUPER_ADMIN' }, members[1], { publicId: 'u3', prenom: 'Yao', nom: 'Agbeko', role: 'CURE', isActive: false }];
+  if (path.includes('/paroisse-access')) return [{ publicId: 'x1', userPublicId: 'u2', userPrenom: 'Akouvi', userNom: 'Lawson', userRole: 'SECRETAIRE', userActive: true, userEmail: 'akouvi@paroisse.test', paroissePublicId: 'p1', paroisseNom: parish.nom, doyenneNom: parish.doyenneNom, active: true }];
+  if (path.includes('catalogue-modele')) return { ...parish, publicId: 'pm', isSystem: true };
+  if (/\/paroisses\/p\d$/.test(path)) return annuaire.find((row) => path.endsWith(row.publicId));
+  if (/\/paroisses(\?|$)/.test(path)) return annuaire;
+  return undefined;
+}
+
+const quetes = [
+  ['FIRST', 'Quête d’offertoire', 'OTHER_DAYS'], ['IMPEREE', 'Quête impérée', 'FIRST_SUNDAY'],
+  ...['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((jour, i) => [`NATIVE_${i + 1}`, `Natifs du ${jour}`, 'FIRST_SUNDAY']),
+  ['THANKS', 'Quête de remerciement', 'FIRST_SUNDAY'], ['C_1', 'Construction de l’église', 'ON_DEMAND'], ['C_2', 'Dîme', 'ON_DEMAND', false],
+].map(([code, label, moment, active = true]) => ({ code, label, moment, active }));
+const passage = (publicId, paroisseNom, roleParoisse, du, au = null) => ({ publicId, prenom: 'Yao', nom: 'Agbeko', paroissePublicId: 'p1', paroisseNom, roleParoisse, du, au });
+
+function mock(path, authed, platform) {
+  const own = platform ? platformMock(path) : undefined;
+  if (own !== undefined) return own;
   if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
+  if (path.includes('/plans-saas/public')) return formules;
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
-  if (path.includes('/horaires')) return horaires;
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
+  if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
+  if (path.includes('/quetes/rapport')) return { rows: [{ month: '2030-01', category: 'Quête d’offertoire', celebrationTime: '06:00:00', place: 'Église', total: 45000 }], total: 45000, draftCount: 0, submittedCount: 1, currency: 'XOF' };
+  if (path.includes('/quetes')) return {
+    total: 2, closed: false, page: 0, size: 100, categories: quetes,
+    entries: ['DRAFT', 'SUBMITTED'].map((status, i) => ({ id: `q${i + 1}`, operationId: `o${i}`, collectedOn: '2030-01-06', title: 'Quête du dimanche 6 janvier', status, version: 1, declaredTotal: 45000, computedTotal: 45000, complete: true, lines: [{ categoryCode: 'FIRST', amount: 45000, celebrationTime: '06:00:00', place: 'Église' }] })),
+  };
+  if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
+  if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00' }];
+  if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, encaissements: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] };
+  if (/\/facture\/(paroisse\/)?[^/]+$/.test(path)) {
+    const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
+    return path.includes('/paroisse/') ? [facture] : facture;
+  }
+  if (path.includes('/liturgie')) return {
+    roles: [{ code: 'CELEBRANT', label: 'Célébrant principal' }, { code: 'FIRST_READING', label: 'Première lecture' }, { code: 'CHOIR', label: 'Chorale' }],
+    participants: [{ id: 'i1', name: 'Père Jean Amouzou', kind: 'PRIEST', active: true, serviceCodes: ['CELEBRANT'], version: 0 }, { id: 'i2', name: 'Afi Lawson', kind: 'PERSON', active: true, serviceCodes: ['FIRST_READING'], version: 0 }],
+    events: [{ id: 'e1', title: 'Messe dominicale', kind: 'MASS', startsAt: '2030-01-06T07:00:00', endsAt: '2030-01-06T08:00:00', place: parish.nom, status: 'DRAFT', version: 1, sourceHoraireId: 'h00', sourceState: 'SYNCED', assignments: [{ participantId: 'i1', roleCode: 'CELEBRANT' }] }, { id: 'e2', title: 'Adoration', kind: 'ADORATION', startsAt: '2030-01-04T18:00:00', endsAt: '2030-01-04T19:00:00', place: parish.nom, status: 'PUBLISHED', version: 1, sourceState: 'MANUAL', assignments: [] }],
+    absences: [{ id: 'a1', participantId: 'i2', startsAt: '2030-01-08T00:00:00', endsAt: '2030-01-10T00:00:00' }],
+  };
+  if (path.includes('/programme')) return [{ date: path.match(/debut=([\d-]+)/)?.[1] || day, creneaux: horaires.slice(0, 2) }];
+  if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
+  if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
+  if (path.includes('/horaires/h')) return horaires[1];
+  if (path.includes('/horaires')) return [...horaires, { ...horaires[0], publicId: 'hx', libelle: 'Solennité de Marie', dateSpecifique: '2031-05-24', jourSemaine: 'SAMEDI', natureHonoraire: 'SPECIALE', uniqueSurParoisse: true }];
+  if (path.includes('/anciens')) return [passage('s3', parish.nom, 'GESTIONNAIRE', '2027-02-01T08:00:00', '2029-08-31T18:00:00')];
+  if (path.includes('/admin/users/u2')) return members[1];
+  if (path.includes('/admin/users')) return members;
+  if (path.includes('/admin/profile')) return members[0];
+  if (path.includes('/chorales')) return [{ publicId: 'ch1', nom: 'Chorale Sainte-Cécile', description: 'Messe de 9 h' }, { publicId: 'ch2', nom: 'Chœur des jeunes' }];
+  if (path.includes('/pastoral')) return pastoral;
+  if (/\/paroisses\/p1$/.test(path)) return { ...parish, email: 'contact@paroisse.test', telephone: '+22890112233', logoPresent: false, statutTenant: 'ACTIVE' };
   if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];
+  if (path.includes('/type-demandes/t')) return type;
   if (path.includes('/type-demandes')) return [type];
   if (path.includes('/forfait-tarifs')) return [forfait('f1', 'NORMALE', 2000, 1), forfait('f2', 'DOMINICALE', 5000, 1), forfait('f9', 'NORMALE', 18000, 9)];
   if (path.includes('/type-paiement')) return [{ publicId: 'tm', libelle: 'TMoney', mode: 'TMONEY' }, { publicId: 'fl', libelle: 'Flooz', mode: 'FLOOZ' }, { publicId: 'es', libelle: 'Au comptant', mode: 'ESPECES' }];
-  if (path.includes('/paiements/quote')) return { montantFacture: 2000, montantFraisPlateforme: 100, feePercentPlateforme: 5, montantCharge: 2100, providerFeesPending: true };
+  const price = (mode, fee) => ({ mode, montantFacture: 2000, montantFraisPlateforme: 150, montantFraisAgregeateur: fee || 0, montantFrais: 150 + (fee || 0), montantCharge: 2150 + (fee || 0), providerFeesPending: !fee });
+  if (path.includes('/paiements/quote')) return price('TMONEY', 54);
+  if (path.includes('/paiements/frais')) return [price('TMONEY', 54), price('FLOOZ', 43), price('CARTE')];
   if (/\/demandes\/(code|d1)/.test(path)) return demande;
+  if (/\/demandes\/paroisse\/[^/]+\/liste/.test(path)) return { content: [demande, { ...demande, publicId: 'd2', statutDemande: 'VALIDEE' }, { ...demande, publicId: 'd3', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', dateDetailsPaiement: '2029-12-21T09:00:00' }], totalElements: 43, totalPages: 3, page: 0, size: 20 };
   if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
   return [];
 }
@@ -69,31 +169,95 @@ function mock(path, authed) {
 /* ── Écrans : [nom, chemin, connecté ?, préparation] ── */
 const today = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
 const filled = { intention: 'Action de grâce pour la famille', telCountryIso: 'TG', telNational: '90123456', telFidele: '+22890123456' };
-const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: '18:30 · Messe du soir' };
+const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: 'Messe du soir', horaireHeureCelebration: '18:30', forfaitJoursCelebrationAutorises: DAYS, typeDemandeJoursCelebrationAutorises: DAYS, typeDemandeDelaiMinimumHeures: 24, typePaiementPublicId: 'tm', typePaiementMode: 'TMONEY' };
 const next = (label) => (page) => page.getByRole('button', { name: label, exact: true }).click();
 const SCREENS = [
   ['accueil', '/'],
   ['demande-1-intention', '/demande'],
-  ['demande-1-erreur', '/demande', false, null, next('Choisir la célébration')],
-  ['demande-2-celebration', '/demande', false, filled, next('Choisir la célébration')],
-  ['demande-3-paiement', '/demande', false, chosen, async (page) => {
-    await next('Choisir la célébration')(page);
-    await next('Choisir le paiement')(page);
-  }],
+  ['demande-1-erreur', '/demande', false, null, next('Continuer')],
+  ['demande-1-paroisse', '/demande?choix=paroisse', false, filled],
+  ['demande-1-jour', '/demande', false, chosen],
+  ['demande-2-envoi', '/demande?etape=2', false, chosen],
+  ['confirmation', '/demande/confirmation'],
   ['horaires', '/horaires'],
   ['suivi', '/suivi'],
   ['suivi-resultat', '/suivi/resultat'],
   ['paiement', '/paiement'],
   ['paiement-retour', '/paiement?status=pending'],
   ['offres', '/offres'],
+  ['demande-2-email', '/demande?etape=2', false, chosen, async (page) => { const field = page.locator('input[type=email]').first(); await field.fill('afi.mensah@gmial.com'); await field.press('Tab'); }],
   ['inscription-paroisse', '/inscription-paroisse'],
+  ['telechargement', '/telechargement'],
+  ['plan-du-site', '/plan-du-site'],
   ['connexion', '/admin/login'],
   ['admin-tableau-de-bord', '/admin/dashboard', true],
+  ['admin-menu', '/admin/dashboard', true, null, async (page) => { const menu = page.locator('.mobile-tabs button'); if (await menu.isVisible()) await menu.click(); }],
+  ['admin-jour', '/admin/programmations/2030-01-06', true],
   ['admin-demandes', '/admin/demandes', true],
+  ['admin-demande-nouvelle', '/admin/demandes/nouvelle', true],
   ['admin-demande-detail', '/admin/demandes/d1', true],
+  ['admin-demande-jour', '/admin/demandes/d1/modifier', true],
+  ['admin-demandes-toutes', '/admin/demandes?vue=toutes', true],
   ['admin-feuille-intentions', '/admin/feuille-intentions', true],
+  ['admin-jour-messes', '/admin/programmations/2030-01-06', true, null, next('Modifier les messes de ce jour')],
+  ['admin-liturgie', '/admin/liturgie?mois=2030-01', true],
+  ['admin-liturgie-messe', '/admin/liturgie/2030-01-06/e1', true],
+  ['admin-liturgie-office', '/admin/liturgie/nouvel-office', true],
+  ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
+  ['admin-tresorerie', '/admin/tresorerie', true],
+  ['admin-caisse', '/admin/tresorerie?vue=especes', true],
+  ['admin-quetes', '/admin/quetes?mois=2030-01', true],
+  ['admin-quete', '/admin/quetes/2030-01/q2', true],
+  ['admin-quetes-noms', '/admin/quetes/noms', true],
+  ['admin-quete-saisie', '/admin/quetes/2030-01/q1/modifier', true],
+  ['admin-factures', '/admin/factures', true],
+  ['admin-facture', '/admin/factures/f1', true],
   ['admin-paiements', '/admin/paiements', true],
+  ['admin-horaires', '/admin/horaires', true],
   ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],
+  ['admin-horaire-date', '/admin/horaires/nouveau', true, null, next('À une date précise')],
+  ['admin-horaire', '/admin/horaires/h01/modifier', true],
+  ['admin-tarifs', '/admin/types-demandes', true],
+  ['admin-type-nouveau', '/admin/types-demandes/nouveau', true],
+  ['admin-tarif', '/admin/forfaits/f9/modifier', true],
+  ['admin-equipe', '/admin/equipe', true],
+  ['admin-equipe-ajout', '/admin/equipe/nouveau', true],
+  ['admin-equipe-membre', '/admin/equipe/u2/modifier', true],
+  ['admin-recu', '/admin/recu', true],
+  ['admin-profil', '/admin/profil', true],
+  ['admin-chorales', '/admin/chorales', true],
+  ['admin-pastorale', '/admin/pastorale', true],
+  ['admin-pastorale-ajout', '/admin/pastorale', true, null, next('Ajouter une activité')],
+  ['admin-pastorale-personnes', '/admin/pastorale', true, null, next('Personnes')],
+  ['admin-pastorale-groupes', '/admin/pastorale', true, null, next('Groupes')],
+  ['plateforme-accueil', '/admin/plateforme', true],
+  ['plateforme-paroisses', '/admin/paroisses', true],
+  ['plateforme-paroisse', '/admin/paroisses/p1', true],
+  ['plateforme-paroisse-fermee', '/admin/paroisses/p3', true],
+  ['plateforme-paroisse-ajout', '/admin/paroisses/nouvelle', true],
+  ['plateforme-paroisse-modifier', '/admin/paroisses/p1/modifier', true],
+  ['plateforme-inscriptions', '/admin/inscriptions-paroisse', true],
+  ['plateforme-inscription', '/admin/inscriptions-paroisse/i1', true],
+  ['plateforme-inscription-acceptee', '/admin/inscriptions-paroisse/i2', true],
+  ['plateforme-abonnements', '/admin/abonnements', true],
+  ['plateforme-virements', '/admin/reversements', true],
+  ['plateforme-virement', '/admin/reversements', true, null, (page) => page.locator('button.row-link').first().click()],
+  ['plateforme-gains', '/admin/gains', true],
+  ['plateforme-demandes', '/admin/demandes-plateforme', true],
+  ['plateforme-journal', '/admin/journal-administratif', true, null, (page) => page.getByText('Filtrer ou télécharger').click()],
+  ['plateforme-suivi', '/admin/suivi-technique', true],
+  ['plateforme-suivi-activite', '/admin/suivi-technique', true, null, next('Activité')],
+  ['plateforme-suivi-arrets', '/admin/suivi-technique', true, null, next('Arrêts et tâches')],
+  ['plateforme-utilisateurs', '/admin/utilisateurs', true],
+  ['plateforme-utilisateur', '/admin/utilisateurs/u2/modifier', true],
+  ['plateforme-nomination', '/admin/utilisateurs/u2/nomination', true],
+  ['plateforme-utilisateur-ajout', '/admin/utilisateurs/nouveau', true],
+  ['plateforme-doyennes', '/admin/doyennes', true],
+  ['plateforme-doyenne', '/admin/doyennes', true, null, next('Ajouter un doyenné')],
+  ['plateforme-formules', '/admin/tarification-saas', true],
+  ['plateforme-formule', '/admin/tarification-saas', true, null, next('Ajouter une formule')],
+  ['plateforme-paiements', '/admin/types-paiement', true],
+  ['plateforme-modele', '/admin/catalogue-modele', true],
 ].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));
 
 const VIEWS = [
@@ -118,6 +282,7 @@ function measure() {
   const all = (sel) => [...document.querySelectorAll(sel)].filter(visible);
 
   const over = document.documentElement.scrollWidth - innerWidth;
+  if (/403 · Accès refusé/.test(document.body.innerText)) add('page-refusee', 'bloquant', null, 'l’écran attendu ne s’affiche pas');
   if (over > 1) add('debordement-horizontal', 'bloquant', null, `${over}px de trop`);
   const h1 = all('h1');
   if (h1.length !== 1) add('titre-h1', 'mineur', null, `${h1.length} h1 visible(s), 1 attendu`);
@@ -214,16 +379,18 @@ function measure() {
 const browser = await chromium.launch();
 const results = [];
 async function run([name, path, authed = false, draft = null, prepare = null], view) {
+  const platform = name.startsWith('plateforme-');
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: view.theme, reducedMotion: 'reduce', locale: 'fr-FR', timezoneId: 'Africa/Lome' });
-  await ctx.addInitScript(({ code, draft, authed, user, parish }) => {
+  await ctx.addInitScript(({ code, draft, authed, user, parishes }) => {
     for (const k of ['ms_nav_tracking_code', 'ms_nav_payment_code', 'ms_nav_invoice_code']) sessionStorage.setItem(k, code);
+    sessionStorage.setItem('public_demande_dernier_resultat', JSON.stringify({ codeSuivie: code, statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY' }));
     if (draft) sessionStorage.setItem('public_demande_draft_v4', JSON.stringify(draft));
     if (authed) {
       localStorage.setItem('church_auth_session', '1');
       localStorage.setItem('church_auth_user', JSON.stringify(user));
-      localStorage.setItem('paroisses', JSON.stringify([parish]));
+      localStorage.setItem('paroisses', JSON.stringify(parishes));
     }
-  }, { code: CODE, draft, authed, user, parish });
+  }, { code: CODE, draft, authed, user: platform ? platformUser : user, parishes: platform ? [] : [parish] });
   const page = await ctx.newPage();
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -231,7 +398,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     if (!api) return route.continue();
     if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
-    const body = mock(url.pathname + url.search, authed);
+    const body = mock(url.pathname + url.search, authed, platform);
     return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
   });
   const row = { screen: name, view: view.id };

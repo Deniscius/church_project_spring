@@ -6,6 +6,7 @@ import AppAlert from '../../components/ui/AppAlert';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
 import AppSelect from '../../components/ui/AppSelect';
+import EmailInput from '../../components/ui/EmailInput';
 import PhoneField from '../../components/ui/PhoneField';
 import { validateOptionalPhone } from '../../utils/phone';
 import { FieldLabel } from '../../components/ui/HelpTip';
@@ -14,6 +15,7 @@ import { inscriptionService } from '../../services/inscription.service';
 import { planSaasService } from '../../services/planSaas.service';
 import { apiClient } from '../../services/http/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { emailError } from '../../utils/email';
 import { HELP } from '../../constants/helpTips';
 import { sanitizePersonNameInput, personNameError } from '../../utils/personName';
 import { DEFAULT_PHONE_COUNTRY_ISO } from '../../utils/phone';
@@ -92,7 +94,7 @@ function FileDropField({ id, label, help, file, onChange, required }) {
         ) : (
           <span className="onboard-file-meta">
             <strong>Choisir un fichier</strong>
-            <span className="muted text-sm">PDF, JPEG ou PNG — 5 Mo max</span>
+            <span className="muted text-sm">PDF, JPEG ou PNG, 5 Mo maximum</span>
           </span>
         )}
       </label>
@@ -252,10 +254,7 @@ export default function ParishRegistrationPage() {
       if (!form.adresse.trim() || form.adresse.trim().length < 5) {
         return 'Indiquez une adresse complète (quartier, rue, ville).';
       }
-      if (form.email.trim()) {
-        const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
-        if (!okEmail) return 'E-mail de la paroisse invalide.';
-      }
+      if (emailError(form.email)) return `E-mail de la paroisse : ${emailError(form.email)}`;
       const phone = validateOptionalPhone(form.telephoneCountryIso, form.telephoneNational);
       if (!phone.ok) return phone.message;
     }
@@ -292,8 +291,8 @@ export default function ParishRegistrationPage() {
       setError('Indiquez votre e-mail personnel.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.adminEmail.trim())) {
-      setError('Indiquez une adresse e-mail personnelle valide.');
+    if (emailError(form.adminEmail)) {
+      setError(emailError(form.adminEmail));
       return;
     }
     if (!form.adminNom.trim() || !form.adminPrenom.trim()) {
@@ -424,9 +423,8 @@ export default function ParishRegistrationPage() {
 
   if (done) {
     return (
-      <div className="onboard-shell public-page">
-        <div className="onboard-success card">
-          <p className="onboard-kicker">Dossier reçu</p>
+      <div className="site-width page onboard-shell">
+        <div className="onboard-success">
           <h1>Merci, {done.nomParoisse}</h1>
           <p className="muted">
             Votre inscription et vos documents sont en cours de validation par Missanye.
@@ -442,51 +440,25 @@ export default function ParishRegistrationPage() {
     );
   }
 
-  const currentStep = STEPS[step - 1];
 
   return (
-    <div className="onboard-shell public-page">
-      <header className="onboard-hero">
-        <p className="onboard-kicker">Inscription paroisse · Missanye</p>
-        <h1>Ouvrir l’espace de votre paroisse</h1>
-        <p className="muted">
+    <div className="site-width page onboard-shell">
+      <h1>Ouvrir l’espace de votre paroisse</h1>
+      {step === 1 ? (
+        <p className="page-lead">
           Cinq étapes courtes. Vous ne payez rien maintenant : nous vérifions d’abord votre dossier.
         </p>
-      </header>
+      ) : null}
 
-      <div className="onboard-progress" aria-hidden="true">
-        <div className="onboard-progress-bar" style={{ width: `${progressPct}%` }} />
-      </div>
-
-      <div className="onboard-progress-meta">
-        <p className="onboard-progress-label">
-          Étape {step}/{STEPS.length}
-          <span aria-hidden="true"> — </span>
-          <strong>{currentStep?.label}</strong>
-        </p>
-        <ol className="onboard-steps" aria-label="Étapes d’inscription">
-          {STEPS.map((s) => {
-            const state = step === s.id ? 'active' : step > s.id ? 'done' : '';
-            return (
-              <li key={s.id} className={state}>
-                <button
-                  type="button"
-                  className="onboard-step-btn"
-                  disabled={s.id > step}
-                  onClick={() => s.id < step && goToStep(s.id)}
-                  aria-current={step === s.id ? 'step' : undefined}
-                >
-                  <span className="onboard-step-index">{step > s.id ? '✓' : s.id}</span>
-                  <span className="onboard-step-label">{s.short}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      <div className="onboard-progress">
+        <p>Étape {step} sur {STEPS.length}</p>
+        <div className="step-progress" aria-hidden="true">
+          <span style={{ width: `${progressPct}%` }} />
+        </div>
       </div>
 
       <form
-        className="onboard-panel card"
+        className="onboard-panel"
         onSubmit={step === 5 ? onSubmit : (e) => { e.preventDefault(); next(); }}
         noValidate
       >
@@ -610,23 +582,14 @@ export default function ParishRegistrationPage() {
                 ) : null}
               </div>
 
-              <div className="form-field">
-                <FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>
-                  E-mail de la paroisse (facultatif)
-                </FieldLabel>
-                <AppInput
-                  id="reg-email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={150}
-                  value={form.email}
-                  onChange={(e) => setField('email', e.target.value)}
-                  placeholder="ex. secretariat@paroisse.tg"
-                />
-                <span className="muted text-sm">
-                  L’adresse du secrétariat, si elle existe.
-                </span>
-              </div>
+              <EmailInput
+                id="reg-email"
+                label={<FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>E-mail de la paroisse (facultatif)</FieldLabel>}
+                value={form.email}
+                onChange={(value) => setField('email', value)}
+                placeholder="ex. secretariat@paroisse.tg"
+                hint="L’adresse du secrétariat, si elle existe."
+              />
 
               <div className="form-field">
                 <FieldLabel htmlFor="reg-tel-national" help={HELP.inscription.telephone}>
@@ -724,21 +687,16 @@ export default function ParishRegistrationPage() {
                     disabled={otpVerified}
                   />
                 </div>
-                <div className="form-field full">
-                  <FieldLabel htmlFor="reg-admin-email" help={HELP.inscription.adminEmail} required>
-                    E-mail personnel (recevra le code)
-                  </FieldLabel>
-                  <AppInput
-                    id="reg-admin-email"
-                    required
-                    type="email"
-                    autoComplete="email"
-                    value={form.adminEmail}
-                    onChange={(e) => setField('adminEmail', e.target.value)}
-                    disabled={otpVerified}
-                    placeholder="ex. jean.dupont@gmail.com"
-                  />
-                </div>
+                <EmailInput
+                  id="reg-admin-email"
+                  label={<FieldLabel htmlFor="reg-admin-email" help={HELP.inscription.adminEmail} required>Votre e-mail</FieldLabel>}
+                  required
+                  value={form.adminEmail}
+                  onChange={(value) => setField('adminEmail', value)}
+                  disabled={otpVerified}
+                  placeholder="ex. jean.dupont@gmail.com"
+                  hint="Le code y est envoyé. Vous vous connecterez ensuite avec cette adresse."
+                />
                 <div className="form-field">
                   <FieldLabel htmlFor="reg-admin-tel-national" help={HELP.inscription.telephone}>
                     Téléphone
@@ -809,7 +767,7 @@ export default function ParishRegistrationPage() {
                 <p className="muted text-sm" style={{ marginTop: 8, marginBottom: 0 }}>
                   Identifiant réservé : <strong>{form.adminUsername}</strong>.
                   Le mot de passe temporaire a été envoyé uniquement à{' '}
-                  <strong>{form.adminEmail}</strong> — il n’apparaît jamais dans cette page.
+                  <strong>{form.adminEmail}</strong>. Il n’apparaît jamais dans cette page.
                 </p>
               </AppAlert>
             ) : null}
@@ -925,8 +883,8 @@ export default function ParishRegistrationPage() {
             </div>
 
             <p className="muted text-sm">
-              Aucun paiement maintenant. Après validation, un e-mail professionnel Missanye
-              sera associé à la paroisse et vous pourrez vous connecter.
+              Aucun paiement maintenant. Après validation, vous vous connecterez avec votre
+              identifiant ou votre adresse e-mail.
             </p>
           </section>
         ) : null}

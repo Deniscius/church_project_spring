@@ -17,8 +17,8 @@ class LocalReceiptTest {
         var demand=demand().put("intention","Une longue intention pour toute la famille et les proches. ".repeat(30));
         var dates=demand.putArray("datesCelebration");for(int day=1;day<=30;day++)dates.add("2027-01-"+String.format("%02d",day));
         try(var reader=new PdfReader(LocalReceipt.render(branding,demand))){
-            assertEquals(1,reader.getNumberOfPages());assertTrue(reader.getPageN(1).getAsDict(com.lowagie.text.pdf.PdfName.RESOURCES).getAsDict(com.lowagie.text.pdf.PdfName.XOBJECT).size()>0);String content=new PdfTextExtractor(reader).getTextFromPage(1);
-            assertTrue(content.contains("ORIGINAL"));assertTrue(content.contains("DUPLICATA"));assertTrue(content.contains("Non payée"));assertTrue(content.contains("+26"));assertTrue(content.contains("paroisse@example.test"));assertTrue(content.contains("Alice AMEGA"));
+            assertEquals(1,reader.getNumberOfPages());assertTrue(reader.getPageN(1).getAsDict(com.lowagie.text.pdf.PdfName.RESOURCES).getAsDict(com.lowagie.text.pdf.PdfName.XOBJECT).size()>0);String content=new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+"," ");
+            assertTrue(content.contains("ORIGINAL"));assertTrue(content.contains("DUPLICATA"));assertTrue(content.contains("Non payée"));assertTrue(content.contains("30 messes, du 1er janvier 2027 au 30 janvier 2027"));assertTrue(content.contains("paroisse@example.test"));assertTrue(content.contains("Alice AMEGA"));
             assertFalse(content.contains("Payée"));assertFalse(content.contains("TRANSMISSION"));assertFalse(content.contains("LOCAL"));
         }
     }
@@ -28,6 +28,6 @@ class LocalReceiptTest {
         try(var reader=new PdfReader(LocalReceipt.render(branding,demand))){before=new PdfTextExtractor(reader).getTextFromPage(1);}
         demand.put("localPending",false).put("statutPaiement","PAYE").put("codeSuivie","MS-SP-ABCDEFGHJK");
         try(var reader=new PdfReader(LocalReceipt.render(branding,demand))){after=new PdfTextExtractor(reader).getTextFromPage(1);}
-        assertEquals(before,after);assertTrue(before.contains("Espèces · Saint Paul · Payée"));assertTrue(before.contains(demand.path("localReference").asText()));
+        assertEquals(before,after);assertTrue(before.contains("Payé par : Espèces"));assertTrue(before.contains(demand.path("localReference").asText()));
     }
 }

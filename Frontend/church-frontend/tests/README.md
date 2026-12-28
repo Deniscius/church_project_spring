@@ -35,9 +35,10 @@ sa réouverture, le téléchargement et la reprise après HTTP 503 sur des écra
 ### Coordonnées du profil
 
 Après construction et lancement du preview comme pour `receipt_browser.py`,
-`python tests/profile_browser.py` vérifie que le téléphone modifié est transmis
-et que l’e-mail professionnel en lecture seule est conservé. Les réponses API
-sont synthétiques ; aucun compte réel n’est utilisé.
+`python tests/profile_browser.py` vérifie que le téléphone modifié est transmis,
+puis qu’une adresse e-mail n’est remplacée qu’après le code reçu : adresse mal
+écrite, domaine refusé, faute de frappe signalée, mauvais code, bon code. Les
+réponses API sont synthétiques ; aucun compte réel n’est utilisé.
 
 `python tests/saspay_browser.py` vérifie sur le build local les frais SasPay à
 confirmer, l’e-mail du payeur, l’envoi du checkout et un refus sans redirection,

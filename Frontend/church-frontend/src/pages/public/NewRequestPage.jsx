@@ -1,344 +1,221 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import PageHeader from '../../components/ui/PageHeader';
-import FormStepper from '../../components/ui/FormStepper';
-import FormError from '../../components/ui/FormError';
-import ApplicantForm from '../../components/public/ApplicantForm';
-import CelebrationChoiceForm from '../../components/public/CelebrationChoiceForm';
-import RequestSummaryCard from '../../components/public/RequestSummaryCard';
-import ScheduleSelector from '../../components/public/ScheduleSelector';
-import DatesSelector from '../../components/public/DatesSelector';
-import PaymentTypeSelector from '../../components/public/PaymentTypeSelector';
-import DemandeUserGuide from '../../components/public/DemandeUserGuide';
-import TrackingSuccessDialog from '../../components/public/TrackingSuccessDialog';
+import StepFrame from '../../components/public/demande/StepFrame';
+import IntentionField from '../../components/public/demande/IntentionField';
+import ParishStep from '../../components/public/demande/ParishStep';
+import DayStep from '../../components/public/demande/DayStep';
+import SendStep from '../../components/public/demande/SendStep';
+import Chevron from '../../components/ui/Chevron';
 import AppDialog from '../../components/ui/AppDialog';
-import AppButton from '../../components/ui/AppButton';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
-import { useToast } from '../../contexts/toast.context';
-import { useScrollToError } from '../../hooks/useScrollToError';
+import { lowestTotal, usePaymentFees } from '../../hooks/queries/usePaymentFees';
+import { useHorairesByParishQuery, useParoissesPublicQuery } from '../../hooks/queries/usePublicReferentiel';
+import { isOnlineMode } from '../../constants/paymentModes';
+import { requestService } from '../../services/request.service';
+import { draftCelebration } from '../../utils/celebrationText';
+import { lastParish, rememberParish } from '../../utils/lastParish';
+import { suggestCelebrationDateFromWeekday } from '../../utils/demandePrefill';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { normalizeFormErrors } from '../../utils/formErrors';
+import { goToPayment } from '../../utils/sensitiveNav';
 import {
   buildDemandeRequestBody,
+  lastReachableStep,
   persistDemandeCreationResult,
+  validateIntention,
   validatePublicDemandeDraft,
   validatePublicDemandeStep,
 } from '../../utils/publicDemandeValidation';
-import { isMultiCelebrationForfait, WEEK_DAY_LABELS } from '../../constants/enums';
-import { formatCurrency } from '../../utils/formatCurrency';
-import { useHorairesByParishQuery, useParoissesPublicQuery } from '../../hooks/queries/usePublicReferentiel';
-import { formatTime } from '../../utils/formatTime';
-import { formatDateShort } from '../../utils/formatDate';
-import { suggestCelebrationDateFromWeekday } from '../../utils/demandePrefill';
-import { requestService } from '../../services/request.service';
-import { normalizeFormErrors } from '../../utils/formErrors';
-import { scrollElementIntoView } from '../../utils/scrollToError';
 
-const STEPS = [
-  { id: 'identity', label: 'Votre intention' },
-  { id: 'celebration', label: 'Célébration' },
-  { id: 'payment', label: 'Paiement' },
-];
+const TOTAL = 2;
 
-function nextActionLabel(step, pending) {
-  if (pending) return 'Envoi…';
-  if (step === 1) return 'Choisir la célébration';
-  if (step === 2) return 'Choisir le paiement';
-  return 'Confirmer ma demande';
+function stepTitle(step, { choosingParish, pay }) {
+  if (choosingParish) return 'Dans quelle paroisse ?';
+  if (step === 1) return 'Demander une messe';
+  return pay ? 'Vérifiez, puis payez' : 'Vérifiez, puis envoyez';
 }
 
 export default function NewRequestPage() {
   const navigate = useNavigate();
-  const toast = useToast();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { draft, patch, reset } = usePublicDemandeDraft();
-  const multi = isMultiCelebrationForfait(draft.forfaitNombreCelebration);
-  const [step, setStep] = useState(1);
-  const [errors, setErrors] = useState([]);
-  const [successResult, setSuccessResult] = useState(null);
-  const errorRef = useScrollToError(errors.length ? errors.join('|') : null);
+  const [params, setParams] = useSearchParams();
+  const { draft, dispatch, patch, reset } = usePublicDemandeDraft();
+  // Un message d’erreur ne vaut que pour la saisie vérifiée : il disparaît dès qu’elle change.
+  const [checked, setChecked] = useState({ draft: null, errors: [] });
+  const errors = checked.draft === draft ? checked.errors : [];
+  const setErrors = (list) => setChecked({ draft, errors: list });
   const [confirmReset, setConfirmReset] = useState(false);
-  const urlPrefillDone = useRef(false);
 
-  // Le bandeau suffit : un toast masquerait les boutons sur mobile. Si les erreurs
-  // n’ont pas changé, on ramène quand même la personne au bandeau.
-  const showErrors = (messages) => {
-    setErrors(messages);
-    scrollElementIntoView(errorRef.current);
-  };
-
-  const urlParoisse = searchParams.get('paroisse') || '';
-  const urlHoraire = searchParams.get('horaire') || '';
-  const { data: paroisses = [] } = useParoissesPublicQuery();
-  const { data: horaires = [] } = useHorairesByParishQuery(
-    urlParoisse || draft.paroissePublicId || undefined
+  // L’étape est dans l’adresse : le bouton retour du téléphone revient à la question d’avant.
+  const step = Math.min(
+    Math.max(1, Number(params.get('etape')) || 1),
+    lastReachableStep(draft)
   );
+  const choosingParish = params.get('choix') === 'paroisse';
+  const speciale = draft.forfaitNature === 'SPECIALE';
+  const online = isOnlineMode(draft.typePaiementMode);
 
-  // Deep-link /demande?paroisse=&horaire= (et rattrapage si sessionStorage incomplet).
+  /* Lien direct /demande?paroisse=…&horaire=… : rempli une fois, puis retiré de l’adresse. */
+  const urlParoisse = params.get('paroisse') || '';
+  const urlHoraire = params.get('horaire') || '';
+  const { data: paroisses } = useParoissesPublicQuery({ enabled: Boolean(urlParoisse) });
+  const { data: urlHoraires } = useHorairesByParishQuery(urlHoraire ? urlParoisse : '');
   useEffect(() => {
-    if (urlPrefillDone.current) return;
-    const paroisseId = urlParoisse || draft.paroissePublicId;
-    if (!paroisseId || !paroisses.length) return;
-
-    const parish = paroisses.find((p) => p.publicId === paroisseId);
-    if (!parish) {
-      if (urlParoisse) urlPrefillDone.current = true;
-      return;
-    }
-
-    const horaireId = urlHoraire || draft.horairePublicId || '';
-    const slot = horaireId
-      ? (horaires || []).find((h) => h.publicId === horaireId)
-      : null;
-
-    // Attendre les horaires si un créneau est demandé.
-    if (horaireId && !slot && (urlHoraire || !draft.horaireLibelle)) {
-      return;
-    }
-
-    urlPrefillDone.current = true;
-    const next = {
-      paroissePublicId: parish.publicId,
-      paroisseNom: parish.nom || draft.paroisseNom || '',
-    };
-    if (slot) {
-      next.horairePublicId = slot.publicId;
-      next.horaireLibelle = [
-        formatTime(slot.heureCelebration),
-        slot.libelle,
-      ].filter(Boolean).join(' · ');
-      next.horaireHeureCelebration = formatTime(slot.heureCelebration) || '';
-      next.horaireJourSemaine = slot.jourSemaine || draft.horaireJourSemaine || '';
-      next.prefillNatureHonoraire = slot.natureHonoraire || draft.prefillNatureHonoraire || '';
-      next.prefillFromSchedule = true;
-      if (!draft.dateDebut && next.horaireJourSemaine) {
-        next.dateDebut = suggestCelebrationDateFromWeekday(
-          next.horaireJourSemaine,
-          draft.typeDemandeDelaiMinimumHeures ?? 24
-        );
+    if (!urlParoisse || !paroisses || (urlHoraire && !urlHoraires)) return;
+    const parish = paroisses.find((p) => p.publicId === urlParoisse);
+    if (parish) {
+      dispatch({ type: 'SELECT_PAROISSE', payload: { publicId: parish.publicId, nom: parish.nom } });
+      const slot = urlHoraires?.find((h) => h.publicId === urlHoraire);
+      if (slot) {
+        patch({
+          dateDebut: slot.dateSpecifique || suggestCelebrationDateFromWeekday(slot.jourSemaine),
+          horairePublicId: slot.publicId,
+          horaireHeureCelebration: slot.heureCelebration || '',
+          horaireJourSemaine: slot.jourSemaine || '',
+          prefillNatureHonoraire: slot.natureHonoraire || '',
+          prefillFromSchedule: true,
+        });
       }
-    } else if (draft.prefillFromSchedule && !draft.dateDebut && draft.horaireJourSemaine) {
-      next.dateDebut = suggestCelebrationDateFromWeekday(
-        draft.horaireJourSemaine,
-        draft.typeDemandeDelaiMinimumHeures ?? 24
-      );
     }
+    setParams({}, { replace: true });
+  }, [urlParoisse, urlHoraire, paroisses, urlHoraires, dispatch, patch, setParams]);
 
-    patch(next);
-    if (urlParoisse || urlHoraire) {
-      setSearchParams({}, { replace: true });
-    }
-  }, [
-    paroisses,
-    horaires,
-    urlParoisse,
-    urlHoraire,
-    draft.paroissePublicId,
-    draft.horairePublicId,
-    draft.paroisseNom,
-    draft.horaireLibelle,
-    draft.horaireJourSemaine,
-    draft.dateDebut,
-    draft.prefillFromSchedule,
-    draft.prefillNatureHonoraire,
-    draft.typeDemandeDelaiMinimumHeures,
-    patch,
-    setSearchParams,
-  ]);
+  // La paroisse de la dernière demande est reprise ; « Changer » reste à côté.
+  const hasParish = Boolean(draft.paroissePublicId || urlParoisse);
+  useEffect(() => {
+    const known = hasParish ? null : lastParish();
+    if (known) dispatch({ type: 'SELECT_PAROISSE', payload: known });
+  }, [hasParish, dispatch]);
 
-  const goToConfirmation = (result) => {
-    reset();
-    navigate('/demande/confirmation', { replace: true, state: result });
+  // Nouvel écran : on repart du haut, ou de la partie à compléter, et le lecteur d’écran l’annonce.
+  const target = useRef('');
+  const view = `${step}-${choosingParish}`;
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (previousView.current === view) return;
+    previousView.current = view;
+    window.scrollTo(0, 0);
+    document.querySelector('.step-title')?.focus({ preventScroll: true });
+    const id = target.current;
+    target.current = '';
+    // Après le navigateur, qui remet lui-même la page en haut lors d’un retour.
+    if (id) window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60);
+  }, [view]);
+
+  const goTo = (next) => {
+    setErrors([]);
+    setParams(next > 1 ? { etape: String(next) } : {});
+  };
+  const chooseParish = () => {
+    setErrors([]);
+    setParams({ choix: 'paroisse' });
+  };
+  // Retour par l’historique, pour que le bouton du téléphone garde le bon ordre.
+  const leaveParish = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else setParams({}, { replace: true });
+  };
+  const edit = (id) => {
+    target.current = id;
+    goTo(1);
   };
 
   const mutation = useMutation({
     mutationFn: (body) => requestService.create(body),
     onSuccess: (data) => {
+      rememberParish({ publicId: draft.paroissePublicId, nom: draft.paroisseNom });
       const result = {
         codeSuivie: data.codeSuivie,
         statutDemande: data.statutDemande,
         statutPaiement: data.statutPaiement,
         statutValidation: data.statutValidation,
-        refFacture: data.refFacture,
         montant: data.montant,
+        modePaiement: draft.typePaiementMode,
+        validationRequise: speciale,
       };
       persistDemandeCreationResult(result);
-      setSuccessResult(result);
-      toast.success('Demande enregistrée. Conservez votre code de suivi.');
+      if (online && !speciale) {
+        goToPayment(navigate, data.codeSuivie, { replace: true });
+      } else {
+        navigate('/demande/confirmation', { replace: true });
+      }
+      reset();
     },
-    onError: (err) => {
-      showErrors(normalizeFormErrors(err));
-    },
+    onError: (error) => setErrors(normalizeFormErrors(error)),
   });
 
-  const submitDemande = () => {
-    const { ok, errors: v } = validatePublicDemandeDraft(draft);
-    if (!ok) {
-      showErrors(v);
+  const next = () => {
+    if (mutation.isPending || mutation.isSuccess) return;
+    const check = step < TOTAL ? validatePublicDemandeStep(step, draft) : validatePublicDemandeDraft(draft);
+    setErrors(check.errors);
+    if (!check.ok) {
+      if (step === 2) {
+        if (!draft.telFidele) document.getElementById('fd-phone-national')?.focus();
+      } else if (!validateIntention(draft).ok) document.getElementById('fd-intention')?.focus();
+      else if (!draft.paroissePublicId) chooseParish();
+      else document.querySelector('.step-day')?.scrollIntoView();
       return;
     }
-    setErrors([]);
-    mutation.mutate(buildDemandeRequestBody(draft));
+    if (step < TOTAL) goTo(step + 1);
+    else mutation.mutate(buildDemandeRequestBody(draft));
   };
 
-  const goNext = () => {
-    if (mutation.isPending || successResult) return;
-    const { ok, errors: v } = validatePublicDemandeStep(step, draft);
-    if (!ok) {
-      showErrors(v);
-      return;
-    }
-    setErrors([]);
-    if (step < STEPS.length) {
-      setStep((s) => s + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    submitDemande();
-  };
-
-  const goPrev = () => {
-    if (mutation.isPending || successResult) return;
-    setErrors([]);
-    setStep((s) => Math.max(1, s - 1));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const resetForm = () => {
-    if (mutation.isPending) return;
-    setConfirmReset(false);
-    reset();
-    setStep(1);
-    setErrors([]);
-    setSuccessResult(null);
-    toast.info('Formulaire réinitialisé.');
-  };
-
-  const amountLabel = draft.forfaitMontant != null
-    ? formatCurrency(Number(draft.forfaitMontant))
-    : null;
-
-  const prefillBanner = draft.prefillFromSchedule
-    ? [
-      draft.paroisseNom,
-      draft.horaireLibelle || draft.horaireHeureCelebration,
-      draft.horaireJourSemaine
-        ? (WEEK_DAY_LABELS[draft.horaireJourSemaine] || draft.horaireJourSemaine)
-        : null,
-      formatDateShort(draft.dateDebut),
-      draft.typeDemandeLibelle,
-      draft.forfaitLabel,
-    ].filter(Boolean).join(' · ')
+  const chosen = step === 1 && draft.forfaitTarifPublicId && draft.dateDebut
+    ? draftCelebration(draft)
     : '';
+  const fees = usePaymentFees(chosen || step === TOTAL ? draft.forfaitMontant : 0);
+  const total = lowestTotal(fees);
+  const price = total
+    ? `${total.same ? '' : 'À partir de '}${formatCurrency(total.amount)}, frais compris`
+    : `${formatCurrency(draft.forfaitMontant)}, plus les frais de paiement`;
+
+  let actionLabel = 'Continuer';
+  if (step === TOTAL) {
+    actionLabel = online && !speciale ? 'Continuer vers le paiement' : 'Envoyer ma demande';
+    if (mutation.isPending) actionLabel = 'Envoi…';
+  }
 
   return (
-    <div className="stack public-page demande-page">
-      <PageHeader
-        title="Faire une demande de messe"
-        subtitle="Sans compte : indiquez l’intention, choisissez la célébration, puis le paiement."
-      />
-
-      {prefillBanner && step < 3 ? (
-        <div className="demande-schedule-prefill" role="status">
-          <strong>Créneau déjà sélectionné</strong>
-          <p>{prefillBanner}</p>
-          <small className="muted">
-            Ce créneau est conservé pour votre demande. Pour changer de jour ou de formule,
-            choisissez simplement un autre horaire.
-          </small>
-        </div>
-      ) : null}
-
-      <FormStepper
-        steps={STEPS}
-        currentStep={step}
-        onStepClick={(n) => {
-          if (mutation.isPending || successResult) return;
-          if (n <= step) {
-            setErrors([]);
-            setStep(n);
-          }
-        }}
-      />
-
-      <DemandeUserGuide step={step} />
-
-      <FormError error={errors} errorRef={errorRef} />
-
-      <div className="grid-2 public-demande-layout">
-        <div className="stack public-demande-main">
-          {step === 1 ? <ApplicantForm /> : null}
-          {step === 2 ? (
-            <>
-              <CelebrationChoiceForm />
-              {multi ? (
-                <DatesSelector />
-              ) : (
-                <>
-                  <DatesSelector />
-                  <ScheduleSelector />
-                </>
+    <>
+      <StepFrame
+        step={step}
+        total={TOTAL}
+        title={stepTitle(step, { choosingParish, pay: online && !speciale })}
+        onBack={choosingParish ? leaveParish : (step > 1 && (() => goTo(1))) || null}
+        errors={errors}
+        note={chosen ? <p className="step-chosen" role="status">{chosen}<br />{price}</p> : null}
+        actionLabel={actionLabel}
+        onAction={next}
+        busy={mutation.isPending || mutation.isSuccess}
+        hideAction={choosingParish}
+      >
+        {choosingParish ? (
+          <ParishStep
+            onSelect={(parish) => {
+              dispatch({ type: 'SELECT_PAROISSE', payload: { publicId: parish.publicId, nom: parish.nom } });
+              target.current = 'fd-messe';
+              leaveParish();
+            }}
+          />
+        ) : null}
+        {step === 1 && !choosingParish ? (
+          <>
+            <IntentionField invalid={errors.length > 0 && !validateIntention(draft).ok} />
+            <div id="fd-messe" className={draft.paroissePublicId ? 'has-parish' : undefined}>
+              {draft.paroissePublicId ? <DayStep onChangeParish={chooseParish} /> : (
+                <section>
+                  <h2>Votre paroisse</h2>
+                  <button type="button" className="line-link" onClick={chooseParish}>
+                    <span>Choisir la paroisse</span>
+                    <Chevron />
+                  </button>
+                </section>
               )}
-            </>
-          ) : null}
-          {step === 3 ? (
-            <>
-              <PaymentTypeSelector />
-              <div className="demande-summary-mobile">
-                <RequestSummaryCard step={step} />
-              </div>
-              <p className="muted" style={{ margin: 0 }}>
-                Vérifiez le résumé, puis confirmez. Votre code de suivi sera affiché immédiatement.
-              </p>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="demande-reset-link"
-            onClick={() => setConfirmReset(true)}
-            disabled={mutation.isPending || Boolean(successResult)}
-          >
-            Tout effacer et recommencer
-          </button>
-        </div>
-
-        <aside className="stack public-demande-aside">
-          <div className="demande-summary-desktop">
-            <RequestSummaryCard step={step} />
-          </div>
-
-          <div className="demande-step-actions card">
-            <div className="demande-step-actions-head">
-              <strong>
-                Étape {step}/{STEPS.length}
-              </strong>
-              <span className="muted">{STEPS[step - 1]?.label}</span>
-              {amountLabel && step >= 2 ? (
-                <span className="demande-step-amount">{amountLabel}</span>
-              ) : null}
             </div>
-            <div className="button-row public-step-actions">
-              {step > 1 ? (
-                <AppButton
-                  type="button"
-                  variant="secondary"
-                  onClick={goPrev}
-                  disabled={mutation.isPending || Boolean(successResult)}
-                >
-                  Retour
-                </AppButton>
-              ) : null}
-              <AppButton
-                type="button"
-                onClick={goNext}
-                loading={mutation.isPending}
-                disabled={Boolean(successResult)}
-              >
-                {nextActionLabel(step, mutation.isPending)}
-              </AppButton>
-            </div>
-          </div>
-        </aside>
-      </div>
+          </>
+        ) : null}
+        {step === 2 && !choosingParish ? <SendStep onEdit={edit} onReset={() => setConfirmReset(true)} /> : null}
+      </StepFrame>
 
       <AppDialog
         open={confirmReset}
@@ -346,19 +223,15 @@ export default function NewRequestPage() {
         confirmLabel="Tout effacer"
         cancelLabel="Garder ma saisie"
         danger
-        onConfirm={resetForm}
+        onConfirm={() => {
+          setConfirmReset(false);
+          reset();
+          goTo(1);
+        }}
         onCancel={() => setConfirmReset(false)}
       >
-        Votre intention et vos choix seront effacés. Vous reprendrez à la première étape.
+        Votre intention et vos choix seront effacés. Vous reprendrez à la première question.
       </AppDialog>
-
-      <TrackingSuccessDialog
-        open={Boolean(successResult?.codeSuivie)}
-        codeSuivie={successResult?.codeSuivie}
-        onClose={() => successResult && goToConfirmation(successResult)}
-        onContinue={() => successResult && goToConfirmation(successResult)}
-        onLeave={() => reset()}
-      />
-    </div>
+    </>
   );
 }

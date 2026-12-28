@@ -52,6 +52,10 @@ public class User extends BaseEntity {
     @Column(name = "email", length = 150)
     private String email;
 
+    /** Moment où le titulaire a prouvé qu'il reçoit ses messages à cette adresse. */
+    @Column(name = "email_verified_at")
+    private java.time.LocalDateTime emailVerifiedAt;
+
     @Column(name = "telephone", length = 50)
     private String telephone;
 

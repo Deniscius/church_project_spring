@@ -509,6 +509,20 @@ class ApplicationStartupSmokeTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Espèces : refusées depuis le site public, réservées au secrétariat.
+        ResponseEntity<String> publicCash = restTemplate.postForEntity(
+                "/demandes",
+                new HttpEntity<>(payload, headers),
+                String.class
+        );
+        assertThat(publicCash.getStatusCode().is4xxClientError()).isTrue();
+        assertThat(publicCash.getBody()).contains("auprès du secrétariat");
+
+        Map<String, Object> cashPayload = new LinkedHashMap<>(payload);
+        cashPayload.put("telFidele", "+22890123458");
+        payload.put("typePaiementPublicId", typePaiementRepository
+                .findByModeAndStatusDelFalse(ModePaiement.FLOOZ).orElseThrow().getPublicId());
         ResponseEntity<String> creation = restTemplate.postForEntity(
                 "/demandes",
                 new HttpEntity<>(payload, headers),
@@ -566,6 +580,13 @@ class ApplicationStartupSmokeTest {
         cashHeaders.setContentType(MediaType.APPLICATION_JSON);
         String demandPublicId = created.path("publicId").asText();
         assertTenantObjectIsolation(parish, demandPublicId,cashHeaders);
+
+        ResponseEntity<String> counterCreation = restTemplate.postForEntity(
+                "/demandes",
+                new HttpEntity<>(cashPayload, cashHeaders),
+                String.class
+        );
+        assertThat(counterCreation.getStatusCode().value()).isEqualTo(201);
 
         assertThat(created.path("natureForfait").asText()).isEqualTo("NORMALE");
         assertThat(created.path("validationRequise").asBoolean()).isFalse();
@@ -636,6 +657,7 @@ class ApplicationStartupSmokeTest {
 
         // Desktop offline replay: create once even after repeated/concurrent submissions.
         payload.put("telFidele", "+22890123457");
+        payload.put("typePaiementPublicId", paymentType.getPublicId());
         String operationId = java.util.UUID.randomUUID().toString();
         Map<String, Object> operation =
                 Map.of("operationId", operationId, "kind", "CREATE_DEMANDE", "payload", payload);
@@ -906,6 +928,7 @@ class ApplicationStartupSmokeTest {
                     assertThat(exchange.getRequestHeaders().getFirst("Authorization"))
                             .isEqualTo("Bearer sk_test_integration");
                     var response = objectMapper.createObjectNode();
+                    JsonNode rates = null;
                     int status = 200;
                     String path = exchange.getRequestURI().getPath();
                     if (path.equals("/api/v1/checkout-sessions/")
@@ -930,6 +953,11 @@ class ApplicationStartupSmokeTest {
                         response.put("id", id)
                                 .put("checkout_url", "https://pay.saspay.me/checkout/" + id);
                         status = 201;
+                    } else if (path.endsWith("/pricing/my-rates/")) {
+                        rates = objectMapper.readTree("""
+                                [{"country_code":"TG","network_code":"moov_tg","payin":{"available":true,"tiers":[
+                                {"min_amount":"0.00","max_amount":null,"currency":"XOF","percent":"2.000","fixed":"0.00"}]}}]
+                                """);;
                     } else if (path.contains("checkout-sessions/") && path.endsWith("/status/")) {
                         String id = path.split("/")[4];
                         String tx =
@@ -970,7 +998,7 @@ class ApplicationStartupSmokeTest {
                     }
                     byte[] bytes =
                             objectMapper.writeValueAsBytes(
-                                    Map.of("success", true, "data", response));
+                                    Map.of("success", true, "data", rates == null ? response : rates));
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(status, bytes.length);
                     exchange.getResponseBody().write(bytes);
@@ -1001,12 +1029,25 @@ class ApplicationStartupSmokeTest {
             String code = demand.path("codeSuivie").asText();
             String endpoint = "/paiements/checkout/" + code;
             var quote = restTemplate.getForEntity("/paiements/quote/" + code, String.class);
-            assertThat(
-                            objectMapper
-                                    .readTree(quote.getBody())
-                                    .path("providerFeesPending")
-                                    .asBoolean())
-                    .isTrue();
+            // Frais SasPay compris dans le total annoncé, jamais dans le montant envoyé à SasPay.
+            var announced = objectMapper.readTree(quote.getBody());
+            int facture = announced.path("montantFacture").asInt();
+            // Part plateforme fixe : 150 F CFA par demande, quel que soit le prix.
+            assertThat(announced.path("montantFraisPlateforme").asInt()).isEqualTo(150);
+            assertThat(objectMapper.readTree(restTemplate.getForEntity("/paiements/frais?montant=90000", String.class)
+                    .getBody()).get(1).path("montantFraisPlateforme").asInt()).isEqualTo(150);
+            int sousTotal = facture + announced.path("montantFraisPlateforme").asInt();
+            int frais = (int) Math.ceil(sousTotal * 0.02);
+            assertThat(announced.path("providerFeesPending").asBoolean()).isFalse();
+            assertThat(announced.path("montantFraisAgregeateur").asInt()).isEqualTo(frais);
+            assertThat(announced.path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
+            var estimate = objectMapper.readTree(
+                    restTemplate.getForEntity("/paiements/frais?montant=" + facture, String.class).getBody());
+            assertThat(estimate.get(1).path("mode").asText()).isEqualTo("FLOOZ");
+            assertThat(estimate.get(1).path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
+            assertThat(estimate.get(2).path("providerFeesPending").asBoolean()).isTrue();
+            assertThat(restTemplate.getForEntity("/paiements/frais?montant=0", String.class)
+                    .getStatusCode().is4xxClientError()).isTrue();
             assertThat(
                             restTemplate
                                     .postForEntity(
@@ -1134,6 +1175,19 @@ class ApplicationStartupSmokeTest {
                                     Long.class,
                                     java.util.UUID.fromString(tx)))
                     .isEqualTo(1L);
+            // Un paiement confirmé deux fois ne rapporte qu'une part ; les espèces n'en rapportent aucune.
+            var gains = objectMapper.readTree(restTemplate.exchange("/comptabilite/gains", HttpMethod.GET,
+                    new HttpEntity<>(adminHeaders), String.class).getBody());
+            for (String period : java.util.List.of("aujourdhui", "duMois", "depuisLeDebut")) {
+                assertThat(gains.path(period).path("montant").asInt()).isEqualTo(150);
+                assertThat(gains.path(period).path("nombre").asInt()).isEqualTo(1);
+            }
+            assertThat(gains.path("jours").size()).isEqualTo(1);
+            assertThat(gains.path("paroisses").get(0).path("paroissePublicId").asText())
+                    .isEqualTo(parish.getPublicId().toString());
+            assertThat(objectMapper.readTree(restTemplate.exchange("/comptabilite/gains?mois=2020-01", HttpMethod.GET,
+                    new HttpEntity<>(adminHeaders), String.class).getBody()).path("duMois").path("montant").asInt()).isZero();
+            assertThat(restTemplate.getForEntity("/comptabilite/gains", String.class).getStatusCode().value()).isIn(401, 403);
             webhookHeaders.set("X-Webhook-Timestamp", "1");
             assertThat(
                             restTemplate

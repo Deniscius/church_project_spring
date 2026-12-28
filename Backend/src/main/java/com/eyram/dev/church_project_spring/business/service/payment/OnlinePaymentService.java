@@ -18,6 +18,10 @@ public class OnlinePaymentService {
     return saspay.quote(code);
   }
 
+  public java.util.List<PaymentFeeBreakdown> estimate(int amount) {
+    return saspay.estimate(amount);
+  }
+
   public PaymentCheckoutResponse checkout(String code, String email) {
     return saspay.checkout(code, email);
   }

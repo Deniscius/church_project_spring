@@ -7,7 +7,13 @@ import java.util.*;
 
 public final class CollectionModels {
     private CollectionModels() {}
-    public record Category(@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{0,39}") String code,@NotBlank @Size(max=100) String label) {}
+    public record Category(@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{0,39}") String code,@NotBlank @Size(max=100) String label,
+        Moment moment,Boolean active) {
+        public Category(String code,String label){this(code,label,null,null);}
+    }
+    public record Categories(@NotNull @Size(min=1,max=60) List<@NotNull @Valid Category> categories) {}
+    /** Messes où une quête se fait d'habitude : le comptage la propose alors tout seul. OTHER_DAYS : toutes sauf le premier dimanche du mois. */
+    public enum Moment { EVERY_MASS, OTHER_DAYS, SUNDAYS, FIRST_SUNDAY, ON_DEMAND }
     public record Line(@NotBlank @Size(max=40) String categoryCode,@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=WholeFrancAmountDeserializer.class) @PositiveOrZero @Max(1000000000000L) Long amount,
         UUID eventId,LocalTime celebrationTime,@NotBlank @Size(max=150) String place) {}
     public record Draft(@NotNull UUID operationId,@NotNull LocalDate collectedOn,@NotBlank @Size(max=150) String title,

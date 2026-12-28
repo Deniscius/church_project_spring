@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AppAlert from '../../../components/ui/AppAlert';
 import AppButton from '../../../components/ui/AppButton';
-import AppLoading from '../../../components/ui/AppLoading';
+import LoadError from '../../../components/ui/LoadError';
+import ViewTabs from '../../../components/ui/ViewTabs';
 import { copyText } from '../../../utils/clipboard';
 import { monitoringService } from '../../../services/monitoring.service';
 import { SOURCES, dateTime, incidentReport } from './monitoringText';
@@ -75,36 +76,26 @@ export default function IncidentList() {
   const incidents = query.data || [];
 
   return (
-    <section className="card stack" aria-labelledby="incidents-title">
-      <div>
-        <h2 id="incidents-title">Incidents</h2>
-        <p className="muted">Les erreurs identiques sont regroupées. Une erreur résolue qui revient est rouverte automatiquement.</p>
+    <section className="stack" aria-labelledby="incidents-title">
+      <div className="list-head">
+        <h2 id="incidents-title">Erreurs</h2>
+        <ViewTabs label="Erreurs affichées" options={[{ value: false, label: 'À examiner' }, { value: true, label: 'Résolues' }]} value={reference ? null : resolved} onChange={(value) => { setSearch(''); setResolved(value); }} />
       </div>
-      <div className="form-grid">
-        <label className="field"><span>Afficher</span>
-          <select className="select" value={resolved ? 'yes' : 'no'} disabled={Boolean(reference)} onChange={(e) => setResolved(e.target.value === 'yes')}>
-            <option value="no">Incidents à traiter</option>
-            <option value="yes">Incidents résolus</option>
-          </select>
-        </label>
-        <label className="field"><span>Référence support</span>
-          <input className="input" type="search" value={search} autoComplete="off" onChange={(e) => setSearch(e.target.value)} aria-describedby="reference-help" />
-          <small id="reference-help" className="muted">
-            {search && !reference ? 'Collez la référence complète.' : 'Elle est donnée dans le message d’erreur vu par la personne.'}
-          </small>
-        </label>
+      <div className="form-field">
+        <label htmlFor="incident-reference">Référence donnée par une personne</label>
+        <input id="incident-reference" className="input" type="search" value={search} autoComplete="off" onChange={(e) => setSearch(e.target.value)} aria-describedby="reference-help" />
+        <small id="reference-help">{search && !reference ? 'Collez la référence complète.' : 'Elle figure dans le message d’erreur que la personne a vu.'}</small>
       </div>
-      {query.isPending ? <AppLoading message="Chargement des incidents…" /> : null}
-      {query.isError ? (
-        <AppAlert>{query.error.message} <button type="button" className="btn btn-secondary" onClick={() => query.refetch()}>Réessayer</button></AppAlert>
-      ) : null}
+      {query.isPending ? <p className="muted">Chargement…</p> : null}
+      {query.isError ? <LoadError onRetry={query.refetch}>Impossible d’afficher les erreurs.</LoadError> : null}
       {query.isSuccess && !incidents.length ? (
         <p role="status">
-          {reference ? 'Aucun incident récent ne porte cette référence.' : resolved ? 'Aucun incident résolu.' : 'Aucun incident à traiter.'}
+          {reference ? 'Aucune erreur récente ne porte cette référence.' : resolved ? 'Aucune erreur résolue.' : 'Aucune erreur à examiner.'}
         </p>
       ) : null}
+      {incidents.length ? <p className="muted">Les erreurs identiques sont regroupées. Une erreur résolue qui revient est rouverte.</p> : null}
       {incidents.length ? <ul className="incident-list">{incidents.map((incident) => <Incident key={incident.id} incident={incident} />)}</ul> : null}
-      {incidents.length === 100 ? <p className="muted">Seuls les 100 incidents les plus récents sont affichés.</p> : null}
+      {incidents.length === 100 ? <p className="muted">Seules les 100 erreurs les plus récentes sont affichées.</p> : null}
     </section>
   );
 }

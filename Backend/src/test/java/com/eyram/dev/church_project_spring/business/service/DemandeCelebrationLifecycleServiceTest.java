@@ -10,6 +10,7 @@ import com.eyram.dev.church_project_spring.business.repositories.DemandeReposito
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +42,8 @@ class DemandeCelebrationLifecycleServiceTest {
 
     private static final ZoneId LOME = ZoneId.of("Africa/Lome");
 
+    @Mock
+    private EmailAddressService emailAddressService;
     @Mock
     private DemandeDateRepository demandeDateRepository;
     @Mock
@@ -146,7 +149,8 @@ class DemandeCelebrationLifecycleServiceTest {
                 tenantAccessService,
                 properties,
                 appMailService,
-                clock
+                clock,
+                emailAddressService
         );
     }
 }

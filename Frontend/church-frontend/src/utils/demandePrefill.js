@@ -64,6 +64,7 @@ export function seedDemandeDraftFromSchedule({
       forfaitNombreJour: null,
       forfaitMontant: null,
       forfaitJoursCelebrationAutorises: [],
+      demandeSpeciale: false,
       datesCelebration: [],
       dateSchedules: {},
       horairePublicId: horairePublicId || '',
@@ -86,12 +87,6 @@ export function buildDemandePrefillPath() {
   return '/demande';
 }
 
-/** Seed + chemin — à appeler uniquement sur interaction (click), pas au render. */
-export function navigateDemandePrefillPath(params = {}) {
-  seedDemandeDraftFromSchedule(params);
-  return '/demande';
-}
-
 /**
  * Choisit un type « messe unique » plutôt qu’un triduum/neuvaine/trentaine.
  */
@@ -108,55 +103,4 @@ export function pickPreferredTypeDemande(types = []) {
   });
   scored.sort((a, b) => b.score - a.score);
   return scored[0]?.t || types[0];
-}
-
-/**
- * Nature de tarif attendue pour un jour / créneau de célébration.
- * SPECIALE explicite (choix fidèle) est conservée sauf créneau imposé autrement.
- */
-export function resolveNatureForCelebrationDay({
-  jourSemaine,
-  natureHonoraire,
-  currentNature,
-} = {}) {
-  if (natureHonoraire === 'SPECIALE' || natureHonoraire === 'DOMINICALE' || natureHonoraire === 'NORMALE') {
-    return natureHonoraire;
-  }
-  if (currentNature === 'SPECIALE') return 'SPECIALE';
-  if (jourSemaine === 'DIMANCHE') return 'DOMINICALE';
-  if (jourSemaine) return 'NORMALE';
-  return currentNature || 'NORMALE';
-}
-
-/**
- * Choisit le forfait (nature) le plus cohérent avec le créneau / jour cliqué.
- */
-export function pickPreferredForfait(forfaits = [], {
-  natureHonoraire,
-  jourSemaine,
-  currentNature,
-  nombreCelebration,
-} = {}) {
-  if (!forfaits?.length) return null;
-
-  const targetN = nombreCelebration != null ? Number(nombreCelebration) : null;
-  const pool = forfaits.filter((f) => {
-    const n = f.nombreCelebration != null ? Number(f.nombreCelebration) : 1;
-    if (targetN != null && Number.isFinite(targetN)) {
-      return n === targetN;
-    }
-    return !Number.isFinite(n) || n <= 1;
-  });
-  const list = pool.length ? pool : forfaits;
-
-  const nature = resolveNatureForCelebrationDay({
-    jourSemaine,
-    natureHonoraire,
-    currentNature,
-  });
-  const byNature = (value) => list.find((f) => f.natureForfait === value);
-  if (nature && byNature(nature)) return byNature(nature);
-  if (jourSemaine === 'DIMANCHE' && byNature('DOMINICALE')) return byNature('DOMINICALE');
-  if (byNature('NORMALE')) return byNature('NORMALE');
-  return list[0];
 }

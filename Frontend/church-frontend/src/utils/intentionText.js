@@ -92,7 +92,7 @@ function isJunkPhrase(normalized) {
 export function intentionError(value) {
   const text = normalizeIntention(value);
   if (!text) {
-    return 'L’intention est obligatoire — indiquez pour qui ou pour quelle intention.';
+    return 'Écrivez votre intention pour continuer.';
   }
   if (text.length < INTENTION_MIN_LENGTH) {
     return `Précisez un peu plus (au moins ${INTENTION_MIN_LENGTH} caractères). Ex. « Pour le repos de l’âme de… ».`;

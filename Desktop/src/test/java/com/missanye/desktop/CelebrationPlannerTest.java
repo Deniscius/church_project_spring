@@ -75,9 +75,19 @@ class CelebrationPlannerTest {
         var demand=json.createObjectNode().put("telFidele","+22890123456");assertTrue(ScreenFormats.matchesDemand(demand,"90 12 34 56"));assertTrue(ScreenFormats.matchesDemand(demand,"+228 90-12-34-56"));assertFalse(ScreenFormats.matchesDemand(demand,"99999999"));assertEquals("Un(e) chrétien(ne)",ScreenFormats.faithful(demand.putNull("nomFidele").putNull("prenomFidele")));
     }
     @Test void labelsNeverExposeInternalCodesAndLocalPhonesAreAccepted(){
-        assertEquals("Échoué",ScreenFormats.state("ECHOUE"));assertEquals("06:30",ScreenFormats.time("06:30:00"));assertEquals("midi",ScreenFormats.time("midi"));
-        assertEquals("À régler",com.missanye.desktop.admin.ParishModules.label("NON_PAYE"));assertEquals("En attente",com.missanye.desktop.admin.ParishModules.label("EN_ATTENTE"));assertEquals("Carte bancaire",com.missanye.desktop.admin.ParishModules.label("CARTE_BANCAIRE"));
+        assertEquals("Échouée",ScreenFormats.state("ECHOUE"));assertEquals("06:30",ScreenFormats.time("06:30:00"));assertEquals("midi",ScreenFormats.time("midi"));
+        assertEquals("À payer",com.missanye.desktop.admin.ParishModules.label("NON_PAYE"));assertEquals("En attente",com.missanye.desktop.admin.ParishModules.label("EN_ATTENTE"));assertEquals("Carte bancaire",com.missanye.desktop.admin.ParishModules.label("CARTE_BANCAIRE"));
         for(String typed:new String[]{"90 12 34 56","+228 90-12-34-56","00228 90123456","22890123456"})assertEquals("+22890123456",com.missanye.desktop.model.RequestValidation.phone(typed));
         assertEquals("+33612345678",com.missanye.desktop.model.RequestValidation.phone("+33 6 12 34 56 78"));assertEquals("9012",com.missanye.desktop.model.RequestValidation.phone("90 12"));
+    }
+    @Test void nextStepIsTheSameForTheListAndTheHomePage(){
+        var demand=json.createObjectNode().put("montant",2000).put("statutPaiement","NON_PAYE").put("statutValidation","EN_ATTENTE").put("validationRequise",true);
+        assertEquals("À accepter",ScreenFormats.step(demand));assertTrue(ScreenFormats.toAnswer(demand));assertFalse(ScreenFormats.toCollect(demand));
+        demand.put("statutValidation","VALIDEE");assertTrue(ScreenFormats.toCollect(demand));assertTrue(ScreenFormats.step(demand).startsWith("À payer"));
+        demand.put("localReconciliationRequired",true);assertFalse(ScreenFormats.toCollect(demand));assertTrue(ScreenFormats.toDo(demand));demand.put("localReconciliationRequired",false);
+        demand.put("statutPaiement","EN_ATTENTE");assertFalse(ScreenFormats.toCollect(demand),"Un paiement en cours ne doit pas être encaissé une seconde fois");
+        demand.put("statutPaiement","PAYE");assertEquals("Payée",ScreenFormats.step(demand));assertFalse(ScreenFormats.toDo(demand));
+        demand.put("statutPaiement","NON_PAYE").put("statutValidation","REJETEE");assertEquals("Refusée",ScreenFormats.step(demand));assertFalse(ScreenFormats.toDo(demand));
+        assertEquals("8\u00a0h",ScreenFormats.hour("08:00:00"));assertEquals("6\u00a0h\u00a030",ScreenFormats.hour("06:30"));
     }
 }

@@ -30,7 +30,20 @@ public class CollectionService {
     private final AdministrativeAuditService audit;
     private final ObjectMapper json;
     private static final long MAX_TOTAL=1000000000000L;
-    private static final List<Category> DEFAULTS=List.of(new Category("FIRST","Première quête"),new Category("CONSTRUCTION","Construction"),new Category("CHAPEL","Chapelle"),new Category("WEEKDAY","Quête de semaine"),new Category("ADORATION","Adoration"),new Category("FUNERAL","Obsèques"),new Category("TITHE","Dîmes"),new Category("OTHER","Autres recettes"));
+    /**
+     * Au départ : la quête d'offertoire. Le premier dimanche du mois, la quête impérée la remplace,
+     * puis viennent les natifs de chaque jour de la semaine et la quête de remerciement.
+     */
+    private static final List<Category> DEFAULTS=defaults();
+    private static List<Category> defaults(){
+        var list=new ArrayList<Category>();
+        list.add(new Category("FIRST","Quête d’offertoire",Moment.OTHER_DAYS,true));
+        list.add(new Category("IMPEREE","Quête impérée",Moment.FIRST_SUNDAY,true));
+        String[] days={"lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"};
+        for(int i=0;i<days.length;i++)list.add(new Category("NATIVE_"+(i+1),"Natifs du "+days[i],Moment.FIRST_SUNDAY,true));
+        list.add(new Category("THANKS","Quête de remerciement",Moment.FIRST_SUNDAY,true));
+        return List.copyOf(list);
+    }
     private Paroisse parish(UUID id,boolean write){
         var p=parishes.findByPublicIdAndStatusDelFalse(id).orElseThrow(()->new ResourceNotFoundException("Paroisse introuvable"));
         access.checkParoisseAccess(p);
@@ -39,12 +52,16 @@ public class CollectionService {
     }
     private UUID actor(){return SecurityUtils.getCurrentUserPublicId();}
     private void log(Paroisse p,String action,UUID id,String message){audit.record("COLLECTION_"+action,"COLLECTION",id,p.getPublicId(),message);}
+    private record Placed(Category category,int position) {}
+    private List<Placed> placed(long pid){return jdbc.query("SELECT code,label,moment,active,position FROM parish_collection_category WHERE paroisse_id=?",(r,n)->new Placed(new Category(r.getString(1),r.getString(2),Moment.valueOf(r.getString(3)),r.getBoolean(4)),r.getInt(5)),pid);}
+    private List<Category> stored(long pid){return placed(pid).stream().map(Placed::category).toList();}
+    /** Les quêtes de la paroisse, retirées comprises, complétées par celles proposées au départ. */
     private List<Category> categories(long pid){
-        var map=new TreeMap<String,Category>();DEFAULTS.forEach(c->map.put(c.code(),c));
-        jdbc.query("SELECT code,label FROM parish_collection_category WHERE paroisse_id=? ORDER BY code",(r,n)->new Category(r.getString(1),r.getString(2)),pid).forEach(c->map.put(c.code(),c));
-        return List.copyOf(map.values());
+        var all=new ArrayList<>(placed(pid));var known=all.stream().map(p->p.category().code()).toList();
+        for(int i=0;i<DEFAULTS.size();i++)if(!known.contains(DEFAULTS.get(i).code()))all.add(new Placed(DEFAULTS.get(i),10+i));
+        return all.stream().sorted(Comparator.comparingInt(Placed::position).thenComparing(p->p.category().label())).map(Placed::category).toList();
     }
-    private void defaults(long pid){for(var c:DEFAULTS)jdbc.update("INSERT INTO parish_collection_category VALUES (?,?,?) ON CONFLICT DO NOTHING",pid,c.code(),c.label());}
+    private void defaults(long pid){for(int i=0;i<DEFAULTS.size();i++){var c=DEFAULTS.get(i);jdbc.update("INSERT INTO parish_collection_category(paroisse_id,code,label,moment,position) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",pid,c.code(),c.label(),c.moment().name(),10+i);}}
     private void open(long pid,LocalDate date){
         if(jdbc.queryForObject("SELECT count(*) FROM parish_collection_closure WHERE paroisse_id=? AND month=?",Long.class,pid,date.withDayOfMonth(1))>0)throw new BusinessRuleException("Ce mois est clôturé. Une correction doit être comptabilisée dans un mois ouvert.");
     }
@@ -145,9 +162,41 @@ public class CollectionService {
         jdbc.update("UPDATE parish_collection SET status='SUBMITTED',submitted_by=?,version=1 WHERE public_id=? AND paroisse_id=?",actor(),id,p.getId());log(p,"REVERSED",id,"Contre-écriture soumise ; origine="+originalId);return id;
     }
     @PreAuthorize("hasAuthority('collection:write')")
-    public void category(UUID parishId,Category c){var p=parish(parishId,true);defaults(p.getId());
-        if(jdbc.queryForObject("SELECT count(*) FROM parish_collection_category k WHERE k.paroisse_id=? AND k.code=? AND k.label<>? AND EXISTS(SELECT 1 FROM parish_collection_line l JOIN parish_collection h ON h.public_id=l.collection_id AND h.paroisse_id=l.paroisse_id WHERE l.paroisse_id=k.paroisse_id AND l.category_code=k.code AND h.status='VALIDATED')",Long.class,p.getId(),c.code(),c.label().trim())>0)throw new BusinessRuleException("Cette catégorie est utilisée dans des recettes validées. Créez une nouvelle catégorie.");
-        jdbc.update("INSERT INTO parish_collection_category VALUES (?,?,?) ON CONFLICT(paroisse_id,code) DO UPDATE SET label=excluded.label",p.getId(),c.code(),c.label().trim());log(p,"CATEGORY_CHANGED",parishId,"Catégorie "+c.code());}
+    public void category(UUID parishId,Category c){categories(parishId,List.of(c));}
+    @PreAuthorize("hasAuthority('collection:write')")
+    public List<Category> categories(UUID parishId,List<Category> changes){
+        var p=parish(parishId,true);defaults(p.getId());
+        for(var change:changes)save(p.getId(),change);
+        var names=new HashSet<String>();
+        for(var c:stored(p.getId()))if(c.active()&&!names.add(c.label().toLowerCase(Locale.FRENCH)))throw new BusinessRuleException("Vous avez déjà une quête nommée « "+c.label()+" ».");
+        if(names.size()>60)throw new BusinessRuleException("Limite de 60 quêtes. Retirez celles qui ne servent plus.");
+        for(var change:changes)log(p,"CATEGORY_CHANGED",parishId,"Quête "+change.code());
+        return categories(p.getId());
+    }
+    private void save(long pid,Category change){
+        String label=change.label().trim();var all=stored(pid);
+        var current=all.stream().filter(c->c.code().equals(change.code())).findFirst().orElse(null);
+        boolean active=change.active()==null||change.active();
+        if(current==null){
+            // Une quête retirée puis ajoutée de nouveau reprend sa place et son historique.
+            var before=all.stream().filter(c->!c.active()&&c.label().equalsIgnoreCase(label)).findFirst().orElse(null);
+            var moment=change.moment()==null?Moment.ON_DEMAND:change.moment();
+            if(before!=null)set(pid,before.code(),before.label(),moment,active);
+            else insert(pid,change.code(),label,moment,active);
+            return;
+        }
+        var moment=change.moment()==null?current.moment():change.moment();
+        var before=all.stream().filter(c->!c.active()&&!c.code().equals(current.code())&&c.label().equalsIgnoreCase(label)).findFirst().orElse(null);
+        if(label.equals(current.label())||before==null&&!used(pid,current.code())){set(pid,current.code(),label,moment,active);return;}
+        // Déjà comptée et validée : l'ancien nom reste dans l'historique, le nouveau sert à partir d'aujourd'hui.
+        set(pid,current.code(),current.label(),current.moment(),false);
+        String code=before!=null?before.code():"C_"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT);
+        if(before!=null)set(pid,code,before.label(),moment,active);else insert(pid,code,label,moment,active);
+        jdbc.update("UPDATE parish_collection_category SET position=(SELECT position FROM parish_collection_category WHERE paroisse_id=? AND code=?) WHERE paroisse_id=? AND code=?",pid,current.code(),pid,code);
+    }
+    private boolean used(long pid,String code){return jdbc.queryForObject("SELECT count(*) FROM parish_collection_line l JOIN parish_collection h ON h.public_id=l.collection_id AND h.paroisse_id=l.paroisse_id WHERE l.paroisse_id=? AND l.category_code=? AND h.status='VALIDATED'",Long.class,pid,code)>0;}
+    private void set(long pid,String code,String label,Moment moment,boolean active){jdbc.update("UPDATE parish_collection_category SET label=?,moment=?,active=? WHERE paroisse_id=? AND code=?",label,moment.name(),active,pid,code);}
+    private void insert(long pid,String code,String label,Moment moment,boolean active){jdbc.update("INSERT INTO parish_collection_category(paroisse_id,code,label,moment,active,position) VALUES (?,?,?,?,?,(SELECT greatest(100,coalesce(max(position),0)+1) FROM parish_collection_category WHERE paroisse_id=?))",pid,code,label,moment.name(),active,pid);}
     @PreAuthorize("hasAuthority('collection:close')")
     public void close(UUID parishId,LocalDate month){
         var p=parish(parishId,true);var first=month.withDayOfMonth(1);if(!first.isBefore(LocalDate.now(ZoneId.of("Africa/Lome")).withDayOfMonth(1)))throw new BusinessRuleException("Seuls les mois terminés peuvent être clôturés.");

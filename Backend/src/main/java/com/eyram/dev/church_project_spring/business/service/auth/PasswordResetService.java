@@ -152,6 +152,10 @@ public class PasswordResetService {
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
+        // Le lien n'a pu être ouvert que depuis cette boîte : l'adresse est prouvée.
+        if (StringUtils.hasText(user.getEmail()) && user.getEmailVerifiedAt() == null) {
+            user.setEmailVerifiedAt(now);
+        }
         user.setTokenVersion(nextTokenVersion(user));
         userRepository.save(user);
 

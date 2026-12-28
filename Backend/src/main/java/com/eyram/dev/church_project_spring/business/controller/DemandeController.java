@@ -11,10 +11,15 @@ import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
+import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
+import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
+import com.eyram.dev.church_project_spring.business.enums.VueDemandesEnum;
+import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.business.service.DemandeReceiptService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
 import com.eyram.dev.church_project_spring.business.service.PublicDemandeViewService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -42,11 +47,14 @@ import java.util.UUID;
 public class DemandeController {
 
     private final DemandeService demandeService;
+    private final EmailAddressService emailAddressService;
     private final DemandeReceiptService demandeReceiptService;
     private final PublicDemandeViewService publicDemandeViewService;
 
     @PostMapping
     public ResponseEntity<DemandeResponse> create(@Valid @RequestBody DemandeRequest request) {
+        // Vérifiée ici et non dans le service : une demande déjà encaissée sans Internet ne doit pas être refusée pour cela.
+        emailAddressService.requireReachable(request.emailFidele());
         return new ResponseEntity<>(demandeService.create(request), HttpStatus.CREATED);
     }
 
@@ -126,9 +134,10 @@ public class DemandeController {
     public ResponseEntity<PageResponse<DemandeResponse>> getAllPaged(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "true") boolean includeDeleted
+            @RequestParam(defaultValue = "true") boolean includeDeleted,
+            @RequestParam(required = false) String q
     ) {
-        return ResponseEntity.ok(demandeService.getAllPaged(page, size, includeDeleted));
+        return ResponseEntity.ok(demandeService.getAllPaged(page, size, includeDeleted, q));
     }
 
     @GetMapping("/paroisse/{paroissePublicId}/impayees-proches")
@@ -162,6 +171,22 @@ public class DemandeController {
         return ResponseEntity.ok(
                 demandeService.getByParoissePaged(paroissePublicId, safePage, safeSize, includeDeleted)
         );
+    }
+
+    @GetMapping("/paroisse/{paroissePublicId}/liste")
+    @PreAuthorize("hasAuthority('demand:read')")
+    public ResponseEntity<PageResponse<DemandeResponse>> getListe(
+            @PathVariable UUID paroissePublicId,
+            @RequestParam(defaultValue = "TOUTES") VueDemandesEnum vue,
+            @RequestParam(required = false) StatutDemandeEnum statut,
+            @RequestParam(required = false) StatutPaiementEnum paiement,
+            @RequestParam(required = false) ModePaiement mode,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(demandeService.getListe(
+                paroissePublicId, new DemandeListeRepository.Filtre(vue, statut, paiement, mode, q), page, size));
     }
 
     @GetMapping("/paroisse/{paroissePublicId}/statut/{statutDemande}")

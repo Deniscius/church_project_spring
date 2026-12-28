@@ -120,6 +120,7 @@ class SasPayPaymentServiceTest {
         new SasPayPaymentService(
                 mock(com.eyram.dev.church_project_spring.audit.AdministrativeAuditService.class),
             client,
+            mock(SasPayRates.class),
             store,
             new com.eyram.dev.church_project_spring.business.config.SasPayProperties(),
             new com.eyram.dev.church_project_spring.business.config.PlatformBillingProperties(),

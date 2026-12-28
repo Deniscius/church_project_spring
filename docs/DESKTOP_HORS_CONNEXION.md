@@ -16,8 +16,8 @@ identifiant / mot de passe.
 
 ## Parcours métier sans Internet
 
-1. Remplir la demande et choisir **Finaliser la demande**, ou finaliser un
-   brouillon depuis Mon activité. Les champs, le forfait, son montant et le
+1. Remplir la demande et choisir **Enregistrer et encaisser**, ou finaliser un
+   brouillon depuis Brouillons et envois. Les champs, le forfait, son montant et le
    nombre de dates sont vérifiés à partir des informations disponibles sur le
    poste. L'écriture de la demande complète intervient après ces contrôles.
 2. La demande apparaît immédiatement dans la liste, avec sa référence stable

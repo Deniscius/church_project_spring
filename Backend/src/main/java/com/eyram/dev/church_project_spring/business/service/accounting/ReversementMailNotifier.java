@@ -6,6 +6,7 @@ import com.eyram.dev.church_project_spring.business.enums.StatutReversement;
 import com.eyram.dev.church_project_spring.business.enums.UserRole;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class ReversementMailNotifier {
 
     private final AppMailService appMailService;
     private final UserRepository userRepository;
+    private final EmailAddressService emailAddressService;
 
     public void notifyComptablesNouvelleDemande(DemandeReversement demande) {
         String subject = "[Missanye] Nouvelle demande de reversement — " + safeParish(demande);
@@ -69,7 +71,7 @@ public class ReversementMailNotifier {
     }
 
     public void notifyParoisseDecision(DemandeReversement demande) {
-        String to = demande.getParoisse() != null ? demande.getParoisse().getEmail() : null;
+        String to = emailAddressService.contactOf(demande.getParoisse());
         if (!StringUtils.hasText(to)) {
             log.info("Pas d'e-mail paroisse pour notifier la décision {}", demande.getPublicId());
             return;

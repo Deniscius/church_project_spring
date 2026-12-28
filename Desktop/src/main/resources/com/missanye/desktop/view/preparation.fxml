@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" alignment="CENTER" spacing="18" maxWidth="650" maxHeight="-Infinity" styleClass="preparation-card">
-  <Label text="M" styleClass="app-monogram"/>
-  <Label text="Ouverture de votre espace" styleClass="login-title"/>
-  <Label fx:id="preparationParish" wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="section-title"/>
-  <ProgressIndicator prefWidth="46" prefHeight="46"/>
-  <Label text="Cela peut prendre jusqu’à deux minutes au premier démarrage. Ne fermez pas la fenêtre." wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="muted"/>
-  <VBox spacing="9" styleClass="preparation-checklist"><Label text="Vérification du compte et de la paroisse" styleClass="step-complete"/><Label text="• Chargement des offres, horaires et demandes"/><Label text="• Enregistrement protégé sur ce poste"/><Label text="• Application de vos accès paroissiaux"/></VBox>
+<?import javafx.scene.image.*?>
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" alignment="CENTER" spacing="16" maxWidth="380" maxHeight="-Infinity">
+  <ImageView fitWidth="76" fitHeight="76" preserveRatio="true" smooth="true"><image><Image url="@../branding/missanye.png" requestedWidth="304" requestedHeight="304" smooth="true"/></image></ImageView>
+  <Label text="Ouverture de votre paroisse" textAlignment="CENTER" wrapText="true" minHeight="-Infinity" styleClass="page-title"/>
+  <Label fx:id="preparationParish" wrapText="true" minHeight="-Infinity" textAlignment="CENTER"/>
+  <ProgressIndicator prefWidth="40" prefHeight="40"/>
+  <Label text="La première fois, cela peut prendre jusqu’à deux minutes. Laissez cette fenêtre ouverte." textAlignment="CENTER" wrapText="true" minHeight="-Infinity" styleClass="muted"/>
 </VBox>

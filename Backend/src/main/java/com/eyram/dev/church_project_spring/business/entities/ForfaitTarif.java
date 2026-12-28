@@ -19,15 +19,8 @@ import java.util.Set;
 import java.util.UUID;
 
 @Entity
-@Table(
-        name = "forfait_tarif",
-        uniqueConstraints = {
-                @UniqueConstraint(columnNames = {"code_forfait"}),
-                @UniqueConstraint(columnNames = {"nom_forfait", "type_demande_id"})
-                // Unicité (type_demande_id, nature_forfait) gérée en base
-                // par index partiel actif uniquement (V12) — non exprimable en JPA.
-        }
-)
+// Unicité du nom, du code et de la nature : index partiels sur les lignes actives (V2, V50).
+@Table(name = "forfait_tarif")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -47,7 +40,7 @@ public class ForfaitTarif extends BaseEntity implements Serializable {
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     private UUID publicId;
 
-    @Column(name = "code_forfait", nullable = false, unique = true, length = 50)
+    @Column(name = "code_forfait", nullable = false, length = 50)
     private String codeForfait;
 
     @Column(name = "nom_forfait", nullable = false, length = 150)

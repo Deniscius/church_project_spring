@@ -1,10 +1,12 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/admin/Sidebar';
-import Topbar from '../components/admin/Topbar';
+import { MobileHeader, MobileTabs } from '../components/admin/MobileBars';
+import EmailNotice from '../components/admin/EmailNotice';
 import SubscriptionBanner from '../components/admin/SubscriptionBanner';
 import TenantInterventionBanner from '../components/admin/TenantInterventionBanner';
 import ParishChangesProvider from '../components/admin/ParishChangesProvider';
+import '../styles/admin.css';
 
 export default function AdminLayout() {
   return (
@@ -12,15 +14,15 @@ export default function AdminLayout() {
       <a className="skip-link" href="#contenu-principal-admin">
         Aller au contenu
       </a>
+      <MobileHeader />
       <Sidebar />
-      <div className="admin-main">
-        <Topbar />
-        <main id="contenu-principal-admin" className="page-section">
-          <TenantInterventionBanner />
-          <SubscriptionBanner />
-          <ParishChangesProvider><Outlet /></ParishChangesProvider>
-        </main>
-      </div>
+      <main id="contenu-principal-admin" className="admin-main">
+        <TenantInterventionBanner />
+        <SubscriptionBanner />
+        <EmailNotice />
+        <ParishChangesProvider><Outlet /></ParishChangesProvider>
+      </main>
+      <MobileTabs />
     </div>
   );
 }

@@ -21,7 +21,7 @@ public final class RequestValidation {
             if(first.hasNonNull("heurePersonnalisee"))request.set("heurePersonnalisee",first.get("heurePersonnalisee"));else request.set("horairePublicId",first.get("horairePublicId"));
         }else if(!rawTime.isBlank()){
             try{request.put("heurePersonnalisee",LocalTime.parse(rawTime.trim()).toString());request.remove("horairePublicId");}
-            catch(Exception e){throw new IllegalArgumentException("Saisissez une heure valide, par exemple 06:30.");}
+            catch(Exception e){throw new IllegalArgumentException("Heure à corriger, par exemple 06:30.");}
         }
         if(expected>0&&request.path("datesCelebration").size()!=expected)fail("Le forfait exige "+expected+" date(s) distincte(s).");
         readyToSend(request);return request;

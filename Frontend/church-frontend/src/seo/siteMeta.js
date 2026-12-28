@@ -23,8 +23,6 @@ export const SITE_ORIGIN = (
 ).replace(/\/+$/, '');
 
 export const SITE_IMAGE_PATH = '/assets/og-cover.jpg';
-/** Visuel hero LCP (SVG léger) — distinct de l’image OG raster. */
-export const SITE_HERO_PATH = '/assets/hero-sanctuary.svg';
 export const SITE_OG_IMAGE_WIDTH = '1200';
 export const SITE_OG_IMAGE_HEIGHT = '675';
 export const SITE_OG_IMAGE_ALT = 'Missanye — Intentions et célébrations';

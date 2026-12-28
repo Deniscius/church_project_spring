@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import AppSelect from './AppSelect';
 import {
   DEFAULT_PHONE_COUNTRY_ISO,
@@ -22,12 +22,16 @@ export default function PhoneField({
   disabled = false,
   helpHint,
 }) {
+  // L’erreur attend la sortie du champ : un numéro en cours de saisie n’est pas faux.
+  const [left, setLeft] = useState(false);
   const iso = countryIso || DEFAULT_PHONE_COUNTRY_ISO;
   const country = getPhoneCountry(iso);
   const hasDigits = Boolean(digitsOnly(national));
   const check = hasDigits || required
     ? validatePhoneForCountry(iso, national)
     : { ok: true, message: null, e164: '' };
+
+  const showError = left && hasDigits && !check.ok;
 
   const countryOptions = useMemo(
     () => PHONE_COUNTRIES.map((c) => ({
@@ -68,19 +72,19 @@ export default function PhoneField({
           value={national || ''}
           disabled={disabled}
           onChange={(e) => apply(iso, e.target.value)}
-          aria-invalid={hasDigits && !check.ok}
+          onBlur={() => setLeft(true)}
+          aria-invalid={showError}
           aria-describedby={`${id}-hint`}
           aria-label="Numéro de téléphone"
-          placeholder="ex. 90 12 34 56"
         />
       </div>
       <small
         id={`${id}-hint`}
-        className={hasDigits && !check.ok ? 'text-red-600' : 'muted'}
+        className={showError ? 'text-red-600' : 'muted'}
       >
-        {hasDigits && !check.ok
+        {showError
           ? check.message
-          : (helpHint || `${country?.flag || ''} +${country?.dial || ''} — numéro national sans l’indicatif.`)}
+          : (helpHint || `Sans l’indicatif +${country?.dial || ''}.`)}
       </small>
     </div>
   );

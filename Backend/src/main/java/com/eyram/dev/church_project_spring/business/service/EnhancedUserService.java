@@ -1,8 +1,10 @@
 package com.eyram.dev.church_project_spring.business.service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -13,9 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.ChangePasswordRequest;
+import com.eyram.dev.church_project_spring.business.DTO.request.NominationRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseAssignmentRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ProfileUpdateRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.UserRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.AffectationResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoisseAccessResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UserResponse;
 import com.eyram.dev.church_project_spring.business.config.CacheConfig;
@@ -28,6 +32,7 @@ import com.eyram.dev.church_project_spring.business.mappers.ParoisseAccessMapper
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseAccessRepository;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.business.utils.exception.EntityNotFoundException;
 
@@ -47,7 +52,7 @@ public class EnhancedUserService {
     private final ParoisseAccessRepository paroisseAccessRepository;
     private final ParoisseAccessMapper paroisseAccessMapper;
     private final PasswordEncoder passwordEncoder;
-    private final ProfessionalEmailService professionalEmailService;
+    private final EmailAddressService emailAddressService;
 
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
@@ -68,6 +73,9 @@ public class EnhancedUserService {
             throw new BusinessRuleException("Le nom d'utilisateur est déjà pris");
         }
 
+        emailAddressService.requireReachable(request.email());
+        emailAddressService.requireFree(request.email(), null);
+
         User user = new User();
         user.setNom(request.nom());
         user.setPrenom(request.prenom());
@@ -79,17 +87,6 @@ public class EnhancedUserService {
         user.setIsGlobal(request.isGlobal());
         user.setIsActive(request.isActive());
         user.setStatusDel(false);
-
-        if (!Boolean.TRUE.equals(request.isGlobal())
-                && request.paroisses() != null
-                && !request.paroisses().isEmpty()) {
-            Paroisse firstParish = paroisseRepository
-                    .findByPublicIdAndStatusDelFalse(request.paroisses().get(0).getParoisseId())
-                    .orElse(null);
-            if (firstParish != null) {
-                professionalEmailService.assignToUser(user, firstParish);
-            }
-        }
 
         User savedUser = userRepository.save(user);
 
@@ -128,12 +125,17 @@ public class EnhancedUserService {
         ensureAnotherGlobalSuperAdminExistsBeforeDeactivation(user, request.isActive());
         ensureNotLastParishAdminBeforeDeactivation(user, request.isActive());
         enforceImmutableCredentialsOnUpdate(user, request, isSelf);
+        if (Boolean.TRUE.equals(request.isActive()) && !Boolean.TRUE.equals(user.getIsActive())
+                && !Boolean.TRUE.equals(user.getIsGlobal())
+                && paroisseAccessRepository.findByUserAndActiveTrueAndStatusDelFalse(user).isEmpty()) {
+            throw new BusinessRuleException("Cette personne n'a plus de paroisse. Nommez-la d'abord dans une paroisse.");
+        }
 
         if (isSelf) {
             // Identité, coordonnées et mot de passe n'appartiennent qu'au titulaire du compte.
             user.setNom(request.nom());
             user.setPrenom(request.prenom());
-            applyEmailUpdate(user, request.email());
+            requireSameEmail(user, request.email());
             user.setTelephone(request.telephone());
             if (request.password() != null && !request.password().isBlank()) {
                 user.setPassword(passwordEncoder.encode(request.password()));
@@ -147,6 +149,13 @@ public class EnhancedUserService {
         user.setIsActive(request.isActive());
 
         User updatedUser = userRepository.save(user);
+        if (!Boolean.TRUE.equals(user.getIsGlobal())) {
+            // La fonction gardée dans l'historique suit le rôle.
+            RoleParoisse title = parishTitle(request.role());
+            paroisseAccessRepository.findByUserAndActiveTrueAndStatusDelFalse(user).stream()
+                    .filter(access -> access.getRoleParoisse() != title)
+                    .forEach(access -> access.setRoleParoisse(title));
+        }
         auditService.record(USER_UPDATED, "USER", publicId, null,
                 "before: " + before + "; after: role=" + updatedUser.getRole()
                         + "; global=" + updatedUser.getIsGlobal() + "; active=" + updatedUser.getIsActive());
@@ -204,6 +213,9 @@ public class EnhancedUserService {
 
         User requester = findActiveUser(revokedBy);
         User user = findActiveUser(userPublicId);
+        if (user.getPublicId().equals(requester.getPublicId())) {
+            throw new BusinessRuleException("Vous ne pouvez pas retirer votre propre accès");
+        }
         assertCanAccessUser(requester, user);
         assertCanAccessParoisse(requester, paroissePublicId);
 
@@ -214,6 +226,77 @@ public class EnhancedUserService {
         revokeAccess(user, paroisse);
         auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
                 paroisse.getPublicId(), null);
+    }
+
+    /**
+     * Nomme une personne dans une autre paroisse : son accès à l'ancienne s'arrête aussitôt
+     * (sessions ouvertes comprises) et elle garde le même compte. Réservé à la plateforme.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
+    public UserResponse nominate(UUID userPublicId, NominationRequest request, UUID requestedBy) {
+        User requester = findActiveUser(requestedBy);
+        if (!Boolean.TRUE.equals(requester.getIsGlobal())) {
+            throw new AccessDeniedException("Seule la plateforme peut nommer une personne dans une paroisse");
+        }
+        User user = findActiveUser(userPublicId);
+        if (Boolean.TRUE.equals(user.getIsGlobal())) {
+            throw new BusinessRuleException("Un compte de la plateforme n'appartient à aucune paroisse");
+        }
+        RoleParoisse title = parishTitle(request.role());
+        List<ParoisseAccess> current = paroisseAccessRepository.findByUserAndStatusDelFalse(user);
+        if (current.stream().anyMatch(access -> Boolean.TRUE.equals(access.getActive())
+                && request.paroisseId().equals(access.getParoisse().getPublicId()))) {
+            throw new BusinessRuleException("Cette personne travaille déjà dans cette paroisse");
+        }
+        for (ParoisseAccess access : current) {
+            revokeAccess(user, access.getParoisse());
+            auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
+                    access.getParoisse().getPublicId(), "nomination");
+        }
+        // Une personne n'a qu'une paroisse active : l'ancien accès doit être fermé en base avant le nouveau.
+        paroisseAccessRepository.flush();
+        user.setRole(request.role());
+        user.setIsActive(true);
+        User saved = userRepository.save(user);
+        assignParoisse(saved, ParoisseAssignmentRequest.builder()
+                .paroisseId(request.paroisseId()).roleParoisse(title.name()).build());
+        return mapToResponse(saved);
+    }
+
+    /** Paroisses où la personne a servi, la plus récente d'abord. */
+    @Transactional(readOnly = true)
+    public List<AffectationResponse> getAffectations(UUID userPublicId, UUID requestedBy) {
+        User requester = findActiveUser(requestedBy);
+        if (!Boolean.TRUE.equals(requester.getIsGlobal())) {
+            throw new AccessDeniedException("Parcours réservé à la plateforme");
+        }
+        return paroisseAccessRepository.findHistoryByUser(findActiveUser(userPublicId)).stream()
+                .map(AffectationResponse::of).toList();
+    }
+
+    /** Personnes qui ont quitté la paroisse et n'y sont pas revenues. */
+    @Transactional(readOnly = true)
+    public List<AffectationResponse> getFormerMembers(UUID paroissePublicId, UUID requestedBy) {
+        assertCanAccessParoisse(findActiveUser(requestedBy), paroissePublicId);
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new EntityNotFoundException("Paroisse non trouvée"));
+        List<ParoisseAccess> history = paroisseAccessRepository.findHistoryByParoisse(paroisse);
+        Set<Long> present = history.stream().filter(access -> !AffectationResponse.ended(access))
+                .map(access -> access.getUser().getId()).collect(Collectors.toSet());
+        Set<Long> seen = new HashSet<>(present);
+        return history.stream().filter(access -> seen.add(access.getUser().getId()))
+                .map(AffectationResponse::of).toList();
+    }
+
+    private static RoleParoisse parishTitle(UserRole role) {
+        return switch (role) {
+            case ADMIN -> RoleParoisse.ADMIN;
+            case CURE -> RoleParoisse.GESTIONNAIRE;
+            case SECRETAIRE -> RoleParoisse.SECRETAIRE;
+            case COMPTABLE_LOCAL -> RoleParoisse.CONSULTATION;
+            default -> throw new BusinessRuleException("Choisissez un rôle de paroisse");
+        };
     }
 
     /**
@@ -383,7 +466,8 @@ public class EnhancedUserService {
             );
             if (others == 0) {
                 throw new BusinessRuleException(
-                        "Impossible de retirer le dernier administrateur de « " + paroisse.getNom() + " »"
+                        "C'est le dernier administrateur de « " + paroisse.getNom()
+                                + " ». Donnez d'abord ce rôle à une autre personne."
                 );
             }
         }
@@ -698,17 +782,7 @@ public class EnhancedUserService {
     }
 
     private String normalizeEmail(String value) {
-        String normalized = normalizeOptional(
-                value, 150, "L'adresse e-mail ne doit pas dépasser 150 caractères"
-        );
-        if (normalized == null) {
-            return null;
-        }
-        normalized = normalized.toLowerCase(Locale.ROOT);
-        if (!normalized.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$")) {
-            throw new BusinessRuleException("L'adresse e-mail est invalide");
-        }
-        return normalized;
+        return emailAddressService.normalize(value);
     }
 
     private String normalizeRequired(
@@ -839,20 +913,13 @@ public class EnhancedUserService {
         return !collapseSpaces(requested).equals(collapseSpaces(current));
     }
 
-    /**
-     * E-mail professionnel généré à l'activation : immuable.
-     * Les adresses hors domaine plateforme restent librement modifiables.
-     */
-    private void applyEmailUpdate(User user, String requestedEmail) {
-        if (professionalEmailService.isProfessional(user.getEmail())) {
-            if (requestedEmail != null && differs(user.getEmail(), requestedEmail)) {
-                throw new BusinessRuleException(
-                        "L'e-mail professionnel de la paroisse ne peut pas être modifié."
-                );
-            }
-            return;
+    /** Une adresse ne change qu'avec le code reçu à la nouvelle adresse (EmailConfirmationService). */
+    private void requireSameEmail(User user, String requestedEmail) {
+        if (requestedEmail != null && !requestedEmail.equalsIgnoreCase(user.getEmail())) {
+            throw new BusinessRuleException(
+                    "Pour changer d'adresse e-mail, confirmez la nouvelle avec le code que nous y envoyons."
+            );
         }
-        user.setEmail(requestedEmail);
     }
 
     private String collapseSpaces(String value) {
@@ -872,7 +939,7 @@ public class EnhancedUserService {
         user.setPrenom(normalizeRequired(request.prenom(), 2, 150,
                 "Le prénom est obligatoire",
                 "Le prénom doit contenir entre 2 et 150 caractères"));
-        applyEmailUpdate(user, normalizeEmail(request.email()));
+        requireSameEmail(user, normalizeEmail(request.email()));
         user.setTelephone(normalizeOptional(
                 request.telephone(), 50, "Le téléphone ne doit pas dépasser 50 caractères"
         ));
@@ -916,7 +983,8 @@ public class EnhancedUserService {
                 user.getTelephone(),
                 user.getRole() != null ? user.getRole().name() : null,
                 user.getIsActive(),
-                user.getIsGlobal()
+                user.getIsGlobal(),
+                user.getEmailVerifiedAt() != null
         );
     }
 }

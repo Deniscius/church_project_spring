@@ -58,7 +58,7 @@ Son UUID n’est pas raccourci : la référence remise avant transmission demeur
 utilisable après synchronisation. Les anciennes références restent acceptées.
 Le PDF garde ORIGINAL et DUPLICATA sur une seule feuille A4.
 
-**Imprimer les intentions du jour** reprend le document du web : date de célébration,
+**Imprimer les intentions** reprend le document du web : date de célébration,
 sélection d’une ou plusieurs messes et regroupement des intentions par heure.
 Par défaut, seules les demandes validées et payées sont retenues ; une option
 permet d’inclure les demandes validées non payées. La progression des séries
@@ -74,9 +74,9 @@ de célébration de chaque date ; reconstruire ensuite l’installateur desktop.
 Les fichiers exportés sont des PDF ordinaires. Les captures et exemples de PDF
 se trouvent dans l’artefact CI `Missanye-Interface-Previews`.
 
-## Paramètres et modifications faites sur le web
+## Réglages et modifications faites sur le web
 
-Le menu **Paramètres** présente la paroisse, le compte, la version et les actions
+La rubrique **Réglages → Cet ordinateur** présente la paroisse, le compte, la version et les actions
 usuelles : actualiser les données et rechercher une mise à jour. L’adresse de
 l’API et les paramètres de base de données ne font pas partie de ce parcours.
 
@@ -96,7 +96,7 @@ web, un brouillon, une préversion ou un lien hors du dépôt est ignoré.
 
 La vérification automatique a lieu au lancement, à la reconnexion et au plus
 une fois par heure en session. Une recherche manuelle reste disponible dans
-Paramètres. **Installer la mise à jour** télécharge l’installateur et son empreinte
+Réglages → Cet ordinateur. **Installer la mise à jour** télécharge l’installateur et son empreinte
 SHA-256 depuis la release officielle, vérifie la taille et l’intégrité, puis lance
 le setup avec demande d’autorisation administrateur Windows. Le travail non
 sauvegardé est protégé avant la fermeture et l’application redémarre après

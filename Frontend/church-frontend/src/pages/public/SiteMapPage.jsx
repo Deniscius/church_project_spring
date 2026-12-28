@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import PageHeader from '../../components/ui/PageHeader';
+import Chevron from '../../components/ui/Chevron';
 import { PUBLIC_INDEXABLE_ROUTES } from '../../seo/siteMeta';
 
 // Les démarches des fidèles d’abord, le téléchargement Windows en dernier.
@@ -10,37 +10,18 @@ const pages = PUBLIC_INDEXABLE_ROUTES
 
 export default function SiteMapPage() {
   return (
-    <div className="container stack site-map-page">
-      <PageHeader
-        title="Plan du site"
-        subtitle="Toutes les pages, pour les fidèles et les paroisses."
-      />
-
-      <section aria-labelledby="pages-publiques-title" className="site-map-section">
-        <h2 id="pages-publiques-title" className="site-map-heading">
-          Pages publiques
-        </h2>
-        <ul className="site-map-list">
-          {pages.map((route) => (
-            <li key={route.path}>
-              <Link to={route.path}>{route.label}</Link>
-              <p className="muted">{route.description}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="espace-paroisse-title" className="site-map-section">
-        <h2 id="espace-paroisse-title" className="site-map-heading">
-          Espace paroisse
-        </h2>
-        <ul className="site-map-list">
-          <li>
-            <Link to="/admin/login">Connexion</Link>
-            <p className="muted">Réservé aux équipes des paroisses.</p>
+    <div className="site-width page">
+      <h1>Plan du site</h1>
+      <ul className="line-list">
+        {[...pages, { path: '/admin/login', label: 'Espace paroisse', description: 'Réservé aux équipes des paroisses.' }].map((route) => (
+          <li key={route.path}>
+            <Link className="line-link" to={route.path}>
+              <span>{route.label}<small>{route.description}</small></span>
+              <Chevron />
+            </Link>
           </li>
-        </ul>
-      </section>
+        ))}
+      </ul>
     </div>
   );
 }

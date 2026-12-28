@@ -8,14 +8,28 @@ const parentRoutes = [
   [/^\/admin\/factures\/[^/]+$/, '/admin/factures'],
   [/^\/admin\/horaires\/(?:nouveau|[^/]+\/modifier)$/, '/admin/horaires'],
   [/^\/admin\/types-demandes\/(?:nouveau|[^/]+\/modifier)$/, '/admin/types-demandes'],
-  [/^\/admin\/forfaits\/(?:nouveau|[^/]+\/modifier)$/, '/admin/forfaits'],
+  [/^\/admin\/forfaits\/(?:nouveau|[^/]+\/modifier)$/, '/admin/types-demandes'],
   [/^\/admin\/equipe\/(?:nouveau|[^/]+\/modifier)$/, '/admin/equipe'],
-  [/^\/admin\/paroisses\/(?:nouvelle|[^/]+\/modifier)$/, '/admin/paroisses'],
+  [/^\/admin\/paroisses\/[^/]+$/, '/admin/paroisses'],
+  [/^\/admin\/inscriptions-paroisse\/[^/]+$/, '/admin/inscriptions-paroisse'],
   [/^\/admin\/utilisateurs\/(?:nouveau|[^/]+\/modifier)$/, '/admin/utilisateurs'],
   [/^\/suivi\/resultat$/, '/suivi'],
   [/^\/demande\/recapitulatif$/, '/demande'],
   [/^\/(?:facture|paiement)\/[^/]+$/, '/suivi'],
 ];
+
+/** Nom de la page où l’on revient. */
+const parentNames = {
+  '/admin/demandes': 'Demandes',
+  '/admin/paiements': 'Paiements',
+  '/admin/factures': 'Factures',
+  '/admin/horaires': 'Horaires',
+  '/admin/types-demandes': 'Messes et tarifs',
+  '/admin/equipe': 'Équipe',
+  '/admin/paroisses': 'Paroisses',
+  '/admin/inscriptions-paroisse': 'Inscriptions',
+  '/admin/utilisateurs': 'Utilisateurs',
+};
 
 function inferBackRoute(pathname) {
   return parentRoutes.find(([pattern]) => pattern.test(pathname))?.[1] || null;
@@ -26,7 +40,7 @@ export default function PageHeader({
   subtitle,
   actions = null,
   backTo,
-  backLabel = 'Retour',
+  backLabel,
   /** 2 quand la page a déjà son titre principal (étapes d’un formulaire). */
   level = 1,
 }) {
@@ -37,7 +51,7 @@ export default function PageHeader({
   return (
     <div className="page-header">
       <div className="page-header-content">
-        {resolvedBackTo ? <BackButton to={resolvedBackTo} label={backLabel} /> : null}
+        {resolvedBackTo ? <BackButton to={resolvedBackTo} label={backLabel || parentNames[resolvedBackTo] || 'Retour'} /> : null}
         <div>
           <Heading className="page-title">{title}</Heading>
           {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}

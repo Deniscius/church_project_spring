@@ -22,8 +22,7 @@ public final class IntentionSheet {
             boolean paid="PAYE".equals(demand.path("statutPaiement").asText())||demand.path("localCashReceived").asBoolean();if(!includeUnpaid&&!paid)continue;
             var dates=new ArrayList<String>();for(var d:demand.path("datesCelebration"))dates.add(d.asText());if(dates.isEmpty()&&!demand.path("dateDebut").asText("").isBlank())dates.add(demand.path("dateDebut").asText());Collections.sort(dates);
             int index=dates.indexOf(date.toString());if(index<0)continue;JsonNode slot=demand;for(var s:demand.path("celebrationSlots"))if(date.toString().equals(s.path("date").asText())){slot=s;break;}
-            LocalTime time=time(slot.path("heure").asText(slot.path("heurePersonnalisee").asText(demand.path("heurePersonnalisee").asText(demand.path("horaireHeure").asText("")))));
-            String scheduleId=slot.path("horairePublicId").asText(demand.path("horairePublicId").asText(""));if(time==null)for(var h:catalogue.path("horaires"))if(scheduleId.equals(h.path("publicId").asText()))time=time(h.path("heureCelebration").asText(""));
+            LocalTime time=time(demand,catalogue,date);
             if(!selectedHours.isEmpty()&&(time==null||!selectedHours.contains(time)))continue;
             String label=time==null?"Messe — heure non précisée":"Messe de "+format(time);LocalTime main=time(demand.path("horaireHeure").asText(""));String mainLabel=demand.path("horaireLibelle").asText("");
             if(main==null)for(var h:catalogue.path("horaires"))if(demand.path("horairePublicId").asText("").equals(h.path("publicId").asText())){main=time(h.path("heureCelebration").asText(""));mainLabel=h.path("libelle").asText("");}
@@ -39,6 +38,14 @@ public final class IntentionSheet {
     public static byte[] render(JsonNode branding,JsonNode demands,JsonNode catalogue,LocalDate date,boolean includeUnpaid,List<LocalTime> selectedHours){
         byte[] logo=null;try{if(!branding.path("logoBase64").asText("").isBlank())logo=Base64.getDecoder().decode(branding.path("logoBase64").asText());}catch(Exception ignored){}
         return CelebrationSheetPdf.render(new CelebrationSheetPdf.Branding(branding.path("nom").asText("Paroisse"),branding.path("email").asText(""),branding.path("telephone").asText(""),logo),date,includeUnpaid,selectedHours,groups(demands,catalogue,date,includeUnpaid,selectedHours));
+    }
+    /** Heure prévue ce jour-là : celle de la date, sinon celle de la demande ou de l'horaire de la paroisse. */
+    public static LocalTime time(JsonNode demand,JsonNode catalogue,LocalDate date){
+        JsonNode slot=demand;for(var s:demand.path("celebrationSlots"))if(date.toString().equals(s.path("date").asText())){slot=s;break;}
+        LocalTime time=time(slot.path("heure").asText(slot.path("heurePersonnalisee").asText(demand.path("heurePersonnalisee").asText(demand.path("horaireHeure").asText("")))));
+        String scheduleId=slot.path("horairePublicId").asText(demand.path("horairePublicId").asText(""));
+        if(time==null&&catalogue!=null)for(var h:catalogue.path("horaires"))if(scheduleId.equals(h.path("publicId").asText()))time=time(h.path("heureCelebration").asText(""));
+        return time;
     }
     private static LocalTime time(String text){try{return LocalTime.parse(text).withSecond(0).withNano(0);}catch(Exception invalid){return null;}}
     private static String format(LocalTime time){return time.format(DateTimeFormatter.ofPattern("HH' h 'mm"));}

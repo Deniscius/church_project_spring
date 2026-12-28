@@ -102,6 +102,7 @@ jobs:
           name: Missanye-Interface-Previews
           path: |
             Desktop/target/desktop-*.png
+            Desktop/target/bureau-*.png
             Desktop/target/desktop-local-receipt-preview.pdf
             Desktop/target/desktop-intention-preview.pdf
           if-no-files-found: error

@@ -1,337 +1,109 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import AppButton from '../../../components/ui/AppButton';
+import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
+import Pager from '../../../components/ui/Pager';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { administrativeAuditService } from '../../../services/administrativeAudit.service';
+import { formatJour, majuscule } from '../../../utils/formatDate';
+import { formatHeure } from '../../../utils/formatTime';
+import { ACTION_LABELS, actionLabel, changedFields, targetLabel } from './auditText';
 
-const ACTION_LABELS = {
-  PARISH_REGISTRATION_APPROVED: 'Inscription approuvée',
-  PARISH_REGISTRATION_REJECTED: 'Inscription rejetée',
-  SUBSCRIPTION_MANUALLY_ACTIVATED: 'Abonnement activé',
-  SUBSCRIPTION_EXTENDED: 'Abonnement prolongé',
-  SUBSCRIPTION_PENDING_CANCELLED: 'Paiement annulé',
-  SUBSCRIPTION_TERMINATED: 'Abonnement résilié',
-  AUDIT_EXPORTED: 'Journal exporté',
-  USER_PROFILE_UPDATED: 'Profil modifié',
-  DEMAND_CREATED: 'Demande créée',
-  DEMAND_UPDATED: 'Demande modifiée',
-  DEMAND_INTENTION_UPDATED: 'Intention modifiée',
-  DEMAND_PAYMENT_MODE_CHANGED: 'Mode de paiement modifié',
-  DEMAND_VALIDATION_UPDATED: 'Validation de demande modifiée',
-  ONLINE_CHECKOUT_CREATED: 'Session de paiement créée',
-  ACCESS_DENIED: 'Accès refusé',
-  AUTHENTICATION_FAILED: 'Authentification refusée',
-  PAYMENT_CREATED: 'Paiement enregistré',
-  PAYMENT_UPDATED: 'Paiement modifié',
-  PAYMENT_DELETED: 'Paiement supprimé',
-  CASH_COLLECTED: 'Encaissement en espèces',
-  ONLINE_PAYMENT_CONFIRMED: 'Paiement en ligne confirmé',
-  ONLINE_PAYMENT_FAILED: 'Paiement en ligne échoué',
-  DEMAND_CANCELLED: 'Demande annulée',
-  USER_PASSWORD_CHANGED: 'Mot de passe changé',
-  USER_CREATED: 'Utilisateur créé',
-  USER_UPDATED: 'Utilisateur modifié',
-  USER_DELETED: 'Utilisateur supprimé',
-  PARISH_ACCESS_GRANTED: 'Accès paroissial accordé',
-  PARISH_ACCESS_UPDATED: 'Accès paroissial modifié',
-  PARISH_ACCESS_REVOKED: 'Accès paroissial révoqué',
-  PAYOUT_REQUESTED: 'Reversement demandé',
-  PAYOUT_PAID: 'Reversement payé',
-  PAYOUT_REJECTED: 'Reversement rejeté',
-  LITURGY_EVENT_CREATED: 'Office ajouté',
-  LITURGY_EVENT_UPDATED: 'Office modifié',
-  LITURGY_STATUS_CHANGED: 'Statut d’un office modifié',
-  LITURGY_ASSIGNMENTS_CHANGED: 'Équipe liturgique modifiée',
-  LITURGY_ROLE_CHANGED: 'Service liturgique modifié',
-  LITURGY_PARTICIPANT_CREATED: 'Intervenant ajouté',
-  LITURGY_PARTICIPANT_UPDATED: 'Intervenant modifié',
-  LITURGY_PARTICIPANT_ACTIVATION: 'Intervenant activé ou désactivé',
-  LITURGY_ABSENCE_CREATED: 'Indisponibilité ajoutée',
-  LITURGY_ABSENCE_REMOVED: 'Indisponibilité retirée',
-  LITURGY_PROGRAMME_SYNC: 'Planning actualisé',
-  LITURGY_PROGRAMME_REMOVED: 'Messe retirée du planning',
-  COLLECTION_CREATED: 'Comptage créé',
-  COLLECTION_UPDATED: 'Comptage modifié',
-  COLLECTION_SUBMITTED: 'Comptage envoyé pour validation',
-  COLLECTION_VALIDATED: 'Comptage validé',
-  COLLECTION_RETURNED: 'Comptage renvoyé en brouillon',
-  COLLECTION_CANCELLED: 'Comptage annulé',
-  COLLECTION_REVERSED: 'Comptage corrigé par contre-écriture',
-  COLLECTION_MONTH_CLOSED: 'Mois de quêtes clôturé',
-  COLLECTION_CATEGORY_CHANGED: 'Catégorie de recette modifiée',
-};
+const SIZE = 25;
+const actorName = (event) => (!event.actorName || event.actorName === 'Opération SQL' ? 'Le système' : event.actorName);
+const moment = (value) => `${formatJour(value)}, ${formatHeure(String(value).slice(11, 16))}`;
 
-const TARGET_LABELS = {
-  USERS: 'utilisateur',
-  USER: 'utilisateur',
-  PAROISSE: 'paroisse',
-  PAROISSE_ACCESS: 'accès paroissial',
-  DEMANDE: 'demande',
-  DEMANDE_DATE: 'date de demande',
-  FACTURE: 'facture',
-  DETAILS_PAIEMENT: 'paiement',
-  PAYMENT: 'paiement',
-  COMPTE_PAROISSE: 'compte paroissial',
-  ECRITURE_COMPTABLE: 'écriture comptable',
-  DEMANDE_REVERSEMENT: 'reversement',
-  PAROISSE_ABONNEMENT: 'abonnement',
-  SUBSCRIPTION: 'abonnement',
-  TYPE_DEMANDE: 'type de demande',
-  FORFAIT_TARIF: 'forfait',
-  HORAIRE: 'horaire',
-  CHORALE: 'chorale',
-  CHORALE_INVITATION: 'invitation de chorale',
-  TYPE_DEMANDE_JOUR_AUTORISE: 'jours autorisés',
-  FORFAIT_TARIF_JOUR_AUTORISE: 'jours du forfait',
-  COLLECTION: 'quête',
-  LITURGY: 'planning liturgique',
-  PASTORAL: 'vie pastorale',
-  HTTP: 'accès au site',
-};
-
-function targetLabel(value) {
-  const label = TARGET_LABELS[value] || String(value || '—').replaceAll('_', ' ').toLowerCase();
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function showValue(value) {
-  if (value == null || value === '') return 'vide';
-  if (value === true) return 'oui';
-  if (value === false) return 'non';
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
-/** Champs réellement modifiés : { before, after } → lignes « champ : avant → après ». */
-function changedFields(changes) {
-  if (!changes) return [];
-  if (!('before' in changes) && !('after' in changes)) {
-    return Object.entries(changes).map(([key, value]) => ({ key, after: showValue(value) }));
-  }
-  const before = changes.before || {};
-  const after = changes.after || {};
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
-    .map((key) => ({
-      key,
-      before: changes.before ? showValue(before[key]) : null,
-      after: changes.after ? showValue(after[key]) : 'supprimé',
-    }));
-}
-
-function EventDetails({ event }) {
+function Event({ event }) {
   const fields = changedFields(event.changes);
-  // « source=DATABASE; operation=… » est une trace interne : visible seulement dans le détail.
+  // « source=DATABASE; operation=… » est une trace interne, utile seulement en cas d’enquête.
   const technical = /^\w+=/.test(event.details || '');
+  const denied = event.outcome === 'DENIED';
   return (
-    <div>
-      {technical ? null : event.details}
-      <details>
-        <summary>Voir le détail</summary>
-        <dl className="audit-changes">
+    <li>
+      <details className="log-line">
+        <summary>
+          <span>
+            <strong>{actionLabel(event.action)}</strong>
+            <small>{actorName(event)}, {moment(event.occurredAt)}</small>
+          </span>
+          {denied ? <span className="due">Refusé</span> : null}
+        </summary>
+        <dl className="facts">
+          <div><dt>Concerne</dt><dd>{targetLabel(event.targetType) || 'Non précisé'}</dd></div>
+          {event.actorUsername && !['SYSTEM', 'ANONYMOUS'].includes(event.actorUsername) ? <div><dt>Identifiant</dt><dd>{event.actorUsername}</dd></div> : null}
+          {event.details && !technical ? <div><dt>Détail</dt><dd>{event.details}</dd></div> : null}
           {fields.map(({ key, before, after }) => (
-            <div key={key}>
-              <dt>{key.replaceAll('_', ' ')}</dt>
-              <dd>{before != null ? `${before} → ` : ''}{after}</dd>
-            </div>
+            <div key={key}><dt>{majuscule(key.replaceAll('_', ' '))}</dt><dd>{before != null ? `${before} → ` : ''}{after}</dd></div>
           ))}
-          {technical ? <div><dt>Trace technique</dt><dd>{event.details}</dd></div> : null}
-          <div><dt>Référence de l’élément</dt><dd>{event.targetPublicId || '—'}</dd></div>
-          <div><dt>Référence de l’opération</dt><dd>{event.requestId || '—'}</dd></div>
+          {event.targetPublicId ? <div><dt>Référence de l’élément</dt><dd>{event.targetPublicId}</dd></div> : null}
+          {event.requestId ? <div><dt>Référence de l’opération</dt><dd>{event.requestId}</dd></div> : null}
+          {technical ? <div><dt>Trace</dt><dd>{event.details}</dd></div> : null}
         </dl>
       </details>
-    </div>
+    </li>
   );
 }
 
-function actionLabel(value) {
-  if (ACTION_LABELS[value]) return ACTION_LABELS[value];
-  const match = /^DB_(INSERT|UPDATE|DELETE)_(.+)$/.exec(value || '');
-  if (match) {
-    const verbs = { INSERT: 'Création', UPDATE: 'Modification', DELETE: 'Suppression' };
-    return `${verbs[match[1]]} : ${TARGET_LABELS[match[2]] || 'paramètre'}`;
-  }
-  return value;
-}
-
-function formatDateTime(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('fr-FR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export default function AdministrativeAuditPage() {
-  const [events, setEvents] = useState([]);
-  const [action, setAction] = useState('ALL');
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState({ action: '', outcome: '', from: '', until: '' });
   const [page, setPage] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [last, setLast] = useState(true);
-  const [outcome, setOutcome] = useState('');
-  const [from, setFrom] = useState('');
-  const [until, setUntil] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [exporting, setExporting] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => { setSearchQuery(query); setPage(0); }, 300);
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  const filters = useMemo(() => ({
-    ...(action === 'ALL' ? {} : { action }),
-    ...(outcome ? { outcome } : {}),
-    ...(from ? { from } : {}),
-    ...(until ? { until } : {}),
-    query: searchQuery,
-  }), [action, outcome, from, until, searchQuery]);
-
-  const load = useCallback(async (signal) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await administrativeAuditService.search({ ...filters, page, size: 25 });
-      if (signal?.aborted) return;
-      setEvents(data.content || []);
-      setTotal(data.totalElements || 0);
-      setLast(data.last);
-    } catch (e) {
-      if (!signal?.aborted) setError(e instanceof Error ? e.message : 'Impossible de charger le journal');
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [filters, page]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  async function exportCsv() {
-    setExporting(true);
-    try {
-      const blob = await administrativeAuditService.exportCsv({ ...filters, page: 0 });
+  const query = useDebouncedValue(search.trim());
+  const asked = { ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), query };
+  const { data, isLoading, isPlaceholderData, error, refetch } = useQuery({
+    queryKey: ['journal', asked, page],
+    queryFn: () => administrativeAuditService.search({ ...asked, page, size: SIZE }),
+    placeholderData: keepPreviousData,
+  });
+  const download = useMutation({
+    mutationFn: () => administrativeAuditService.exportCsv({ ...asked, page: 0 }),
+    onSuccess: (blob) => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'missanye-audit.csv';
+      link.download = 'missanye-journal.csv';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Export indisponible');
-    } finally { setExporting(false); }
-  }
-
-  const actions = [...new Set([...Object.keys(ACTION_LABELS), ...events.map((e) => e.action)])];
-  const visible = events;
+    },
+  });
+  const change = (name) => (event) => { setFilters((current) => ({ ...current, [name]: event.target.value })); setPage(0); };
+  const rows = data?.content || [];
+  const actions = [...new Set([...Object.keys(ACTION_LABELS), ...rows.map((event) => event.action)])]
+    .map((value) => ({ value, label: actionLabel(value) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 
   return (
     <div className="stack">
-      <PageHeader
-        title="Journal administratif"
-        subtitle="Qui a fait quoi, et quand. Lecture seule, sans mot de passe ni document d’identité."
-        actions={(
-          <div className="button-row"><button type="button" className="btn btn-secondary" onClick={() => load()} disabled={loading}>
-            {loading ? 'Actualisation…' : 'Actualiser'}
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={exportCsv} disabled={loading || exporting}>
-            {exporting ? 'Export…' : 'Exporter (1 000 lignes max.)'}
-          </button></div>
-        )}
-      />
-
-      {error ? <div className="alert-error" role="alert">{error}</div> : null}
-
-      <div className="card">
-        <div className="form-grid">
-          <label className="field">
-            <span>Type d’action</span>
-            <select className="select" value={action} onChange={(e) => { setAction(e.target.value); setPage(0); }}>
-              <option value="ALL">Toutes les actions</option>
-              {actions.map((value) => (
-                <option key={value} value={value}>{actionLabel(value)}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field"><span>Résultat</span>
-            <select className="select" value={outcome} onChange={(e) => { setOutcome(e.target.value); setPage(0); }}>
-              <option value="">Tous</option><option value="SUCCESS">Actions réalisées</option><option value="DENIED">Refus</option>
-            </select>
-          </label>
-          <label className="field"><span>Depuis</span><input className="input" type="datetime-local" value={from} onChange={(e) => { setFrom(e.target.value); setPage(0); }} /></label>
-          <label className="field"><span>Jusqu’au</span><input className="input" type="datetime-local" value={until} onChange={(e) => { setUntil(e.target.value); setPage(0); }} /></label>
-          <label className="field">
-            <span>Rechercher</span>
-            <input
-              className="input"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Personne, paroisse ou motif"
-            />
-          </label>
-        </div>
+      <PageHeader title="Journal" subtitle="Qui a fait quoi, et quand" />
+      <div className="form-field">
+        <label htmlFor="log-search">Rechercher</label>
+        <input id="log-search" type="search" className="input" autoComplete="off" aria-describedby="log-search-hint" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+        <small id="log-search-hint">Personne, paroisse ou motif</small>
       </div>
-
-      {loading ? <p className="muted">Chargement du journal…</p> : null}
-
-      {!loading && visible.length === 0 ? (
-        <div className="empty-state" role="status">
-          <h3>Aucun événement</h3>
-          <p>Aucune trace ne correspond aux critères actuels.</p>
+      <details className="more">
+        <summary>Filtrer ou télécharger</summary>
+        <div className="dialog-form">
+          <div className="field-pair">
+            <div className="form-field"><label htmlFor="log-action">Action</label><select id="log-action" className="select" value={filters.action} onChange={change('action')}><option value="">Toutes</option>{actions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div>
+            <div className="form-field"><label htmlFor="log-outcome">Résultat</label><select id="log-outcome" className="select" value={filters.outcome} onChange={change('outcome')}><option value="">Tous</option><option value="SUCCESS">Actions faites</option><option value="DENIED">Actions refusées</option></select></div>
+          </div>
+          <div className="field-pair">
+            <div className="form-field"><label htmlFor="log-from">Depuis</label><input id="log-from" className="input" type="datetime-local" value={filters.from} onChange={change('from')} /></div>
+            <div className="form-field"><label htmlFor="log-until">Jusqu’au</label><input id="log-until" className="input" type="datetime-local" value={filters.until} onChange={change('until')} /></div>
+          </div>
+          <div className="form-field">
+            <div><AppButton variant="secondary" loading={download.isPending} onClick={() => download.mutate()}>Télécharger ces lignes</AppButton></div>
+            <small>Fichier pour tableur, 1 000 lignes au plus.</small>
+          </div>
+          {download.error ? <p className="alert-error" role="alert">{download.error.message}</p> : null}
         </div>
-      ) : null}
-
-      {visible.length > 0 ? (
-        <div className="card table-card" role="region" aria-label="Journal administratif" tabIndex="0">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Action</th>
-                <th>Résultat</th>
-                <th>Auteur</th>
-                <th>Élément</th>
-                <th>Détails</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((event) => (
-                <tr key={event.publicId}>
-                  <td data-label="Date">{formatDateTime(event.occurredAt)}</td>
-                  <td data-label="Action">
-                    <strong>{actionLabel(event.action)}</strong>
-                  </td>
-                  <td data-label="Résultat">{event.outcome === 'DENIED' ? 'Refusé' : 'Réalisé'}</td>
-                  <td data-label="Auteur">
-                    <div className="cell-stack">
-                      <span>{!event.actorName || event.actorName === 'Opération SQL' ? 'Système' : event.actorName}</span>
-                      {event.actorUsername && !['SYSTEM', 'ANONYMOUS'].includes(event.actorUsername) ? (
-                        <span className="muted">{event.actorUsername}</span>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td data-label="Élément">{targetLabel(event.targetType)}</td>
-                  <td data-label="Détails"><EventDetails event={event} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-      <nav aria-label="Pages du journal" className="button-row">
-        <button className="btn btn-secondary" disabled={loading || page === 0} onClick={() => setPage((p) => p - 1)}>Précédent</button>
-        <span>Page {page + 1} · {total} résultat{total > 1 ? 's' : ''}</span>
-        <button className="btn btn-secondary" disabled={loading || last} onClick={() => setPage((p) => p + 1)}>Suivant</button>
-      </nav>
+      </details>
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher le journal.</LoadError> : null}
+      {isLoading ? <p className="muted">Chargement…</p> : null}
+      {data && !rows.length ? <p className="muted" role="status">Rien ne correspond.</p> : null}
+      <ul className="rows" aria-busy={isPlaceholderData}>{rows.map((event) => <Event key={event.publicId} event={event} />)}</ul>
+      <Pager data={{ totalElements: data?.totalElements ?? 0, size: SIZE }} page={page} onChange={setPage} busy={isPlaceholderData} />
     </div>
   );
 }

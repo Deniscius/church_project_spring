@@ -1,7 +1,0 @@
-import React from 'react';
-import { Navigate } from 'react-router-dom';
-
-/** Ancienne route stub : le CRUD se fait sur la page liste. */
-export default function EditParishPage() {
-  return <Navigate to="/admin/paroisses" replace />;
-}

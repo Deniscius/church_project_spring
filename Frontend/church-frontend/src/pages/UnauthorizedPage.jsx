@@ -14,10 +14,8 @@ export function UnauthorizedPage() {
   };
 
   const handleGoHome = () => {
-    if (user?.role === 'SUPER_ADMIN' && user?.isGlobal === true) {
-      navigate('/admin/paroisses');
-    } else if (user?.role === 'COMPTABLE' && user?.isGlobal === true) {
-      navigate('/admin/demandes-plateforme');
+    if (user?.isGlobal === true) {
+      navigate('/admin/plateforme');
     } else if (user?.role === 'ADMIN') {
       navigate('/admin/dashboard');
     } else if (user?.role === 'SECRETAIRE' || user?.role === 'CURE' || user?.role === 'COMPTABLE_LOCAL') {

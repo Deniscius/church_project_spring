@@ -14,6 +14,7 @@ public record UserResponse(
         String telephone,
         String role,
         Boolean isActive,
-        Boolean isGlobal
+        Boolean isGlobal,
+        boolean emailVerified
 ) {
 }

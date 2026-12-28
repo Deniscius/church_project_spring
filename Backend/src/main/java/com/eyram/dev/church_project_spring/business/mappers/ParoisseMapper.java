@@ -22,6 +22,7 @@ public interface ParoisseMapper {
     // Le cycle de vie commercial ne se pilote pas depuis un formulaire de fiche.
     @Mapping(target = "statutTenant", ignore = true)
     @Mapping(target = "email", ignore = true)
+    @Mapping(target = "emailVerifiedAt", ignore = true)
     @Mapping(target = "logoPath", ignore = true)
     Paroisse dtoToModel(ParoisseRequest request);
 
@@ -36,11 +37,13 @@ public interface ParoisseMapper {
     @Mapping(target = "subscriptionExpiresAt", ignore = true)
     @Mapping(target = "statutTenant", ignore = true)
     @Mapping(target = "email", ignore = true)
+    @Mapping(target = "emailVerifiedAt", ignore = true)
     @Mapping(target = "logoPath", ignore = true)
     void updateEntityFromDto(ParoisseRequest request, @MappingTarget Paroisse entity);
 
     @Mapping(target = "doyennePublicId", source = "doyenne.publicId")
     @Mapping(target = "doyenneNom", source = "doyenne.nom")
     @Mapping(target = "logoPresent", expression = "java(entity.getLogoPath() != null && !entity.getLogoPath().isBlank())")
+    @Mapping(target = "emailVerified", expression = "java(entity.getEmailVerifiedAt() != null)")
     ParoisseResponse modelToDto(Paroisse entity);
 }

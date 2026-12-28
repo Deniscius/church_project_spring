@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#1a3a6b" />
+    <meta name="theme-color" content="#f1f4f8" />
     <!-- Fond de secours avant CSS (thème) -->
     <style>
-      html, body { margin: 0; min-height: 100%; background: #e8eef6; color: #121a2b; }
+      html, body { margin: 0; min-height: 100%; background: #ffffff; color: #14233f; }
       html[data-theme="dark"], html[data-theme="dark"] body {
-        background: #0b1220; color: #f0f4fa;
+        background: #0d1626; color: #eef3fb;
       }
     </style>
     <!-- Thème avant paint : évite le flash clair/sombre (préférence système par défaut) -->
@@ -74,22 +74,7 @@
     <meta name="twitter:image" content="https://www.missanye.com/assets/og-cover.jpg" />
     <meta name="twitter:image:alt" content="Missanye — Intentions et célébrations" />
 
-    <!-- Perf : origines + LCP -->
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="image" href="/assets/hero-sanctuary.svg" fetchpriority="high" />
-    <!-- Roboto : display=swap + latin-ext (accents FR) — lisibilité / perf SEO -->
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/figtree-latin.woff2" crossorigin />
 
     <script id="site-jsonld" type="application/ld+json">
       {

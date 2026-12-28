@@ -34,6 +34,7 @@ import java.util.*;
 public class SasPayPaymentService {
     private final com.eyram.dev.church_project_spring.audit.AdministrativeAuditService auditService;
     private final SasPayClient client;
+    private final SasPayRates rates;
     private final SasPayCheckoutStore store;
     private final SasPayProperties properties;
     private final PlatformBillingProperties platform;
@@ -49,16 +50,29 @@ public class SasPayPaymentService {
     private final TransactionTemplate transactions;
 
     public PaymentFeeBreakdown quote(String code) {
-        return transactions.execute(
+        return withProviderFee(transactions.execute(
                 t -> {
                     var invoice = invoice(code);
                     var d = invoice.getDemande();
-                    return fees(invoice, d.getTypePaiement().getMode());
-                });
+                    return fees(invoice.getMontant(), d.getTypePaiement().getMode());
+                }));
     }
 
-    private PaymentFeeBreakdown fees(Facture invoice, ModePaiement mode) {
-        int amount = invoice.getMontant();
+    /** Prix total par moyen de paiement en ligne, avant même que la demande existe. */
+    public List<PaymentFeeBreakdown> estimate(int amount) {
+        return java.util.stream.Stream.of(ModePaiement.TMONEY, ModePaiement.FLOOZ, ModePaiement.CARTE)
+                .map(mode -> withProviderFee(fees(amount, mode)))
+                .toList();
+    }
+
+    /** Total annoncé au fidèle : ce que SasPay débitera, ses frais compris. */
+    private PaymentFeeBreakdown withProviderFee(PaymentFeeBreakdown fees) {
+        var provider = rates.fee(fees.mode(), fees.montantCharge());
+        return provider.isEmpty() ? fees : fees.withProviderFee(provider.getAsInt());
+    }
+
+    /** Montants envoyés à SasPay, sans ses frais : il les ajoute lui-même (ADD_ON). */
+    private PaymentFeeBreakdown fees(int amount, ModePaiement mode) {
         int service =
                 mode == ModePaiement.ESPECES
                         ? 0
@@ -69,7 +83,6 @@ public class SasPayPaymentService {
                                         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                                         .intValueExact()
                                 + Math.max(0, platform.getCommissionFixedXof());
-        // SasPay chooses the real network on its hosted page: provider fees are not estimated locally.
         return new PaymentFeeBreakdown(
                 mode,
                 FeePayer.CUSTOMER,
@@ -113,7 +126,7 @@ public class SasPayPaymentService {
                                     || d.getStatutPaiement() == StatutPaiementEnum.PAYE)
                                 return null;
                             eligibility.assertCanStartPayment(d);
-                            var fees = fees(invoice, d.getTypePaiement().getMode());
+                            var fees = fees(invoice.getMontant(), d.getTypePaiement().getMode());
                             if (fees.mode() == ModePaiement.ESPECES) return null;
                             var prior = store.latest("DEMANDE", invoice.getPublicId());
                             if (prior != null
@@ -223,7 +236,7 @@ public class SasPayPaymentService {
                 t -> {
                     var invoice = invoice(code);
                     var d = invoice.getDemande();
-                    var q = fees(invoice, d.getTypePaiement().getMode());
+                    var q = fees(invoice.getMontant(), d.getTypePaiement().getMode());
                     var detail =
                             payments.findByFacturePublicIdAndStatusDelFalse(invoice.getPublicId())
                                     .orElse(null);

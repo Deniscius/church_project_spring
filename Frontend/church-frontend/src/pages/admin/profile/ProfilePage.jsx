@@ -1,248 +1,124 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
-import AppInput from '../../../components/ui/AppInput';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import EmailChange from '../../../components/admin/EmailChange';
 import AppButton from '../../../components/ui/AppButton';
+import AppInput from '../../../components/ui/AppInput';
+import LoadError from '../../../components/ui/LoadError';
+import PageHeader from '../../../components/ui/PageHeader';
 import { useAuth } from '../../../hooks/useAuth';
-import { useTenant } from '../../../hooks/useTenant';
-import { formatRole } from '../../../utils/roleMapper';
 import { profileService } from '../../../services/user.service';
+import { formatRole } from '../../../utils/roleMapper';
 
-const EMPTY_PASSWORD_FORM = { currentPassword: '', newPassword: '', confirmPassword: '' };
+function Identity({ profile }) {
+  const { patchCurrentUser } = useAuth();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({ prenom: profile.prenom || '', nom: profile.nom || '', telephone: profile.telephone || '' });
+  const [problem, setProblem] = useState('');
+  const save = useMutation({
+    mutationFn: () => profileService.update({ ...form, email: profile.email || '' }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['profil'], updated);
+      patchCurrentUser({ firstName: updated.prenom, lastName: updated.nom });
+    },
+  });
+  const change = (name) => (event) => { save.reset(); setForm({ ...form, [name]: event.target.value }); };
+  const submit = (event) => {
+    event.preventDefault();
+    if (form.prenom.trim().length < 2 || form.nom.trim().length < 2) { setProblem('Écrivez votre prénom et votre nom.'); return; }
+    setProblem('');
+    save.mutate();
+  };
+  return (
+    <form className="page-form" onSubmit={submit}>
+      <div className="field-pair">
+        <div className="form-field"><label htmlFor="profile-first">Prénom</label><AppInput id="profile-first" autoComplete="given-name" maxLength={150} value={form.prenom} onChange={change('prenom')} /></div>
+        <div className="form-field"><label htmlFor="profile-last">Nom</label><AppInput id="profile-last" autoComplete="family-name" maxLength={100} value={form.nom} onChange={change('nom')} /></div>
+      </div>
+      <div className="form-field">
+        <label htmlFor="profile-phone">Téléphone <span className="optional">(facultatif)</span></label>
+        <AppInput id="profile-phone" type="tel" autoComplete="tel" maxLength={50} value={form.telephone} onChange={change('telephone')} />
+      </div>
+      {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
+      {save.isSuccess ? <p className="alert-success" role="status">Modifications enregistrées.</p> : null}
+      <div className="button-row"><AppButton type="submit" loading={save.isPending}>Enregistrer</AppButton></div>
+    </form>
+  );
+}
+
+function Password() {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const [form, setForm] = useState({ current: '', next: '', again: '' });
+  const [visible, setVisible] = useState(false);
+  const [problem, setProblem] = useState('');
+  const save = useMutation({
+    mutationFn: () => profileService.changePassword({ currentPassword: form.current, newPassword: form.next }),
+    onSuccess: async () => {
+      await logout();
+      navigate('/admin/login', { replace: true, state: { resetOk: true } });
+    },
+  });
+  const change = (name) => (event) => { setProblem(''); setForm({ ...form, [name]: event.target.value }); };
+  const submit = (event) => {
+    event.preventDefault();
+    const missing = [
+      [!form.current, 'Écrivez votre mot de passe actuel.'],
+      [form.next.length < 8, 'Le nouveau mot de passe contient au moins 8 caractères.'],
+      [form.next !== form.again, 'Les deux nouveaux mots de passe sont différents.'],
+    ].find(([test]) => test);
+    setProblem(missing ? missing[1] : '');
+    if (!missing) save.mutate();
+  };
+  const type = visible ? 'text' : 'password';
+  return (
+    <form className="page-form" onSubmit={submit}>
+      <p>Vous devrez ensuite vous reconnecter avec le nouveau.</p>
+      <div className="form-field"><label htmlFor="password-current">Mot de passe actuel</label><AppInput id="password-current" type={type} autoComplete="current-password" maxLength={200} value={form.current} onChange={change('current')} /></div>
+      <div className="form-field"><label htmlFor="password-next">Nouveau mot de passe</label><AppInput id="password-next" type={type} autoComplete="new-password" maxLength={200} aria-describedby="password-hint" value={form.next} onChange={change('next')} /><small id="password-hint">Au moins 8 caractères</small></div>
+      <div className="form-field"><label htmlFor="password-again">Le nouveau, encore une fois</label><AppInput id="password-again" type={type} autoComplete="new-password" maxLength={200} value={form.again} onChange={change('again')} /></div>
+      <label className="check-line"><input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />Afficher ce que j’écris</label>
+      {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
+      <div className="button-row"><AppButton type="submit" variant="secondary" loading={save.isPending}>Changer le mot de passe</AppButton></div>
+    </form>
+  );
+}
 
 export default function ProfilePage() {
-  const navigate = useNavigate();
-  const { user, patchCurrentUser, logout } = useAuth();
-  const { activeParish } = useTenant();
-
-  const [profile, setProfile] = useState(null);
-  const [identity, setIdentity] = useState({ nom: '', prenom: '', email: '', telephone: '' });
-  const [passwords, setPasswords] = useState(EMPTY_PASSWORD_FORM);
-  const [loading, setLoading] = useState(true);
-  const [savingIdentity, setSavingIdentity] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await profileService.get();
-        if (cancelled) return;
-        setProfile(data);
-        setIdentity({
-          nom: data.nom || '',
-          prenom: data.prenom || '',
-          email: data.email || '',
-          telephone: data.telephone || '',
-        });
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const submitIdentity = async (e) => {
-    e.preventDefault();
-    setSavingIdentity(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const updated = await profileService.update(identity);
-      setProfile(updated);
-      patchCurrentUser({ firstName: updated.prenom, lastName: updated.nom });
-      setNotice('Informations personnelles mises à jour.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Mise à jour impossible');
-    } finally {
-      setSavingIdentity(false);
-    }
-  };
-
-  const submitPassword = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-
-    if (passwords.newPassword !== passwords.confirmPassword) {
-      setError('La confirmation ne correspond pas au nouveau mot de passe.');
-      return;
-    }
-    if (passwords.newPassword.length < 8) {
-      setError('Le nouveau mot de passe doit contenir au moins 8 caractères.');
-      return;
-    }
-
-    setSavingPassword(true);
-    try {
-      await profileService.changePassword({
-        currentPassword: passwords.currentPassword,
-        newPassword: passwords.newPassword,
-      });
-      setPasswords(EMPTY_PASSWORD_FORM);
-      await logout();
-      navigate('/admin/login', {
-        replace: true,
-        state: { resetOk: true },
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Changement impossible');
-    } finally {
-      setSavingPassword(false);
-    }
-  };
-
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: profile, error, refetch } = useQuery({ queryKey: ['profil'], queryFn: profileService.get, refetchOnWindowFocus: false });
   return (
     <div className="stack">
-      <PageHeader
-        title="Mon profil"
-        subtitle="Vous êtes seul à pouvoir modifier ces informations : aucun administrateur n’y a accès."
-      />
-
-      {error ? <div className="alert-danger" role="alert">{error}</div> : null}
-      {notice ? <div className="alert-success" role="status">{notice}</div> : null}
-      {loading ? <p className="muted">Chargement…</p> : null}
-
-      <div className="grid-2">
-        <AppCard title="Compte" subtitle="Attributs gérés par votre administration.">
-          <div className="info-list">
-            <div className="info-row">
-              <span>Identifiant</span>
-              <strong>{profile?.username || user?.username}</strong>
-            </div>
-            <div className="info-row">
-              <span>Rôle</span>
-              <span>{formatRole(profile?.role || user?.role)}</span>
-            </div>
-            <div className="info-row">
-              <span>Paroisse active</span>
-              <span>{activeParish?.name || '—'}</span>
-            </div>
-            <div className="info-row">
-              <span>Statut</span>
-              <span>{profile?.isActive === false ? 'Inactif' : 'Actif'}</span>
-            </div>
-          </div>
-          <small className="muted">
-            L’identifiant et le rôle ne sont pas modifiables ici : ils relèvent de votre administrateur.
-          </small>
-        </AppCard>
-
-        <AppCard
-          title="Informations personnelles"
-          subtitle="Identité affichée dans l’application et coordonnées utilisées pour vous joindre."
-        >
-          <form onSubmit={submitIdentity} className="stack">
-            <div className="form-field">
-              <label htmlFor="profile-prenom">Prénom *</label>
-              <AppInput
-                id="profile-prenom"
-                required
-                minLength={2}
-                value={identity.prenom}
-                onChange={(e) => setIdentity({ ...identity, prenom: e.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="profile-nom">Nom *</label>
-              <AppInput
-                id="profile-nom"
-                required
-                minLength={2}
-                value={identity.nom}
-                onChange={(e) => setIdentity({ ...identity, nom: e.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="profile-email">E-mail professionnel</label>
-              <AppInput
-                id="profile-email"
-                type="email"
-                autoComplete="email"
-                maxLength={150}
-                value={identity.email}
-                readOnly
-                disabled
-              />
-              <small className="muted">
-                Adresse plateforme générée pour votre paroisse — non modifiable.
-              </small>
-            </div>
-            <div className="form-field">
-              <label htmlFor="profile-telephone">Téléphone</label>
-              <AppInput
-                id="profile-telephone"
-                type="tel"
-                autoComplete="tel"
-                maxLength={50}
-                value={identity.telephone}
-                onChange={(e) => setIdentity({ ...identity, telephone: e.target.value })}
-              />
-            </div>
-            <div className="button-row">
-              <AppButton type="submit" disabled={savingIdentity || loading}>
-                {savingIdentity ? 'Enregistrement…' : 'Enregistrer'}
-              </AppButton>
-            </div>
-          </form>
-        </AppCard>
-
-        <AppCard title="Mot de passe" subtitle="Votre mot de passe actuel est exigé pour le changer.">
-          <form onSubmit={submitPassword} className="stack">
-            <div className="form-field">
-              <label htmlFor="profile-current-password">Mot de passe actuel *</label>
-              <AppInput
-                id="profile-current-password"
-                type="password"
-                autoComplete="current-password"
-                maxLength={200}
-                required
-                value={passwords.currentPassword}
-                onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="profile-new-password">Nouveau mot de passe *</label>
-              <AppInput
-                id="profile-new-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={200}
-                value={passwords.newPassword}
-                onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-              />
-              <small className="muted">8 caractères minimum.</small>
-            </div>
-            <div className="form-field">
-              <label htmlFor="profile-confirm-password">Confirmation *</label>
-              <AppInput
-                id="profile-confirm-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                maxLength={200}
-                value={passwords.confirmPassword}
-                onChange={(e) => setPasswords({ ...passwords, confirmPassword: e.target.value })}
-              />
-            </div>
-            <div className="button-row">
-              <AppButton type="submit" disabled={savingPassword || loading}>
-                {savingPassword ? 'Modification…' : 'Changer le mot de passe'}
-              </AppButton>
-            </div>
-          </form>
-        </AppCard>
-      </div>
+      <PageHeader title="Mon profil" subtitle={formatRole(profile?.role || user?.role)} />
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher votre profil.</LoadError> : null}
+      {!profile && !error ? <p className="muted">Chargement…</p> : null}
+      {profile ? (
+        <>
+          <Identity key={profile.publicId} profile={profile} />
+          <section>
+            <h2>Connexion</h2>
+            <dl className="facts">
+              <div><dt>Identifiant</dt><dd>{profile.username}</dd></div>
+              <div>
+                <dt>E-mail</dt>
+                <dd>
+                  <EmailChange
+                    id="profile-email"
+                    current={profile.email}
+                    verified={profile.emailVerified}
+                    send={profileService.sendEmailCode}
+                    confirm={profileService.confirmEmail}
+                    onSaved={(updated) => queryClient.setQueryData(['profil'], updated)}
+                    hint="Votre adresse personnelle convient. Elle sert à vous connecter et à retrouver votre mot de passe."
+                  />
+                </dd>
+              </div>
+            </dl>
+            <details className="more"><summary>Changer le mot de passe</summary><Password /></details>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
+import com.eyram.dev.church_project_spring.business.DTO.request.NominationRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseAssignmentRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.UserRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.AffectationResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoisseAccessResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UserResponse;
 import com.eyram.dev.church_project_spring.business.service.EnhancedUserService;
@@ -103,5 +105,21 @@ public class EnhancedUserController {
     public ResponseEntity<List<UserResponse>> getUsersByParoisse(@PathVariable UUID paroisseId) {
         UUID requestedBy = SecurityUtils.getCurrentUserPublicId();
         return ResponseEntity.ok(userService.getUsersByParoisse(paroisseId, requestedBy));
+    }
+
+    @PostMapping("/{userId}/nomination")
+    @PreAuthorize("hasAuthority('parish-access:manage')")
+    public ResponseEntity<UserResponse> nominate(@PathVariable UUID userId, @Valid @RequestBody NominationRequest request) {
+        return ResponseEntity.ok(userService.nominate(userId, request, SecurityUtils.getCurrentUserPublicId()));
+    }
+
+    @GetMapping("/{userId}/affectations")
+    public ResponseEntity<List<AffectationResponse>> getAffectations(@PathVariable UUID userId) {
+        return ResponseEntity.ok(userService.getAffectations(userId, SecurityUtils.getCurrentUserPublicId()));
+    }
+
+    @GetMapping("/paroisse/{paroisseId}/anciens")
+    public ResponseEntity<List<AffectationResponse>> getFormerMembers(@PathVariable UUID paroisseId) {
+        return ResponseEntity.ok(userService.getFormerMembers(paroisseId, SecurityUtils.getCurrentUserPublicId()));
     }
 }

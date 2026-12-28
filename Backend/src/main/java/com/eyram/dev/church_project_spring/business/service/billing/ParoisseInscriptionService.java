@@ -20,7 +20,7 @@ import com.eyram.dev.church_project_spring.business.repositories.ParoisseInscrip
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
 import com.eyram.dev.church_project_spring.business.service.PlanSaasService;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.business.service.accounting.ParishLedgerService;
 import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
@@ -44,6 +44,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Objects;
+import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -61,7 +63,7 @@ public class ParoisseInscriptionService {
     private final SubscriptionBillingService subscriptionBillingService;
     private final PlanSaasService planSaasService;
     private final TenantCatalogBootstrapService tenantCatalogBootstrapService;
-    private final ProfessionalEmailService professionalEmailService;
+    private final EmailAddressService emailAddressService;
     private final InscriptionOtpService inscriptionOtpService;
     private final StoredFileService storedFileService;
     private final AppMailService appMailService;
@@ -79,6 +81,9 @@ public class ParoisseInscriptionService {
     ) {
         doyenneRepository.findByPublicIdAndStatusDelFalse(request.doyennePublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doyenné introuvable"));
+
+        // Avant la preuve à usage unique : une adresse à corriger ne doit pas obliger à redemander un code.
+        String parishEmail = emailAddressService.requireReachable(request.email());
 
         // Le front ne décide jamais seul du catalogue commercial : un code de
         // plan désactivé ou falsifié est rejeté côté serveur.
@@ -122,7 +127,7 @@ public class ParoisseInscriptionService {
             ParoisseInscription inscription = new ParoisseInscription();
             inscription.setNomParoisse(request.nomParoisse().trim());
             inscription.setAdresse(request.adresse().trim());
-            inscription.setEmail(request.email());
+            inscription.setEmail(parishEmail);
             inscription.setTelephone(request.telephone());
             inscription.setDoyennePublicId(request.doyennePublicId());
             inscription.setPlanAbonnement(selectedPlan.getCode());
@@ -145,7 +150,7 @@ public class ParoisseInscriptionService {
                     membre.setInscription(inscription);
                     membre.setNom(m.nom().trim());
                     membre.setPrenom(m.prenom().trim());
-                    membre.setEmail(m.email());
+                    membre.setEmail(emailAddressService.requireReachable(m.email()));
                     membre.setTelephone(m.telephone());
                     membre.setRoleParoisse(m.roleParoisse());
                     membre.setUsername(m.username());
@@ -264,7 +269,11 @@ public class ParoisseInscriptionService {
         paroisse.setDoyenne(doyenne);
         paroisse.appliquerStatut(StatutTenant.EN_ATTENTE_PAIEMENT);
         paroisse.setStatusDel(false);
-        professionalEmailService.assignToParoisse(paroisse);
+        if (StringUtils.hasText(inscription.getEmail())) {
+            boolean sameAsAdmin = inscription.getEmail().equalsIgnoreCase(inscription.getAdminEmail());
+            paroisse.setEmail(inscription.getEmail());
+            paroisse.setEmailVerifiedAt(sameAsAdmin ? LocalDateTime.now() : null);
+        }
         paroisse = paroisseRepository.save(paroisse);
         parishLedgerService.ensureCompte(paroisse);
         tenantCatalogBootstrapService.seedDefaultsIfEmpty(paroisse);
@@ -279,7 +288,11 @@ public class ParoisseInscriptionService {
         admin.setIsGlobal(false);
         admin.setIsActive(true);
         admin.setStatusDel(false);
-        professionalEmailService.assignToUser(admin, paroisse);
+        // Adresse déjà confirmée par le code de l'inscription ; prise entre-temps, la personne en choisira une autre.
+        if (!emailAddressService.isTaken(inscription.getAdminEmail(), null)) {
+            admin.setEmail(inscription.getAdminEmail());
+            admin.setEmailVerifiedAt(LocalDateTime.now());
+        }
         admin = userRepository.save(admin);
 
         ParoisseAccess access = new ParoisseAccess();
@@ -308,7 +321,9 @@ public class ParoisseInscriptionService {
             memberUser.setIsGlobal(false);
             memberUser.setIsActive(false);
             memberUser.setStatusDel(false);
-            professionalEmailService.assignToUser(memberUser, paroisse);
+            if (StringUtils.hasText(membre.getEmail()) && !emailAddressService.isTaken(membre.getEmail(), null)) {
+                memberUser.setEmail(membre.getEmail());
+            }
             memberUser = userRepository.save(memberUser);
 
             ParoisseAccess memberAccess = new ParoisseAccess();
@@ -343,8 +358,8 @@ public class ParoisseInscriptionService {
                 toResponse(inscription),
                 paroisse.getPublicId(),
                 inscription.getPlanAbonnement(),
-                paroisse.getEmail(),
-                admin.getEmail()
+                Objects.requireNonNullElse(paroisse.getEmail(), ""),
+                Objects.requireNonNullElse(admin.getEmail(), "")
         );
     }
 

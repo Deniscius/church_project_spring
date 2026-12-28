@@ -20,15 +20,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,10 +39,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FeuilleCelebrationService {
 
-    private static final DateTimeFormatter DATE_LONG =
-            DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
-    private static final DateTimeFormatter DATE_SHORT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH' h 'mm");
     private static final Set<StatutDemandeEnum> STATUTS_FEUILLE = Set.of(
             StatutDemandeEnum.VALIDEE,
             StatutDemandeEnum.TERMINEE
@@ -112,16 +105,6 @@ public class FeuilleCelebrationService {
                 .toList();
     }
 
-    private static String formatHeures(Collection<LocalTime> heures) {
-        return heures.stream()
-                .filter(java.util.Objects::nonNull)
-                .map(FeuilleCelebrationService::normalizeTime)
-                .distinct()
-                .sorted()
-                .map(TIME_FORMAT::format)
-                .collect(Collectors.joining(", "));
-    }
-
     private Paroisse requireAccessibleParoisse(UUID paroissePublicId) {
         Paroisse paroisse = paroisseRepository.findByPublicIdWithDoyenne(paroissePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
@@ -171,9 +154,9 @@ public class FeuilleCelebrationService {
 
     private String resolveMesseLabel(LocalTime heure, List<DemandeDate> rowsForTime) {
         if (heure == null) {
-            return "Messe — heure non précisée";
+            return "Heure à fixer";
         }
-        String fromHoraire = rowsForTime.stream()
+        return rowsForTime.stream()
                 .map(DemandeDate::getDemande)
                 .filter(d -> d.getHoraire() != null
                         && d.getHoraire().getHeureCelebration() != null
@@ -182,11 +165,7 @@ public class FeuilleCelebrationService {
                         && !d.getHoraire().getLibelle().isBlank())
                 .map(d -> d.getHoraire().getLibelle().trim())
                 .findFirst()
-                .orElse(null);
-        if (fromHoraire != null) {
-            return fromHoraire + " (" + heure.format(TIME_FORMAT) + ")";
-        }
-        return "Messe de " + heure.format(TIME_FORMAT);
+                .orElse("Messe");
     }
 
     private CelebrationIntentionResponse toResponse(DemandeDate dd) {

@@ -18,6 +18,7 @@ public interface UserMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "statusDel", ignore = true)
     @Mapping(target = "tokenVersion", ignore = true)
+    @Mapping(target = "emailVerifiedAt", ignore = true)
     User toEntity(UserRequest request);
 
     default UserResponse toResponse(User user) {
@@ -34,7 +35,8 @@ public interface UserMapper {
                 user.getTelephone(),
                 user.getRole() != null ? user.getRole().name() : null,
                 user.getIsActive(),
-                user.getIsGlobal()
+                user.getIsGlobal(),
+                user.getEmailVerifiedAt() != null
         );
     }
 
@@ -45,6 +47,7 @@ public interface UserMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "statusDel", ignore = true)
     @Mapping(target = "tokenVersion", ignore = true)
+    @Mapping(target = "emailVerifiedAt", ignore = true)
     @Mapping(
             target = "role",
             expression = "java(request.role() != null ? request.role() : user.getRole())"

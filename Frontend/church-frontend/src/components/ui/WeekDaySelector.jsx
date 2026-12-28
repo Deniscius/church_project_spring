@@ -1,42 +1,23 @@
 import React from 'react';
-import { WEEK_DAY_LABELS, WEEK_DAYS } from '../../constants/enums';
+import { WEEK_DAY_LABELS } from '../../constants/enums';
+import { WEEK, sortDays } from '../../utils/weekDays';
 
-export default function WeekDaySelector({
-  value = [],
-  onChange,
-  disabled = false,
-  availableDays = null,
-  id = 'week-day-selector',
-}) {
-  const selected = new Set(value);
-  const allowed = availableDays?.length ? new Set(availableDays) : null;
-
-  const toggle = (day) => {
-    if (disabled || (allowed && !allowed.has(day))) return;
-    const next = new Set(selected);
-    if (next.has(day)) next.delete(day);
-    else next.add(day);
-    onChange(WEEK_DAYS.filter((item) => next.has(item)));
-  };
-
+/** Jours de la semaine à cocher. availableDays : seuls jours permis. */
+export default function WeekDaySelector({ label, value = [], onChange, availableDays = null }) {
   return (
-    <div className="week-day-selector" id={id} role="group" aria-label="Jours de célébration autorisés">
-      {WEEK_DAYS.map((day) => {
-        const active = selected.has(day);
-        const isDisabled = disabled || (allowed != null && !allowed.has(day));
-        return (
-          <button
-            key={day}
-            type="button"
-            className={`week-day-chip${active ? ' is-active' : ''}${isDisabled && !active ? ' is-disabled' : ''}`}
-            aria-pressed={active}
-            disabled={isDisabled}
-            onClick={() => toggle(day)}
-          >
-            {WEEK_DAY_LABELS[day] || day}
-          </button>
-        );
-      })}
+    <div className="week-day-selector" role="group" aria-label={label}>
+      {WEEK.map((day) => (
+        <button
+          key={day}
+          type="button"
+          className="week-day-chip"
+          aria-pressed={value.includes(day)}
+          disabled={Boolean(availableDays) && !availableDays.includes(day)}
+          onClick={() => onChange(sortDays(value.includes(day) ? value.filter((item) => item !== day) : [...value, day]))}
+        >
+          {WEEK_DAY_LABELS[day]}
+        </button>
+      ))}
     </div>
   );
 }

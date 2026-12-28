@@ -14,7 +14,10 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -174,18 +177,17 @@ public class GlobalExceptionHandler {
 
         if (details.contains("uq_forfait_tarif_type_nature")
                 || details.contains("type_demande_id") && details.contains("nature_forfait")) {
-            return "Un forfait avec cette nature existe déjà pour ce type de demande "
-                    + "(normale, dominicale ou spéciale — une seule par nature, y compris les forfaits soft-supprimés).";
+            return "Cette demande a déjà un tarif pour ce genre de messe. Modifiez-le.";
         }
         if (details.contains("forfait_tarif_jour_autorise")
                 || details.contains("type_demande_jour_autorise")) {
             return "Impossible d'enregistrer les jours de célébration. Réessayez ou vérifiez qu'aucun doublon de jour n'est envoyé.";
         }
         if (details.contains("code_forfait")) {
-            return "Ce code forfait existe déjà.";
+            return "Un tarif avec ce code existe déjà.";
         }
         if (details.contains("nom_forfait")) {
-            return "Un forfait avec ce nom existe déjà pour ce type de demande.";
+            return "Un tarif avec ce nom existe déjà pour cette demande.";
         }
         if (details.contains("libelle") && details.contains("paroisse")) {
             return "Ce type de demande existe déjà pour cette paroisse.";
@@ -216,6 +218,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void handleClientDisconnected(AsyncRequestNotUsableException ex, WebRequest request) {
         log.debug("Client disconnected on {}: {}", request.getDescription(false), ex.getMessage());
+    }
+
+    /** « Trop de connexions » est une limite voulue : le navigateur réessaie, ce n'est pas une panne. */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorMessage> handleResponseStatus(ResponseStatusException ex, WebRequest request) {
+        if (!HttpStatus.TOO_MANY_REQUESTS.equals(ex.getStatusCode())) return handleAllException(ex, request);
+        log.debug("Too many requests on {}", request.getDescription(false));
+        // Sans corps : le flux d'événements n'accepte pas de réponse JSON.
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+    }
+
+    /** Adresse inconnue ou paramètre oublié : une erreur de l'appelant, pas une panne à signaler. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorMessage> handleUnknownAddress(NoResourceFoundException ex, WebRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, "Adresse introuvable", request);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorMessage> handleMissingParameter(MissingServletRequestParameterException ex, WebRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Il manque le paramètre '" + ex.getParameterName() + "'", request);
     }
 
     @ExceptionHandler(Exception.class)

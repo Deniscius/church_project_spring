@@ -1,29 +1,28 @@
 # Interface desktop et adaptation aux écrans
 
-Les FXML fournis (`home.fxml`, `home-view.fxml`, `hello-view.fxml`,
-`register.fxml`, `categories.fxml`, `products.fxml`) ont servi de références
-visuelles : navigation latérale, accueil synthétique, identité bleue, titres
-hiérarchisés, cartes et tableaux accompagnés d'actions. Les vues Missanye sont
-implémentées pour JavaFX 17 et pilotées par les contrôleurs métier existants.
-Les icônes de navigation sont des tracés vectoriels embarqués dans le FXML.
+L'application de bureau reprend le site : même logo, mêmes bleu et or adoucis,
+même police (Figtree), mêmes mots. Une page porte un titre et un seul bouton
+principal ; les actions rares sont des liens. Le menu n'a pas d'icônes, seulement
+des mots.
 
 ## Organisation
 
-- **Tableau de bord** : accès rapides, trois cartes cliquables (demandes, envois
-  en attente, éléments à vérifier) et aperçu de cinq demandes. Un clic ou Entrée
-  ouvre la demande et efface une recherche précédente. Les cartes ne déclenchent
-  aucun envoi.
-- **Nouvelle demande** : quatre groupes. Le montant, les erreurs et « Finaliser »
-  restent visibles en bas. Les autres dates n'apparaissent que pour un forfait à
-  plusieurs célébrations. Une relecture complète précède la finalisation.
-- **Demandes et paiements** : recherche, filtres, nombre de résultats, puis fiche
-  et actions de la demande sélectionnée. Un encaissement impossible est expliqué.
-- **Activité paroissiale** : suivi en clair ; seules les actions utiles à la ligne
-  choisie sont proposées.
-- **Gestion et compte** : chaque entrée ouvre uniquement ses rubriques, en onglets.
-  **Paramètres** conserve l'accès à toutes les rubriques et aux mises à jour.
+- **Aujourd'hui** : retrouver une demande, ce qui attend une réponse ou un
+  paiement, puis les messes du jour avec leur nombre d'intentions.
+- **Nouvelle demande** : une seule page. L'intention (avec des débuts de phrase),
+  la personne, le jour sur un calendrier ouvert, puis l'heure. Le tarif courant est
+  choisi d'office ; « Autre demande » ouvre les neuvaines et messes spéciales.
+  « Enregistrer et encaisser » relit la demande et enregistre le paiement en espèces
+  dans la même fenêtre.
+- **Demandes** : liste filtrée par « À traiter », « À venir » ou « Toutes », puis la
+  fiche avec une seule action mise en avant (accepter, encaisser ou imprimer).
+- **Intentions à lire**, **Paiements**, **Brouillons et envois**.
+- **Comptes et quêtes**, **Vie de la paroisse**, **Réglages** : trois groupes qui se
+  déplient un à la fois. Chaque rubrique s'ouvre dans la même fenêtre : une liste,
+  puis la fiche choisie.
 
-En mode paroisse, le nom de la paroisse et « Actualiser » sont dans l'en-tête.
+Une rubrique n'apparaît que si la personne en a le droit. Quitter une fiche modifiée
+demande toujours une confirmation.
 
 ## Règles à conserver
 
@@ -43,17 +42,11 @@ l'échelle de l'écran. La fenêtre principale et les dialogues utilisent la zon
 visible du moniteur. Les conteneurs redimensionnent leurs enfants ; les pages
 longues restent accessibles par défilement.
 
-| Largeur logique | Navigation | Contenu |
-|---|---|---|
-| Moins de 1180 | Rail d'icônes de 76 unités, infobulles et noms accessibles | Plus de place pour les formulaires et les tableaux |
-| À partir de 1180 | Menu de 244 unités avec libellés | Tableau de bord et listes étendus |
-
-Les cartes de synthèse se répartissent sur une à trois colonnes selon leur
-largeur disponible. Pour une hauteur inférieure à 800 unités, les marges sont
-réduites. Les colonnes de tableau ont une largeur minimale lisible ; en dessous
-de 780 unités disponibles pour le tableau, le défilement horizontal permet de
-consulter les colonnes restantes. La fenêtre s'ouvre en 1280 × 800, ou moins si
-l'écran est plus petit, afin d'afficher les libellés du menu. Les actions utilisent des conteneurs qui
+Le menu garde toujours ses libellés. Le formulaire passe de deux colonnes à une
+seule quand la place manque. La fiche d'une demande se place à côté de la liste
+lorsque la largeur le permet, sinon elle la remplace, avec un lien « Retour à la
+liste ». La fenêtre s'ouvre en 1280 × 800, ou moins si l'écran est plus petit.
+Les actions utilisent des conteneurs qui
 passent à la ligne.
 
 ## Vérification
@@ -62,11 +55,10 @@ Les tests JavaFX vérifient les fenêtres en 900 × 600, 1024 × 768, 1366 × 76
 1600 × 1000 et 1920 × 1080 unités logiques. Ils contrôlent la navigation, la
 conservation d'une saisie, l'ouverture d'une demande depuis l'accueil et l'accès
 aux actions après défilement. Les captures sont produites dans
-`Desktop/target/desktop-*.png` et publiées par le workflow Windows dans
+`Desktop/target/desktop-*.png` et `Desktop/target/bureau-*.png` et publiées par le workflow Windows dans
 **Missanye-Interface-Previews**.
 
-Le passage de validation de cette refonte a réussi 44 tests ; les deux tests
-optionnels avec backend réel ne sont pas exécutés par défaut. Les tests
+Les tests qui demandent un serveur réel ne sont pas exécutés par défaut. Les tests
 headless ne remplacent pas une recette manuelle Windows à 100 %, 125 % et 150 %,
 notamment pour les polices et le comportement du système de fenêtres.
 

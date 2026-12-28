@@ -20,12 +20,14 @@ export const requestService = {
       page = 0,
       size = 20,
       includeDeleted = true,
+      q = '',
       signal,
     } = options;
     const params = new URLSearchParams();
     params.set('page', String(page));
     params.set('size', String(size));
     params.set('includeDeleted', includeDeleted ? 'true' : 'false');
+    if (q) params.set('q', q);
     return apiClient(`/demandes?${params.toString()}`, {}, { auth: true, signal });
   },
 
@@ -39,33 +41,13 @@ export const requestService = {
     );
   },
 
-  /** Recherche serveur : code, demandeur ou téléphone, sur toute la paroisse. */
-  searchByParish: (paroissePublicId, options = {}) => {
-    const {
-      query = '',
-      page = 0,
-      size = 20,
-      includeDeleted = false,
-      signal,
-    } = options;
-    const params = new URLSearchParams();
-    params.set('q', query);
-    params.set('page', String(page));
-    params.set('size', String(size));
-    params.set('includeDeleted', includeDeleted ? 'true' : 'false');
-    return apiClient(
-      `/demandes/paroisse/${paroissePublicId}/recherche?${params.toString()}`,
-      {},
-      { auth: true, signal }
+  /** Liste de travail : vue (A_TRAITER, A_VENIR, TOUTES, ARCHIVEES), filtres et recherche. */
+  getListe: (paroissePublicId, { signal, ...filters } = {}) => {
+    const params = new URLSearchParams(
+      Object.entries(filters).filter(([, value]) => value !== '' && value != null)
     );
+    return apiClient(`/demandes/paroisse/${paroissePublicId}/liste?${params}`, {}, { auth: true, signal });
   },
-
-  getUnpaidApproaching: (paroissePublicId, { page = 0, size = 10, signal } = {}) =>
-    apiClient(
-      `/demandes/paroisse/${paroissePublicId}/impayees-proches?${new URLSearchParams({ page, size })}`,
-      {},
-      { auth: true, signal }
-    ),
 
   getParishStats: (paroissePublicId, options = {}) =>
     apiClient(`/demandes/paroisse/${paroissePublicId}/stats`, {}, { auth: true, signal: options.signal }),
@@ -126,6 +108,10 @@ export const requestService = {
       { auth: false }
     ),
 
+  /** Au secrétariat : seule voie pour une demande payée en espèces. */
+  createAtParish: (body) =>
+    apiClient('/demandes', { method: 'POST', body: JSON.stringify(body) }, { auth: true }),
+
   create: (payload) =>
     apiClient('/demandes', { method: 'POST', body: JSON.stringify(payload) }, { auth: false }),
 
@@ -147,7 +133,4 @@ export const requestService = {
     ),
 
   remove: (publicId) => apiClient(`/demandes/${publicId}`, { method: 'DELETE' }, { auth: true }),
-
-  getDeletedByParish: (paroissePublicId, options = {}) =>
-    apiClient(`/demandes/paroisse/${paroissePublicId}/supprimees`, {}, { auth: true, signal: options.signal }),
 };

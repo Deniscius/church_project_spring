@@ -64,7 +64,7 @@ public class LiturgyService {
         var links=new HashMap<UUID,List<Assignment>>();
         jdbc.query("SELECT a.* FROM liturgy_assignment a JOIN liturgy_event e ON e.public_id=a.event_id AND e.paroisse_id=a.paroisse_id WHERE e.paroisse_id=? AND e.ends_at>? AND e.starts_at<? ORDER BY a.role_code,a.participant_id",r->{links.computeIfAbsent(r.getObject("event_id",UUID.class),k->new ArrayList<>()).add(new Assignment(r.getObject("participant_id",UUID.class),r.getString("role_code")));},pid,from.atStartOfDay(),to.plusDays(1).atStartOfDay());
         var events=jdbc.query("SELECT * FROM liturgy_event WHERE paroisse_id=? AND ends_at>? AND starts_at<? ORDER BY starts_at,public_id LIMIT 1001",(r,n)->event(r,links),pid,from.atStartOfDay(),to.plusDays(1).atStartOfDay());
-        var absences=jdbc.query("SELECT * FROM liturgy_absence WHERE paroisse_id=? AND starts_at<? AND ends_at>? ORDER BY starts_at LIMIT 2001",(r,n)->new Absence(r.getObject("public_id",UUID.class),r.getObject("participant_id",UUID.class),r.getTimestamp("starts_at").toLocalDateTime(),r.getTimestamp("ends_at").toLocalDateTime()),pid,to.plusDays(1).atStartOfDay(),from.atStartOfDay());
+        var absences=jdbc.query("SELECT * FROM liturgy_absence WHERE paroisse_id=? AND ends_at>? ORDER BY starts_at LIMIT 2001",(r,n)->new Absence(r.getObject("public_id",UUID.class),r.getObject("participant_id",UUID.class),r.getTimestamp("starts_at").toLocalDateTime(),r.getTimestamp("ends_at").toLocalDateTime()),pid,from.atStartOfDay());
         if(events.size()>1000||people.size()>2000||absences.size()>2000) throw new BusinessRuleException("Volume trop important : réduisez la période ou archivez les intervenants inutilisés.");
         return new Snapshot(people,roles(pid),events,absences);
     }

@@ -1,12 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Chevron from '../../ui/Chevron';
 import AppInput from '../../ui/AppInput';
 import LoadState from '../LoadState';
 import { useParoissesPublicQuery } from '../../../hooks/queries/usePublicReferentiel';
 
-const VISIBLE = 12;
+const VISIBLE = 4;
 const plain = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Les paroisses, sous l’intention. La recherche n’apparaît que si la liste est longue. */
 export default function ParishStep({ onSelect }) {
   const { data: parishes = [], isLoading, isError, refetch } = useParoissesPublicQuery();
   const [query, setQuery] = useState('');
@@ -21,22 +22,29 @@ export default function ParishStep({ onSelect }) {
       .sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
   }, [parishes, query]);
 
+  // Une seule paroisse : rien à choisir.
+  const only = parishes.length === 1 ? parishes[0] : null;
+  useEffect(() => { if (only) onSelect(only, { alone: true }); }, [only, onSelect]);
+
   if (isLoading || isError) {
     return <LoadState loading={isLoading} what="les paroisses" onRetry={refetch} />;
   }
 
   return (
-    <>
-      <div className="form-field">
-        <label htmlFor="fd-paroisse">Nom ou quartier</label>
-        <AppInput
-          id="fd-paroisse"
-          type="search"
-          autoComplete="off"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+    <section>
+      <h2>Votre paroisse</h2>
+      {parishes.length > VISIBLE ? (
+        <div className="form-field">
+          <label htmlFor="fd-paroisse">Nom ou quartier</label>
+          <AppInput
+            id="fd-paroisse"
+            type="search"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      ) : null}
       <ul className="line-list step-parishes">
         {matches.slice(0, VISIBLE).map((parish) => (
           <li key={parish.publicId}>
@@ -51,11 +59,11 @@ export default function ParishStep({ onSelect }) {
         ))}
       </ul>
       <p className="muted" role="status">
-        {matches.length === 0 ? 'Aucune paroisse ne porte ce nom sur Missanye.' : null}
+        {parishes.length && matches.length === 0 ? 'Aucune paroisse ne porte ce nom sur Missanye.' : null}
         {matches.length > VISIBLE
-          ? `${matches.length - VISIBLE} autres paroisses : écrivez un nom pour les trouver.`
+          ? `Et ${matches.length - VISIBLE} de plus : écrivez un nom pour trouver la vôtre.`
           : null}
       </p>
-    </>
+    </section>
   );
 }

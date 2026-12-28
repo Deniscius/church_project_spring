@@ -11,7 +11,8 @@ import React, {
  * Liste déroulante contrôlée : le contenu des options n’est rendu
  * dans le DOM qu’après ouverture (pas d’exposition HTML tant que fermé).
  *
- * @param {{ value: string, label: string, disabled?: boolean }[]} options
+ * short : texte plus court une fois l’option choisie.
+ * @param {{ value: string, label: string, short?: string, disabled?: boolean }[]} options
  */
 export default function AppSelect({
   id,
@@ -169,7 +170,7 @@ export default function AppSelect({
         onKeyDown={onTriggerKeyDown}
       >
         <span className={`app-select-value${selected ? '' : ' is-placeholder'}`}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.short || selected.label : placeholder}
         </span>
         <span className="app-select-chevron" aria-hidden="true" />
       </button>

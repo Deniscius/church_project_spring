@@ -37,6 +37,7 @@ export default function PhoneField({
     () => PHONE_COUNTRIES.map((c) => ({
       value: c.iso,
       label: `${c.flag} ${c.name} (+${c.dial})`,
+      short: `${c.flag} +${c.dial}`,
     })),
     []
   );
@@ -56,6 +57,7 @@ export default function PhoneField({
         <AppSelect
           id={`${id}-country`}
           className="phone-country"
+          aria-label={`Pays : ${country?.name || ''} +${country?.dial || ''}`}
           searchable
           searchPlaceholder="Pays…"
           value={iso}
@@ -74,18 +76,15 @@ export default function PhoneField({
           onChange={(e) => apply(iso, e.target.value)}
           onBlur={() => setLeft(true)}
           aria-invalid={showError}
-          aria-describedby={`${id}-hint`}
+          aria-describedby={showError || helpHint ? `${id}-hint` : undefined}
           aria-label="Numéro de téléphone"
         />
       </div>
-      <small
-        id={`${id}-hint`}
-        className={showError ? 'text-red-600' : 'muted'}
-      >
-        {showError
-          ? check.message
-          : (helpHint || `Sans l’indicatif +${country?.dial || ''}.`)}
-      </small>
+      {showError || helpHint ? (
+        <small id={`${id}-hint`} className={showError ? 'text-red-600' : 'muted'}>
+          {showError ? check.message : helpHint}
+        </small>
+      ) : null}
     </div>
   );
 }

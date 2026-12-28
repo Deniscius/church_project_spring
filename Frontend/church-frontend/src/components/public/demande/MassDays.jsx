@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
+import Chevron from '../../ui/Chevron';
 import MonthCalendar from '../../ui/MonthCalendar';
 import TimePicker from '../../ui/TimePicker';
+import DayRow from './DayRow';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
 import { formatHeure, momentDuJour } from '../../../utils/formatTime';
 import {
@@ -18,9 +20,19 @@ import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatJour, majuscule } from '../../../utils/formatDate';
 
 const HORIZON = 400;
+const isSunday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay() === 0;
 
-/** Une messe : un jour dans le calendrier, puis une heure. Le premier jour possible est déjà ouvert. */
-export default function MassDays({ formule, horaires }) {
+/** Les trois prochains jours de messe, le prochain dimanche et le jour déjà choisi. */
+function nextDays(days, chosen) {
+  const sunday = days.find(({ iso }) => isSunday(iso));
+  return days.filter((day, index) => index < 3 || day === sunday || day.iso === chosen);
+}
+
+/**
+ * Une messe : un jour dans le calendrier, puis une heure. Le premier jour possible est déjà ouvert.
+ * quick : les prochaines messes se choisissent d’un seul toucher ; « Autre jour » ouvre le calendrier.
+ */
+export default function MassDays({ formule, horaires, quick = false }) {
   const { draft, patch } = usePublicDemandeDraft();
   const { forfaits, type, speciale } = formule;
   const delay = type.delaiMinimumHeures;
@@ -28,8 +40,10 @@ export default function MassDays({ formule, horaires }) {
   const timesRef = useRef(null);
 
   const rules = useMemo(() => ({ horaires, forfaits, type, speciale }), [horaires, forfaits, type, speciale]);
-  const firstDay = useMemo(() => listMassDays({ count: 1, ...rules })[0]?.iso || '', [rules]);
+  const upcoming = useMemo(() => listMassDays({ count: 10, ...rules }), [rules]);
+  const firstDay = upcoming[0]?.iso || '';
   const [picked, setPicked] = useState('');
+  const [calendar, setCalendar] = useState(!quick || Boolean(draft.heurePersonnalisee));
   const [customOpen, setCustomOpen] = useState(Boolean(draft.heurePersonnalisee));
 
   const customOn = (iso) => {
@@ -54,6 +68,41 @@ export default function MassDays({ formule, horaires }) {
 
   if (!day && !custom && !formule.prices.some((forfait) => forfait.heurePersonnalise)) {
     return <p>Aucune messe n’est annoncée pour le moment. Adressez-vous au secrétariat de la paroisse.</p>;
+  }
+
+  if (!calendar && upcoming.length) {
+    const chosenDay = draft.dateDebut && !upcoming.some(({ iso }) => iso === draft.dateDebut)
+      ? [{ iso: draft.dateDebut, slots: slotsForDate({ iso: draft.dateDebut, ...rules }) }].filter((d) => d.slots.length)
+      : [];
+    const rows = nextDays([...upcoming, ...chosenDay], draft.dateDebut);
+    const amounts = new Set(rows.flatMap((row) => row.slots.map(({ forfait }) => forfait.montantForfait)));
+    return (
+      <>
+        <ul className="day-list">
+          {rows.map(({ iso, slots: hours }) => (
+            <DayRow key={iso} iso={iso}>
+              {hours.map(({ slot, forfait }) => (
+                <button
+                  key={slot.publicId}
+                  type="button"
+                  className="slot"
+                  aria-pressed={draft.dateDebut === iso && draft.horairePublicId === slot.publicId}
+                  onClick={() => patch(celebrationFields({ iso, slot, forfait }))}
+                >
+                  {formatHeure(slot.heureCelebration)}
+                  {slot.dateSpecifique && slot.libelle ? <small>{slot.libelle}</small> : null}
+                  {amounts.size > 1 ? <small>{formatCurrency(forfait.montantForfait)}</small> : null}
+                </button>
+              ))}
+            </DayRow>
+          ))}
+        </ul>
+        <button type="button" className="line-link" onClick={() => setCalendar(true)}>
+          <span>Autre jour</span>
+          <Chevron />
+        </button>
+      </>
+    );
   }
 
   return (

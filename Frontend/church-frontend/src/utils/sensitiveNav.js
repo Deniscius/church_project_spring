@@ -85,11 +85,11 @@ export function goToTrackingResult(navigate, code) {
   navigate('/suivi/resultat', { replace: false });
 }
 
-/** Navigation interne vers paiement (sans code dans l’URL). */
+/** Navigation interne vers paiement (sans code dans l’URL). open : ouvrir tout de suite la page de SasPay. */
 export function goToPayment(navigate, code, options = {}) {
   const c = setPaymentCode(code);
   if (!c) return;
-  navigate('/paiement', { replace: Boolean(options.replace) });
+  navigate('/paiement', { replace: Boolean(options.replace), state: options.open ? { open: true } : null });
 }
 
 /** Navigation interne vers facture publique. */

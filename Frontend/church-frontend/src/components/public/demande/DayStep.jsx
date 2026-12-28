@@ -46,8 +46,11 @@ function FormuleList({ formules, current, onSelect }) {
   );
 }
 
-/** Sans onChangeParish, la paroisse est fixée d’avance (saisie au secrétariat). */
-export default function DayStep({ onChangeParish }) {
+/**
+ * Sans onChangeParish, la paroisse est fixée d’avance (saisie au secrétariat).
+ * quick : les prochaines messes d’abord, le calendrier sur demande.
+ */
+export default function DayStep({ onChangeParish, quick = false }) {
   const { draft, patch } = usePublicDemandeDraft();
   const horairesQuery = useHorairesByParishQuery(draft.paroissePublicId);
   const { formules, loading, failed, refetch } = useFormules(draft.paroissePublicId);
@@ -130,7 +133,7 @@ export default function DayStep({ onChangeParish }) {
 
       {ready && formule ? (
         <section className="step-day">
-          <h2>{formule.forfait ? 'À partir de quel jour ?' : 'Quel jour ?'}</h2>
+          <h2>{formule.forfait ? 'À partir de quel jour ?' : quick ? 'Quelle messe ?' : 'Quel jour ?'}</h2>
           {choosing ? (
             <FormuleList formules={formules} current={formule} onSelect={selectFormule} />
           ) : null}
@@ -159,7 +162,7 @@ export default function DayStep({ onChangeParish }) {
           {choosing ? null : formule.forfait ? (
             <SeriesDays key={formule.id} formule={formule} horaires={horaires} />
           ) : (
-            <MassDays key={formule.id} formule={formule} horaires={horaires} />
+            <MassDays key={formule.id} formule={formule} horaires={horaires} quick={quick} />
           )}
 
           {!choosing && formules.length > 1 && formule === formules[0] ? (

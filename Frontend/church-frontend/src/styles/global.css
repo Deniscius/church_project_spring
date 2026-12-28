@@ -609,8 +609,7 @@ body.sidebar-open {
 
 .phone-row .phone-country,
 .phone-row .app-select.phone-country {
-  flex: 0 0 min(48%, 13rem);
-  max-width: 14rem;
+  flex: 0 0 7.5rem;
 }
 
 .phone-row .input {
@@ -618,17 +617,8 @@ body.sidebar-open {
   min-width: 0;
 }
 
-@media (max-width: 480px) {
-  .phone-row {
-    flex-direction: column;
-  }
-
-  .phone-row .phone-country,
-  .phone-row .app-select.phone-country {
-    max-width: none;
-    flex-basis: auto;
-  }
-}
+/* La liste des pays est plus large que son bouton. */
+.phone-row .app-select-panel { right: auto; width: min(20rem, calc(100vw - 48px)); }
 
 .input:hover,
 .select:hover,

@@ -45,6 +45,8 @@ export default function HomePage() {
             <p>Sans créer de compte</p>
           </div>
         </div>
+        {/* Le dessin est fait pour un fond clair ; en thème sombre, l’église seule le remplace. */}
+        <img className="home-scene" src="/assets/accueil.webp" alt="" width="1086" height="612" />
         <ChurchArt className="home-church" />
       </section>
 

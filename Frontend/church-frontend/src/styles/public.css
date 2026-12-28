@@ -227,6 +227,10 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .home-action { margin-top: 20px; text-align: center; }
 .home-action .btn { width: 100%; }
 .home-action p { margin-top: 10px; color: var(--muted); font-size: 1rem; }
+.home-scene { display: block; width: min(calc(100% - 32px), 560px); height: auto; margin: 22px auto 0; }
+.home-church { display: none; }
+[data-theme="dark"] .home-scene { display: none; }
+[data-theme="dark"] .home-church { display: block; }
 .home-church { width: auto; height: clamp(250px, 42svh, 360px); margin: 10px auto -2px; }
 .home-next { padding-top: 20px; }
 .home-next span { display: block; }
@@ -462,8 +466,9 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
   .site-nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
 
   .home-top { min-height: min(600px, calc(100svh - 190px)); display: flex; align-items: center; }
-  .home-title { max-width: 560px; padding-top: 0; }
-  .site .home-title h1 { font-size: 3.75rem; line-height: 1.05; }
+  .home-title { max-width: 440px; padding-top: 0; }
+  .home-scene { position: absolute; right: max(24px, calc(50vw - 600px)); bottom: 0; width: min(54vw, 720px); margin: 0; }
+  .site .home-title h1 { font-size: 3.5rem; line-height: 1.05; }
   .home-lead { display: block; max-width: 24em; margin-top: 22px; color: var(--muted); font-size: 1.3125rem; }
   .home-grid { padding-bottom: 32px; }
   .home-action { display: inline-block; margin-top: 32px; }

@@ -7,17 +7,45 @@ export const ENTRY_STATES = {
   CANCELLED: { label: 'Annulé' },
 };
 
-const EMPTY_LINE = { categoryCode: 'FIRST', amount: '' };
+/** Messes où une quête se fait d’habitude. */
+export const MOMENTS = [
+  { value: 'EVERY_MASS', label: 'À chaque messe' },
+  { value: 'OTHER_DAYS', label: 'À chaque messe, sauf le premier dimanche du mois' },
+  { value: 'SUNDAYS', label: 'Tous les dimanches' },
+  { value: 'FIRST_SUNDAY', label: 'Le premier dimanche du mois' },
+  { value: 'ON_DEMAND', label: 'Seulement quand je l’ajoute' },
+];
+export const momentLabel = (moment) => MOMENTS.find((item) => item.value === moment)?.label || '';
+
+/** Les natifs des sept jours se règlent et s’ajoutent ensemble. */
+export const isNative = (category) => category.code.startsWith('NATIVE_');
+export const NATIVES_LABEL = 'Natifs, du lundi au dimanche';
+
+/** Quêtes habituelles d’un jour (AAAA-MM-JJ), dans l’ordre de la paroisse. */
+export function usualCategories(categories, day) {
+  const sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
+  const first = sunday && Number(day.slice(8, 10)) <= 7;
+  const fits = { EVERY_MASS: true, OTHER_DAYS: !first, SUNDAYS: sunday, FIRST_SUNDAY: first };
+  return categories.filter((category) => category.active !== false && fits[category.moment]);
+}
+
+export const newCode = () => `C_${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`;
+const emptyLine = (category) => ({ categoryCode: category.code, amount: '' });
 
 /** Une messe (ou une recette sans messe) et les montants qu’on y a comptés. */
-export function newGroup(event, parishName) {
+/** planned : les quêtes habituelles du jour ; sinon une seule recette, à choisir. */
+export function newGroup(event, parishName, categories, day, planned = Boolean(event)) {
+  const active = categories.filter((category) => category.active !== false);
+  const usual = usualCategories(categories, day);
+  const single = active.find((category) => category.moment === 'ON_DEMAND') || usual[0] || active[0];
+  const chosen = planned && usual.length ? usual : [single].filter(Boolean);
   return {
     key: event?.id || crypto.randomUUID(),
     eventId: event?.id || null,
     time: event ? event.startsAt.slice(11, 16) : '',
-    title: event?.title || '',
+    title: event?.title || (planned ? 'Quêtes du jour' : ''),
     place: event?.place || parishName || '',
-    lines: [{ ...EMPTY_LINE, categoryCode: event ? 'FIRST' : 'OTHER' }],
+    lines: chosen.map(emptyLine),
   };
 }
 
@@ -38,7 +66,7 @@ export function groupLines(lines, events = []) {
 }
 
 export function groupName(group) {
-  if (!group.time) return group.title || 'Autre recette';
+  if (!group.time) return group.title || (group.lines.length > 1 ? 'Quêtes du jour' : 'Autre recette');
   return [formatHeure(group.time), group.title].filter(Boolean).join(', ');
 }
 
@@ -57,10 +85,5 @@ export function totalOf(groups) {
   const amounts = groups.flatMap((group) => group.lines.map(amountOf));
   return amounts.length && amounts.every((amount) => amount != null) ? amounts.reduce((sum, amount) => sum + amount, 0) : null;
 }
-
-/** Les recettes les plus courantes d’abord, « Autres recettes » en dernier. */
-const USUAL = ['FIRST', 'CONSTRUCTION', 'CHAPEL', 'WEEKDAY', 'TITHE', 'ADORATION', 'FUNERAL'];
-const rank = (code) => (code === 'OTHER' ? 99 : USUAL.includes(code) ? USUAL.indexOf(code) : 50);
-export const sortCategories = (categories) => [...categories].sort((a, b) => rank(a.code) - rank(b.code) || a.label.localeCompare(b.label, 'fr'));
 
 export const entryTitle = (entry) => (entry.reversalOf ? 'Correction d’un comptage' : entry.title);

@@ -75,30 +75,6 @@ function Report({ parishId, month }) {
   );
 }
 
-function Categories({ parishId, categories }) {
-  const [label, setLabel] = useState('');
-  const save = useCollectionSave(parishId, { onSuccess: () => setLabel('') });
-  const submit = (event) => {
-    event.preventDefault();
-    if (!label.trim()) return;
-    const code = `C_${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`;
-    save.mutate((send) => send('/categories', 'PUT', { code, label: label.trim() }));
-  };
-  return (
-    <div className="dialog-form">
-      <p>{categories.map((category) => category.label).join(', ')}.</p>
-      <form className="find" onSubmit={submit}>
-        <label htmlFor="category-name">Ajouter un type de recette</label>
-        <div>
-          <AppInput id="category-name" maxLength={100} value={label} onChange={(event) => setLabel(event.target.value)} />
-          <AppButton type="submit" variant="secondary" loading={save.isPending}>Ajouter</AppButton>
-        </div>
-      </form>
-      {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
-    </div>
-  );
-}
-
 export default function CollectionsPage() {
   const { activeParish } = useTenant();
   const { has } = usePermissions();
@@ -158,7 +134,7 @@ export default function CollectionsPage() {
           ) : <p className="muted" role="status">Aucun comptage ce mois-là.</p>}
           <div>
             <details className="more"><summary>Rapport et fichier Excel</summary><Report key={month} parishId={parishId} month={month} /></details>
-            {canWrite ? <details className="more"><summary>Types de recettes</summary><Categories parishId={parishId} categories={data.categories} /></details> : null}
+            {canWrite ? <p><Link className="linkish" to="/admin/quetes/noms">Choisir les quêtes et leurs noms</Link></p> : null}
           </div>
           {has(PERMISSIONS.COLLECTION_CLOSE) && !data.closed && month < thisMonth ? (
             <div><AppButton variant="secondary" onClick={() => { close.reset(); setClosing(true); }}>Clôturer {monthName(month)}</AppButton></div>

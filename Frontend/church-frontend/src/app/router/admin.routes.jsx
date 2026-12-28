@@ -14,6 +14,7 @@ const NewOfficePage = lazy(() => import('../../pages/admin/liturgy/NewOfficePage
 const PastoralPage = lazy(() => import('../../pages/admin/pastoral/PastoralPage'));
 const CollectionPage = lazy(() => import('../../pages/admin/treasury/CollectionPage'));
 const CollectionFormPage = lazy(() => import('../../pages/admin/treasury/CollectionFormPage'));
+const CollectionNamesPage = lazy(() => import('../../pages/admin/treasury/CollectionNamesPage'));
 const CollectionsPage = lazy(() => import('../../pages/admin/treasury/CollectionsPage'));
 const DashboardPage = lazy(() => import('../../pages/admin/DashboardPage'));
 const DailyProgrammePage = lazy(() => import('../../pages/admin/celebrations/DailyProgrammePage'));
@@ -121,6 +122,7 @@ export function AdminRoutes() {
               <Route path="/admin/quetes/:month/:id" element={<CollectionPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.COLLECTION_WRITE]} />}>
+              <Route path="/admin/quetes/noms" element={<CollectionNamesPage />} />
               <Route path="/admin/quetes/nouveau" element={<CollectionFormPage />} />
               <Route path="/admin/quetes/:month/:id/modifier" element={<CollectionFormPage />} />
             </Route>

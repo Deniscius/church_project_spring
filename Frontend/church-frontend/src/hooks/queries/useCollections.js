@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { collectionRequest } from '../../services/collections.service';
-import { sortCategories } from '../../utils/collections';
 
 const SIZE = 100;
 
@@ -15,7 +14,7 @@ export function useCollections(parishId, month) {
       for (let page = 1; entries.length < first.total && page * SIZE < first.total; page += 1) {
         entries.push(...(await read(page)).entries);
       }
-      return { ...first, entries, categories: sortCategories(first.categories) };
+      return { ...first, entries };
     },
     enabled: Boolean(parishId && month),
     placeholderData: keepPreviousData,

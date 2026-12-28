@@ -9,7 +9,7 @@ import { useCollections, useCollectionSave } from '../../../hooks/queries/useCol
 import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
 import { liturgyRequest } from '../../../services/liturgy.service';
-import { groupLines, groupName, newGroup, toLines, totalOf } from '../../../utils/collections';
+import { groupLines, groupName, isNative, NATIVES_LABEL, newCode, newGroup, toLines, totalOf } from '../../../utils/collections';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatJour } from '../../../utils/formatDate';
 import { formatHeure } from '../../../utils/formatTime';
@@ -28,30 +28,81 @@ function AmountField({ id, label, value, onChange }) {
   );
 }
 
-function Group({ group, categories, onChange, onRemove }) {
-  const setLine = (index, values) => onChange({ ...group, lines: group.lines.map((line, i) => (i === index ? { ...line, ...values } : line)) });
-  const free = categories.find((category) => !group.lines.some((line) => line.categoryCode === category.code)) || categories[0];
+/** Une quête de plus : l’une de celles de la paroisse, ou une nouvelle à nommer. */
+function AddCollection({ parishId, categories, taken, onAdd }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const save = useCollectionSave(parishId);
+  const left = categories.filter((category) => category.active !== false && !taken.includes(category.code));
+  const natives = left.filter(isNative);
+  const add = (codes) => { onAdd(codes); setOpen(false); setName(''); };
+  const create = () => {
+    const label = name.trim();
+    if (!label) return;
+    const known = left.find((category) => category.label.toLocaleLowerCase('fr') === label.toLocaleLowerCase('fr'));
+    if (known) { add([known.code]); return; }
+    save.mutate((send) => send('/types', 'PUT', { categories: [{ code: newCode(), label, moment: 'ON_DEMAND', active: true }] }), {
+      onSuccess: (all) => add([all.find((category) => category.active && category.label.toLocaleLowerCase('fr') === label.toLocaleLowerCase('fr')).code]),
+    });
+  };
+  if (!open) return <button type="button" className="text-action" onClick={() => setOpen(true)}>Ajouter une quête</button>;
+  return (
+    <div className="add-collection">
+      {left.length ? (
+        <div className="view-tabs" role="group" aria-label="Quête à ajouter">
+          {left.filter((category) => !isNative(category)).map((category) => <button key={category.code} type="button" onClick={() => add([category.code])}>{category.label}</button>)}
+          {natives.length ? <button type="button" onClick={() => add(natives.map((category) => category.code))}>{NATIVES_LABEL}</button> : null}
+        </div>
+      ) : null}
+      <div className="find">
+        <label htmlFor="new-collection">Une autre quête ? Donnez-lui un nom</label>
+        <div>
+          <AppInput
+            id="new-collection"
+            maxLength={100}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); create(); } }}
+          />
+          <AppButton variant="secondary" loading={save.isPending} onClick={create}>Ajouter</AppButton>
+        </div>
+      </div>
+      {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
+      <button type="button" className="text-action" onClick={() => setOpen(false)}>Fermer</button>
+    </div>
+  );
+}
+
+function Group({ group, parishId, categories, onChange, onRemove }) {
+  const setAmount = (index, amount) => onChange({ ...group, lines: group.lines.map((line, i) => (i === index ? { ...line, amount } : line)) });
   return (
     <section>
       <div className="section-head">
         <h2>{groupName(group)}</h2>
         <button type="button" className="text-action" aria-label={`Retirer : ${groupName(group)}`} onClick={onRemove}>Retirer</button>
       </div>
-      {group.lines.map((line, index) => {
-        const category = categories.find((item) => item.code === line.categoryCode)?.label || 'Montant';
-        return (
-          <div key={index} className="amount-line">
-            <select className="select" aria-label={`Type de recette, ${groupName(group)}, ligne ${index + 1}`} value={line.categoryCode} onChange={(event) => setLine(index, { categoryCode: event.target.value })}>
-              {categories.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-            </select>
-            <AmountField id={`amount-${group.key}-${index}`} label={`${category}, ${groupName(group)}`} value={line.amount} onChange={(amount) => setLine(index, { amount })} />
-            {group.lines.length > 1 ? (
-              <button type="button" className="text-action" aria-label={`Retirer la ligne ${category}`} onClick={() => onChange({ ...group, lines: group.lines.filter((_, i) => i !== index) })}>Retirer</button>
-            ) : null}
-          </div>
-        );
-      })}
-      <button type="button" className="text-action" onClick={() => onChange({ ...group, lines: [...group.lines, { categoryCode: free.code, amount: '' }] })}>Ajouter un montant</button>
+      <ul className="amount-lines">
+        {group.lines.map((line, index) => {
+          const category = categories.find((item) => item.code === line.categoryCode)?.label || 'Montant';
+          return (
+            <li key={`${line.categoryCode}-${index}`}>
+              <label htmlFor={`amount-${group.key}-${index}`}>{category}</label>
+              <AmountField id={`amount-${group.key}-${index}`} label={`${category}, ${groupName(group)}`} value={line.amount} onChange={(amount) => setAmount(index, amount)} />
+              {group.lines.length > 1 ? (
+                <button type="button" className="line-remove" aria-label={`Retirer la ligne ${category}`} onClick={() => onChange({ ...group, lines: group.lines.filter((_, i) => i !== index) })}>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ) : <span />}
+            </li>
+          );
+        })}
+      </ul>
+      <AddCollection
+        parishId={parishId}
+        categories={categories}
+        taken={group.lines.map((line) => line.categoryCode)}
+        onAdd={(codes) => onChange({ ...group, lines: [...group.lines, ...codes.map((categoryCode) => ({ categoryCode, amount: '' }))] })}
+      />
       {group.eventId ? null : (
         <div className="form-field">
           <label htmlFor={`place-${group.key}`}>Lieu</label>
@@ -89,7 +140,7 @@ function CollectionForm({ parishId, parishName, entry, categories, firstDay }) {
     setProblem('');
     setGroups((current) => (current.some((group) => group.eventId === event.id)
       ? current.filter((group) => group.eventId !== event.id)
-      : [...current, newGroup(event, parishName)].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))));
+      : [...current, newGroup(event, parishName, categories, day)].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))));
   };
   // Une messe appartient à son jour : changer de jour retire celles de l’ancien.
   const changeDay = (value) => {
@@ -141,14 +192,16 @@ function CollectionForm({ parishId, parishName, entry, categories, firstDay }) {
               {formatHeure(event.startsAt.slice(11, 16))}<small>{event.title}</small>
             </button>
           ))}
-          <button type="button" className="slot-other" onClick={() => { setProblem(''); setGroups((current) => [...current, newGroup(null, parishName)]); }}>Autre recette</button>
+          <button type="button" className="slot-other" onClick={() => { setProblem(''); setGroups((current) => [...current, newGroup(null, parishName, categories, day, !events.length && !current.length)]); }}>{events.length ? 'Autre recette' : 'Compter ce jour'}</button>
         </div>
+        {!programme.isLoading && !events.length ? <p className="muted">Aucune messe n’est inscrite ce jour-là.</p> : null}
         {programme.isLoading ? <p className="muted">Chargement des messes…</p> : null}
       </div>
       {named.map((group) => (
         <Group
           key={group.key}
           group={group}
+          parishId={parishId}
           categories={categories}
           onChange={(next) => { setProblem(''); setGroups((current) => current.map((item) => (item.key === next.key ? next : item))); }}
           onRemove={() => setGroups((current) => current.filter((item) => item.key !== group.key))}

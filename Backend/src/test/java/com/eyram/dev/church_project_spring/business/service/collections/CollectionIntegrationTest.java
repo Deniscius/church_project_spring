@@ -102,4 +102,28 @@ class CollectionIntegrationTest {
         var changes=jdbc.queryForObject("SELECT changes::text FROM administrative_audit_event WHERE target_public_id=? AND action='DB_INSERT_PARISH_COLLECTION'",String.class,id);
         assertThat(changes).contains("declared_total").doesNotContain("Comptage fictif");
     }
+    private List<Category> names(){return service.page(parish,day,0,100).categories().stream().filter(Category::active).toList();}
+    private Category named(String label){return names().stream().filter(c->c.label().equals(label)).findFirst().orElseThrow();}
+    @Test void aNewParishStartsWithTheOffertoryAndTheFirstSundayOrder(){
+        assertThat(names()).extracting(Category::label).containsExactly("Quête d’offertoire","Quête impérée","Natifs du lundi","Natifs du mardi","Natifs du mercredi","Natifs du jeudi","Natifs du vendredi","Natifs du samedi","Natifs du dimanche","Quête de remerciement");
+        assertThat(names().get(0).moment()).isEqualTo(Moment.OTHER_DAYS);assertThat(names().subList(1,10)).allMatch(c->c.moment()==Moment.FIRST_SUNDAY);
+        service.categories(parish,List.of(new Category("C_ROOF","Toiture",Moment.SUNDAYS,true)));
+        assertThat(names()).hasSize(11).last().extracting(Category::label,Category::moment).containsExactly("Toiture",Moment.SUNDAYS);
+    }
+    @Test void renamingACountedCollectionKeepsItsNameInThePast(){
+        var id=service.create(parish,draft(UUID.randomUUID(),100L,100L,0));
+        service.category(parish,new Category("FIRST","Offrande"));assertThat(named("Offrande").code()).isEqualTo("FIRST");
+        validated(id);user(clerk,"collection:read","collection:write");
+        service.categories(parish,List.of(new Category("FIRST","Quête du peuple",Moment.EVERY_MASS,true)));
+        assertThat(service.report(parish,day,day).rows()).extracting(ReportRow::category).containsExactly("Offrande");
+        assertThat(names().get(0).label()).isEqualTo("Quête du peuple");assertThat(names()).extracting(Category::label).doesNotContain("Offrande");
+        var next=named("Quête du peuple");assertThat(next.code()).isNotEqualTo("FIRST");assertThat(next.moment()).isEqualTo(Moment.EVERY_MASS);
+        service.categories(parish,List.of(new Category(next.code(),"Offrande",null,true)));assertThat(named("Offrande").code()).isEqualTo("FIRST");
+    }
+    @Test void aRemovedCollectionCanComeBackButTwoCannotShareAName(){
+        service.categories(parish,List.of(new Category("THANKS","Quête de remerciement",null,false)));assertThat(names()).extracting(Category::label).doesNotContain("Quête de remerciement");
+        service.categories(parish,List.of(new Category("C_NEW","quête de remerciement",Moment.EVERY_MASS,true)));assertThat(named("Quête de remerciement").code()).isEqualTo("THANKS");
+        assertThatThrownBy(()->service.categories(parish,List.of(new Category("C_TWICE","Quête Impérée",null,true)))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("déjà une quête");
+        assertThatThrownBy(()->service.categories(other,List.of(new Category("C_X","Autre",null,true)))).isInstanceOf(AccessDeniedException.class);
+    }
 }

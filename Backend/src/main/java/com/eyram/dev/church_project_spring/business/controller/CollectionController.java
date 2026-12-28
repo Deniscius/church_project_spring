@@ -24,6 +24,7 @@ public class CollectionController {
     @PostMapping("/{id}/annuler") public void cancel(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody Decision d){service.cancel(parishId,id,d);}
     @PostMapping("/{id}/contre-ecriture") public Map<String,UUID> reverse(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody Reversal r){return Map.of("id",service.reverse(parishId,id,r));}
     @PutMapping("/categories") public void category(@PathVariable UUID parishId,@Valid @RequestBody Category c){service.category(parishId,c);}
+    @PutMapping("/types") public List<Category> categories(@PathVariable UUID parishId,@Valid @RequestBody Categories changes){return service.categories(parishId,changes.categories());}
     @PostMapping("/cloture") public void close(@PathVariable UUID parishId,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate month){service.close(parishId,month);}
     @GetMapping("/rapport") public ResponseEntity<Report> report(@PathVariable UUID parishId,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.report(parishId,from,to));}
     @GetMapping(value="/rapport.csv",produces="text/csv")

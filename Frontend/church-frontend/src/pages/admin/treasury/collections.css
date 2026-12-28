@@ -2,9 +2,15 @@
 .collection-form h2 { margin: 0 0 10px; }
 .collection-form .section-head h2 { margin: 0; }
 .collection-form .slot-other { font-size: 1.0625rem; }
-.amount-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
-.amount-line .select { flex: 1 1 200px; width: auto; }
-.amount-line .amount-field { flex: 1 1 180px; }
+.amount-lines { list-style: none; margin: 0 0 6px; padding: 0; }
+.amount-lines li { display: grid; grid-template-columns: minmax(0, 1fr) 200px 44px; align-items: center; gap: 4px 12px; border-bottom: 1px solid var(--border); padding: 8px 0; }
+.amount-lines label { font-weight: 600; overflow-wrap: anywhere; }
+.line-remove { width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.line-remove:hover { color: var(--danger); }
+.amount-lines ~ .form-field { margin-top: 18px; }
+.add-collection { display: grid; justify-items: start; gap: 14px; margin-top: 14px; }
+.add-collection .find { width: 100%; }
+@media (max-width: 480px) { .amount-lines li { grid-template-columns: minmax(0, 1fr) 146px 32px; gap: 4px 8px; } .line-remove { width: 32px; } .amount-lines .input { padding-right: 60px; } .amount-lines .amount-field span { right: 10px; } }
 .amount-field { position: relative; }
 .amount-field .input { width: 100%; padding-right: 74px; font-weight: 700; }
 .amount-field span { position: absolute; top: 0; right: 14px; bottom: 0; display: flex; align-items: center; color: var(--muted); pointer-events: none; }

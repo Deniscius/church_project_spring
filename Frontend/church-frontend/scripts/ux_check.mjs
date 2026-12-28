@@ -50,7 +50,7 @@ const demande = {
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
   dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
 // Écrans « plateforme-… » : compte global, sans paroisse ouverte.
 const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
@@ -97,6 +97,7 @@ function platformMock(path) {
   if (path.includes('/reversements')) return [['EN_ATTENTE', 50000], ['PAYE', 125000]].map(([statut, montant], i) => ({ publicId: `v${i}`, paroissePublicId: 'p1', paroisseNom: parish.nom, montant, statut, titulaireCompte: 'Paroisse Saint-Pierre', nomBanque: 'Orabank Togo', ibanOrRib: 'TG53TG0090604310346500400070', createdAt: '2030-01-05T10:00:00', traiteAt: i ? '2030-01-06T10:00:00' : null, referenceVirement: i ? 'VIR-2030-11' : null }));
   if (path.includes('/inscriptions-paroisse')) return [dossier, { ...dossier, publicId: 'i2', nomParoisse: 'Paroisse Sainte-Rita', statut: 'APPROUVEE', paroissePublicId: 'p2', paroisseActive: false }];
   if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1, description: 'Centre-ville et bord de mer' }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
+  if (path.includes('/affectations')) return [passage('s1', parish.nom, 'SECRETAIRE', '2029-09-01T08:00:00'), passage('s2', 'Paroisse Sainte-Rita', 'SECRETAIRE', '2027-02-01T08:00:00', '2029-08-31T18:00:00')];
   if (path.includes('/admin/users/u2')) return members[1];
   if (path.includes('/admin/users')) return [{ ...members[0], isGlobal: true, role: 'SUPER_ADMIN' }, members[1], { publicId: 'u3', prenom: 'Yao', nom: 'Agbeko', role: 'CURE', isActive: false }];
   if (path.includes('/paroisse-access')) return [{ publicId: 'x1', userPublicId: 'u2', userPrenom: 'Akouvi', userNom: 'Lawson', userRole: 'SECRETAIRE', userActive: true, userEmail: 'akouvi@paroisse.test', paroissePublicId: 'p1', paroisseNom: parish.nom, doyenneNom: parish.doyenneNom, active: true }];
@@ -106,6 +107,13 @@ function platformMock(path) {
   return undefined;
 }
 
+const quetes = [
+  ['FIRST', 'Quête d’offertoire', 'OTHER_DAYS'], ['IMPEREE', 'Quête impérée', 'FIRST_SUNDAY'],
+  ...['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((jour, i) => [`NATIVE_${i + 1}`, `Natifs du ${jour}`, 'FIRST_SUNDAY']),
+  ['THANKS', 'Quête de remerciement', 'FIRST_SUNDAY'], ['C_1', 'Construction de l’église', 'ON_DEMAND'], ['C_2', 'Dîme', 'ON_DEMAND', false],
+].map(([code, label, moment, active = true]) => ({ code, label, moment, active }));
+const passage = (publicId, paroisseNom, roleParoisse, du, au = null) => ({ publicId, prenom: 'Yao', nom: 'Agbeko', paroissePublicId: 'p1', paroisseNom, roleParoisse, du, au });
+
 function mock(path, authed, platform) {
   const own = platform ? platformMock(path) : undefined;
   if (own !== undefined) return own;
@@ -113,9 +121,9 @@ function mock(path, authed, platform) {
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
   if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
-  if (path.includes('/quetes/rapport')) return { rows: [{ month: '2030-01', category: 'Première quête', celebrationTime: '06:00:00', place: 'Église', total: 45000 }], total: 45000, draftCount: 0, submittedCount: 1, currency: 'XOF' };
+  if (path.includes('/quetes/rapport')) return { rows: [{ month: '2030-01', category: 'Quête d’offertoire', celebrationTime: '06:00:00', place: 'Église', total: 45000 }], total: 45000, draftCount: 0, submittedCount: 1, currency: 'XOF' };
   if (path.includes('/quetes')) return {
-    total: 2, closed: false, page: 0, size: 100, categories: [{ code: 'FIRST', label: 'Première quête' }, { code: 'OTHER', label: 'Autres recettes' }],
+    total: 2, closed: false, page: 0, size: 100, categories: quetes,
     entries: ['DRAFT', 'SUBMITTED'].map((status, i) => ({ id: `q${i + 1}`, operationId: `o${i}`, collectedOn: '2030-01-06', title: 'Quête du dimanche 6 janvier', status, version: 1, declaredTotal: 45000, computedTotal: 45000, complete: true, lines: [{ categoryCode: 'FIRST', amount: 45000, celebrationTime: '06:00:00', place: 'Église' }] })),
   };
   if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
@@ -136,6 +144,7 @@ function mock(path, authed, platform) {
   if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
   if (path.includes('/horaires/h')) return horaires[1];
   if (path.includes('/horaires')) return [...horaires, { ...horaires[0], publicId: 'hx', libelle: 'Solennité de Marie', dateSpecifique: '2031-05-24', jourSemaine: 'SAMEDI', natureHonoraire: 'SPECIALE', uniqueSurParoisse: true }];
+  if (path.includes('/anciens')) return [passage('s3', parish.nom, 'GESTIONNAIRE', '2027-02-01T08:00:00', '2029-08-31T18:00:00')];
   if (path.includes('/admin/users/u2')) return members[1];
   if (path.includes('/admin/users')) return members;
   if (path.includes('/admin/profile')) return members[0];
@@ -197,6 +206,7 @@ const SCREENS = [
   ['admin-caisse', '/admin/tresorerie?vue=especes', true],
   ['admin-quetes', '/admin/quetes?mois=2030-01', true],
   ['admin-quete', '/admin/quetes/2030-01/q2', true],
+  ['admin-quetes-noms', '/admin/quetes/noms', true],
   ['admin-quete-saisie', '/admin/quetes/2030-01/q1/modifier', true],
   ['admin-factures', '/admin/factures', true],
   ['admin-facture', '/admin/factures/f1', true],
@@ -238,6 +248,7 @@ const SCREENS = [
   ['plateforme-suivi-arrets', '/admin/suivi-technique', true, null, next('Arrêts et tâches')],
   ['plateforme-utilisateurs', '/admin/utilisateurs', true],
   ['plateforme-utilisateur', '/admin/utilisateurs/u2/modifier', true],
+  ['plateforme-nomination', '/admin/utilisateurs/u2/nomination', true],
   ['plateforme-utilisateur-ajout', '/admin/utilisateurs/nouveau', true],
   ['plateforme-doyennes', '/admin/doyennes', true],
   ['plateforme-doyenne', '/admin/doyennes', true, null, next('Ajouter un doyenné')],
@@ -269,6 +280,7 @@ function measure() {
   const all = (sel) => [...document.querySelectorAll(sel)].filter(visible);
 
   const over = document.documentElement.scrollWidth - innerWidth;
+  if (/403 · Accès refusé/.test(document.body.innerText)) add('page-refusee', 'bloquant', null, 'l’écran attendu ne s’affiche pas');
   if (over > 1) add('debordement-horizontal', 'bloquant', null, `${over}px de trop`);
   const h1 = all('h1');
   if (h1.length !== 1) add('titre-h1', 'mineur', null, `${h1.length} h1 visible(s), 1 attendu`);

@@ -29,6 +29,14 @@ Quand un souci l’exige (données bloquées, accès, config, paiement, etc.) :
 
 Les actions en intervention **impactent réellement** le tenant choisi (mêmes droits API d’intervention que pour le support).
 
+## Nominations et départs
+
+- Une personne n'a qu'une paroisse active. Tout changement d'accès coupe ses sessions ouvertes.
+- L'administrateur de la paroisse met fin à l'accès (« Quitte la paroisse ») ; le compte est gardé, sans paroisse et bloqué.
+- Seule la plateforme nomme dans une autre paroisse : `POST /admin/users/{id}/nomination`. Même identifiant, même mot de passe, nouveau rôle.
+- Le dernier administrateur d'une paroisse ne peut pas partir avant qu'un autre soit désigné.
+- Les passages restent consultables : parcours de la personne (plateforme) et « Ont quitté la paroisse » (paroisse).
+
 ## Densité UI admin
 
 L’espace admin applique `--scale: 0.95` (−5 %) via `.admin-shell`. Le site public reste à 16px.

@@ -73,6 +73,7 @@ export const ROUTES = {
   USERS: '/admin/utilisateurs',
   USER_CREATE: '/admin/utilisateurs/nouveau',
   USER_EDIT: '/admin/utilisateurs/:id/modifier',
+  USER_NOMINATE: '/admin/utilisateurs/:id/nomination',
   /** Ancienne adresse : les accès se lisent dans Utilisateurs et sur la fiche de chaque paroisse. */
   PARISH_ACCESS: '/admin/acces-paroisses',
   DEANERIES: '/admin/doyennes',

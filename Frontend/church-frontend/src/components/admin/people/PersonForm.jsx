@@ -10,8 +10,12 @@ import AppDialog from '../../ui/AppDialog';
 import CheckLine from '../../ui/CheckLine';
 import ChoiceList from '../../ui/ChoiceList';
 
-/** Rôle et accès d’une personne ; le reste lui appartient. children : lignes ajoutées à la fiche. */
-export default function PersonForm({ person, jobs, isSelf, backTo, removeLabel, removeTitle, removedText, children }) {
+/**
+ * Rôle et accès d’une personne ; le reste lui appartient.
+ * removal : { label, title, text, confirm, action, done }, fin de l’accès ou du compte.
+ * readOnly : la personne n’a plus de paroisse, il n’y a rien à régler. children : lignes ajoutées à la fiche.
+ */
+export default function PersonForm({ person, jobs, isSelf, backTo, removal, readOnly = false, children }) {
   const navigate = useNavigate();
   const [role, setRole] = useState(person.role);
   const [active, setActive] = useState(person.isActive !== false);
@@ -46,24 +50,24 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removeLabel, 
         {children}
       </dl>
       {isSelf ? <p>Votre nom, votre téléphone et votre mot de passe se changent dans <Link className="linkish" to={ROUTES.PROFILE}>votre profil</Link>.</p> : null}
-      <ChoiceList legend="Rôle" options={choices} value={role} onChange={setRole} />
-      {isSelf ? null : <CheckLine label="Peut se connecter" checked={active} onChange={setActive} />}
+      {readOnly ? null : <ChoiceList legend="Rôle" options={choices} value={role} onChange={setRole} />}
+      {isSelf || readOnly ? null : <CheckLine label="Peut se connecter" checked={active} onChange={setActive} />}
       {save.error && !removing ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
       <div className="button-row">
-        <AppButton type="submit" loading={save.isPending}>Enregistrer</AppButton>
-        {isSelf ? null : <button type="button" className="text-action danger" onClick={() => { save.reset(); setRemoving(true); }}>{removeLabel}</button>}
+        {readOnly ? null : <AppButton type="submit" loading={save.isPending}>Enregistrer</AppButton>}
+        {isSelf ? null : <button type="button" className="text-action danger" onClick={() => { save.reset(); setRemoving(true); }}>{removal.label}</button>}
       </div>
       <AppDialog
         open={removing}
-        title={removeTitle}
-        confirmLabel="Oui, retirer"
+        title={removal.title}
+        confirmLabel={removal.confirm}
         cancelLabel="Revenir"
         danger
         busy={save.isPending}
         onCancel={() => setRemoving(false)}
-        onConfirm={() => run(() => userService.delete(person.publicId), removedText)}
+        onConfirm={() => run(removal.action, removal.done)}
       >
-        <p>Cette personne ne pourra plus se connecter. Ce qu’elle a enregistré est gardé.</p>
+        <p>{removal.text}</p>
         {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
       </AppDialog>
     </form>

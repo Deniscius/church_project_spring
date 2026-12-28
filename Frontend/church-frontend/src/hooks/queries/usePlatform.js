@@ -36,6 +36,8 @@ export const useSubscriptionOffers = (enabled) => useQuery(queries.offers(enable
 export const useSubscriptionPlans = () => useQuery(queries.plans());
 export const usePlatformUsers = () => useQuery(queries.users());
 export const useParishAccesses = (enabled) => useQuery(queries.accesses(enabled));
+/** Paroisses où une personne a servi, la plus récente d’abord. */
+export const useAffectations = (id, enabled = true) => useQuery({ ...list('parcours', () => userService.getAffectations(id))(enabled), queryKey: ['plateforme', 'parcours', id] });
 export const usePaymentTypes = () => useQuery(queries.paymentTypes());
 
 /**

@@ -13,6 +13,7 @@ const ParishesPage = lazy(() => import('../../pages/superadmin/parishes/Parishes
 const ParishPage = lazy(() => import('../../pages/superadmin/parishes/ParishPage'));
 const ParishFormPage = lazy(() => import('../../pages/superadmin/parishes/ParishFormPage'));
 const UsersPage = lazy(() => import('../../pages/superadmin/users/UsersPage'));
+const NominationPage = lazy(() => import('../../pages/superadmin/users/NominationPage'));
 const UserPage = lazy(() => import('../../pages/superadmin/users/UserPage'));
 const DeaneriesPage = lazy(() => import('../../pages/superadmin/deaneries/DeaneriesPage'));
 const PaymentTypesPage = lazy(() => import('../../pages/superadmin/payment-types/PaymentTypesPage'));
@@ -77,6 +78,7 @@ export function SuperAdminRoutes() {
               <Route path={ROUTES.PARISH_EDIT} element={<ParishFormPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PARISH_ACCESS_MANAGE]} />}>
+              <Route path={ROUTES.USER_NOMINATE} element={<NominationPage />} />
               <Route path={ROUTES.PARISH_ACCESS} element={<Navigate to={ROUTES.USERS} replace />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DEANERY_MANAGE]} />}>

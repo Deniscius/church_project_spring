@@ -1,8 +1,10 @@
 package com.eyram.dev.church_project_spring.business.service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -13,9 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.ChangePasswordRequest;
+import com.eyram.dev.church_project_spring.business.DTO.request.NominationRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseAssignmentRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ProfileUpdateRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.UserRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.AffectationResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoisseAccessResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UserResponse;
 import com.eyram.dev.church_project_spring.business.config.CacheConfig;
@@ -128,6 +132,11 @@ public class EnhancedUserService {
         ensureAnotherGlobalSuperAdminExistsBeforeDeactivation(user, request.isActive());
         ensureNotLastParishAdminBeforeDeactivation(user, request.isActive());
         enforceImmutableCredentialsOnUpdate(user, request, isSelf);
+        if (Boolean.TRUE.equals(request.isActive()) && !Boolean.TRUE.equals(user.getIsActive())
+                && !Boolean.TRUE.equals(user.getIsGlobal())
+                && paroisseAccessRepository.findByUserAndActiveTrueAndStatusDelFalse(user).isEmpty()) {
+            throw new BusinessRuleException("Cette personne n'a plus de paroisse. Nommez-la d'abord dans une paroisse.");
+        }
 
         if (isSelf) {
             // Identité, coordonnées et mot de passe n'appartiennent qu'au titulaire du compte.
@@ -147,6 +156,13 @@ public class EnhancedUserService {
         user.setIsActive(request.isActive());
 
         User updatedUser = userRepository.save(user);
+        if (!Boolean.TRUE.equals(user.getIsGlobal())) {
+            // La fonction gardée dans l'historique suit le rôle.
+            RoleParoisse title = parishTitle(request.role());
+            paroisseAccessRepository.findByUserAndActiveTrueAndStatusDelFalse(user).stream()
+                    .filter(access -> access.getRoleParoisse() != title)
+                    .forEach(access -> access.setRoleParoisse(title));
+        }
         auditService.record(USER_UPDATED, "USER", publicId, null,
                 "before: " + before + "; after: role=" + updatedUser.getRole()
                         + "; global=" + updatedUser.getIsGlobal() + "; active=" + updatedUser.getIsActive());
@@ -204,6 +220,9 @@ public class EnhancedUserService {
 
         User requester = findActiveUser(revokedBy);
         User user = findActiveUser(userPublicId);
+        if (user.getPublicId().equals(requester.getPublicId())) {
+            throw new BusinessRuleException("Vous ne pouvez pas retirer votre propre accès");
+        }
         assertCanAccessUser(requester, user);
         assertCanAccessParoisse(requester, paroissePublicId);
 
@@ -214,6 +233,77 @@ public class EnhancedUserService {
         revokeAccess(user, paroisse);
         auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
                 paroisse.getPublicId(), null);
+    }
+
+    /**
+     * Nomme une personne dans une autre paroisse : son accès à l'ancienne s'arrête aussitôt
+     * (sessions ouvertes comprises) et elle garde le même compte. Réservé à la plateforme.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
+    public UserResponse nominate(UUID userPublicId, NominationRequest request, UUID requestedBy) {
+        User requester = findActiveUser(requestedBy);
+        if (!Boolean.TRUE.equals(requester.getIsGlobal())) {
+            throw new AccessDeniedException("Seule la plateforme peut nommer une personne dans une paroisse");
+        }
+        User user = findActiveUser(userPublicId);
+        if (Boolean.TRUE.equals(user.getIsGlobal())) {
+            throw new BusinessRuleException("Un compte de la plateforme n'appartient à aucune paroisse");
+        }
+        RoleParoisse title = parishTitle(request.role());
+        List<ParoisseAccess> current = paroisseAccessRepository.findByUserAndStatusDelFalse(user);
+        if (current.stream().anyMatch(access -> Boolean.TRUE.equals(access.getActive())
+                && request.paroisseId().equals(access.getParoisse().getPublicId()))) {
+            throw new BusinessRuleException("Cette personne travaille déjà dans cette paroisse");
+        }
+        for (ParoisseAccess access : current) {
+            revokeAccess(user, access.getParoisse());
+            auditService.record(PARISH_ACCESS_REVOKED, "USER", userPublicId,
+                    access.getParoisse().getPublicId(), "nomination");
+        }
+        // Une personne n'a qu'une paroisse active : l'ancien accès doit être fermé en base avant le nouveau.
+        paroisseAccessRepository.flush();
+        user.setRole(request.role());
+        user.setIsActive(true);
+        User saved = userRepository.save(user);
+        assignParoisse(saved, ParoisseAssignmentRequest.builder()
+                .paroisseId(request.paroisseId()).roleParoisse(title.name()).build());
+        return mapToResponse(saved);
+    }
+
+    /** Paroisses où la personne a servi, la plus récente d'abord. */
+    @Transactional(readOnly = true)
+    public List<AffectationResponse> getAffectations(UUID userPublicId, UUID requestedBy) {
+        User requester = findActiveUser(requestedBy);
+        if (!Boolean.TRUE.equals(requester.getIsGlobal())) {
+            throw new AccessDeniedException("Parcours réservé à la plateforme");
+        }
+        return paroisseAccessRepository.findHistoryByUser(findActiveUser(userPublicId)).stream()
+                .map(AffectationResponse::of).toList();
+    }
+
+    /** Personnes qui ont quitté la paroisse et n'y sont pas revenues. */
+    @Transactional(readOnly = true)
+    public List<AffectationResponse> getFormerMembers(UUID paroissePublicId, UUID requestedBy) {
+        assertCanAccessParoisse(findActiveUser(requestedBy), paroissePublicId);
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new EntityNotFoundException("Paroisse non trouvée"));
+        List<ParoisseAccess> history = paroisseAccessRepository.findHistoryByParoisse(paroisse);
+        Set<Long> present = history.stream().filter(access -> !AffectationResponse.ended(access))
+                .map(access -> access.getUser().getId()).collect(Collectors.toSet());
+        Set<Long> seen = new HashSet<>(present);
+        return history.stream().filter(access -> seen.add(access.getUser().getId()))
+                .map(AffectationResponse::of).toList();
+    }
+
+    private static RoleParoisse parishTitle(UserRole role) {
+        return switch (role) {
+            case ADMIN -> RoleParoisse.ADMIN;
+            case CURE -> RoleParoisse.GESTIONNAIRE;
+            case SECRETAIRE -> RoleParoisse.SECRETAIRE;
+            case COMPTABLE_LOCAL -> RoleParoisse.CONSULTATION;
+            default -> throw new BusinessRuleException("Choisissez un rôle de paroisse");
+        };
     }
 
     /**
@@ -383,7 +473,8 @@ public class EnhancedUserService {
             );
             if (others == 0) {
                 throw new BusinessRuleException(
-                        "Impossible de retirer le dernier administrateur de « " + paroisse.getNom() + " »"
+                        "C'est le dernier administrateur de « " + paroisse.getNom()
+                                + " ». Donnez d'abord ce rôle à une autre personne."
                 );
             }
         }

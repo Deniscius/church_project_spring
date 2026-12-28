@@ -19,7 +19,8 @@ const VIEWS = [
   { value: 'tous', label: 'Tous', match: () => true },
   { value: 'paroisses', label: 'Paroisses', match: (person) => !person.isGlobal },
   { value: 'plateforme', label: 'Plateforme', match: (person) => person.isGlobal },
-  { value: 'bloques', label: 'Accès bloqué', match: (person) => person.blocked },
+  { value: 'sans-paroisse', label: 'Sans paroisse', match: (person) => person.homeless },
+  { value: 'bloques', label: 'Accès bloqué', match: (person) => person.blocked && !person.homeless },
   { value: 'sans-contact', label: 'Sans contact', match: (person) => !person.email && !person.telephone },
 ];
 
@@ -32,12 +33,13 @@ export default function UsersPage() {
   const [view, setView] = useState('tous');
   const [page, setPage] = useState(0);
   const { data, isLoading, error, refetch } = usePlatformUsers();
-  const { data: accesses = [] } = useParishAccesses(has(PERMISSIONS.PARISH_ACCESS_MANAGE));
+  const { data: accesses = [], isSuccess: accessesReady } = useParishAccesses(has(PERMISSIONS.PARISH_ACCESS_MANAGE));
   const people = (data || []).map((person) => {
     const own = accesses.filter((access) => access.userPublicId === person.publicId);
     return {
       ...person,
       place: person.isGlobal ? 'Plateforme' : own.map((access) => access.paroisseNom).join(', '),
+      homeless: !person.isGlobal && accessesReady && !own.some((access) => access.active),
       deanery: own.map((access) => access.doyenneNom).join(' '),
       blocked: person.isActive === false || (own.length > 0 && own.every((access) => !access.active)),
     };
@@ -65,7 +67,7 @@ export default function UsersPage() {
             <Link className="row-link row-link--wide" to={routePath(ROUTES.USER_EDIT, { id: person.publicId })}>
               <span><strong>{personName(person)}{person.publicId === user?.id ? ' (vous)' : ''}</strong><small>{person.place || 'Aucune paroisse'}</small></span>
               <span className="row-side row-when">{formatRole(person.role)}</span>
-              <span className={`row-side row-state${person.blocked ? ' due' : ''}`}>{person.blocked ? 'Accès bloqué' : ''}</span>
+              <span className={`row-side row-state${person.blocked || person.homeless ? ' due' : ''}`}>{person.homeless ? 'Sans paroisse' : person.blocked ? 'Accès bloqué' : ''}</span>
               <Chevron />
             </Link>
           </li>

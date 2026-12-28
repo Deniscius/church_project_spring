@@ -35,9 +35,14 @@ export default function TeamMemberPage() {
           jobs={PARISH_JOBS}
           isSelf={user?.id === id}
           backTo={ROUTES.TEAM}
-          removeLabel="Retirer de l’équipe"
-          removeTitle={`Retirer ${name} de l’équipe ?`}
-          removedText={`${name} ne fait plus partie de l’équipe.`}
+          removal={{
+            label: 'Quitte la paroisse',
+            title: `${name} quitte la paroisse ?`,
+            text: `Son accès à ${activeParish.name} s’arrête tout de suite. Ce qui a été enregistré est gardé. En cas de nomination ailleurs, la plateforme lui ouvrira sa nouvelle paroisse avec le même identifiant.`,
+            confirm: 'Oui, arrêter son accès',
+            action: () => userService.revokeParoisseAccess(id, activeParish.id),
+            done: `${name} n’a plus accès à la paroisse.`,
+          }}
         />
       ) : null}
     </div>

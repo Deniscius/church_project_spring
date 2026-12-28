@@ -30,6 +30,8 @@ Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au 
 - **Intentions à lire** : le jour en onglets, une ligne par intention, « Messe célébrée » dès que l'heure est passée. La feuille imprimée est une liste en grands caractères, partagée avec l'application de bureau (`CelebrationSheetPdf`).
 - **Trésorerie** : l'argent payé en ligne et les espèces du secrétariat sont deux onglets, jamais additionnés. Un seul geste : demander le virement.
 - **Quêtes** : choisir la messe, écrire les montants, recompter. Une autre personne valide ; un comptage validé se corrige par une ligne inverse, il ne s'efface pas.
+- **Noms des quêtes** : chaque paroisse les choisit et dit quand les proposer. Au départ : l'offertoire à chaque messe ; le premier dimanche du mois, la quête impérée, les natifs du lundi au dimanche, puis le remerciement. Une quête renommée ou retirée garde son ancien nom dans les comptages validés.
+- **Nomination** : la paroisse déclare « Quitte la paroisse », ou la plateforme nomme directement ailleurs. L'accès à l'ancienne paroisse s'arrête aussitôt, sessions ouvertes comprises ; la personne garde son compte.
 - **Équipes liturgiques** : le mois, puis une page par messe où chaque service a sa liste de noms. Une personne absente ou déjà prise est grisée avec la raison. Changer une équipe déjà formée demande un motif.
 - Rôles et permissions : `constants/roles.js`, `docs/ROLES_TENANTS.md`. Tester l'écran avec chaque rôle concerné ; un menu vide ou un bouton interdit est un défaut.
 

@@ -8,7 +8,9 @@ import { ROUTES } from '../../../constants/routes';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTenant } from '../../../hooks/useTenant';
 import { userService } from '../../../services/user.service';
+import { servicePeriod } from '../../../utils/affectations';
 import { formatRole } from '../../../utils/roleMapper';
+import { personName, titleLabel } from '../../../utils/teamRoles';
 
 export default function UsersPage() {
   const { activeParish } = useTenant();
@@ -17,6 +19,11 @@ export default function UsersPage() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['equipe', activeParish?.id],
     queryFn: async () => (await userService.getUsersByParoisse(activeParish.id)) || [],
+    enabled: Boolean(activeParish?.id),
+  });
+  const { data: former } = useQuery({
+    queryKey: ['equipe', activeParish?.id, 'anciens'],
+    queryFn: async () => (await userService.getFormerMembers(activeParish.id)) || [],
     enabled: Boolean(activeParish?.id),
   });
 
@@ -42,6 +49,18 @@ export default function UsersPage() {
           </li>
         ))}
       </ul>
+      {former?.length ? (
+        <details className="more">
+          <summary>Ont quitté la paroisse</summary>
+          <ul className="rows">
+            {former.map((member) => (
+              <li key={member.publicId} className="row-item">
+                <div><p>{personName(member)}</p><small>{titleLabel(member.roleParoisse)}, {servicePeriod(member)}</small></div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   );
 }

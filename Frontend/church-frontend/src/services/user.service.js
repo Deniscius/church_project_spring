@@ -72,6 +72,16 @@ export const userService = {
       { auth: true }
     ),
 
+  /** Nomme la personne dans une autre paroisse ; l'ancien accès s'arrête aussitôt (plateforme). */
+  nominate: (userId, { paroisseId, role }) =>
+    apiClient(`${API_BASE}/${userId}/nomination`, { method: 'POST', body: JSON.stringify({ paroisseId, role }) }, { auth: true }),
+
+  /** Paroisses où la personne a servi, la plus récente d'abord (plateforme). */
+  getAffectations: (userId) => apiClient(`${API_BASE}/${userId}/affectations`, {}, { auth: true }),
+
+  /** Personnes qui ont quitté la paroisse. */
+  getFormerMembers: (paroisseId) => apiClient(`${API_BASE}/paroisse/${paroisseId}/anciens`, {}, { auth: true }),
+
   /**
    * Récupère les paroisses d'un utilisateur
    * GET /admin/users/{userId}/paroisses

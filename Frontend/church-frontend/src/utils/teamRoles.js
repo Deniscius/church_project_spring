@@ -8,6 +8,8 @@ export const PARISH_JOBS = [
   { value: ROLES.ADMIN, title: 'ADMIN', label: 'Administrateur', hint: 'Fait tout, et gère l’équipe, les tarifs et les virements.' },
 ];
 
+export const titleLabel = (title) => PARISH_JOBS.find((job) => job.title === title)?.label || 'Membre';
+
 export const PLATFORM_JOBS = [
   { value: ROLES.COMPTABLE, label: 'Comptable de la plateforme', hint: 'Suit les inscriptions, les abonnements et les virements de toutes les paroisses.' },
   { value: ROLES.SUPER_ADMIN, label: 'Administrateur de la plateforme', hint: 'Gère les paroisses, les comptes et les réglages, et peut aider chaque paroisse.' },

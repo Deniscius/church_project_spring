@@ -2,9 +2,10 @@ import React, { useMemo } from 'react';
 import LoadState from './LoadState';
 import { useTypePaiementsPublicQuery } from '../../hooks/queries/usePublicReferentiel';
 import { isOnlineMode, paymentModeLabel, sortPaymentTypes } from '../../constants/paymentModes';
+import { formatCurrency } from '../../utils/formatCurrency';
 
-/** Choix du moyen de paiement en ligne. Les espèces se paient à la paroisse. */
-export default function PaymentChoice({ value, onChange, legend = 'Comment payer ?', disabled = false }) {
+/** Choix du moyen de paiement en ligne, avec le total de chacun, frais compris. Les espèces se paient à la paroisse. */
+export default function PaymentChoice({ value, fees = null, onChange, legend = 'Comment payer ?', disabled = false }) {
   const { data, isLoading, isError, refetch } = useTypePaiementsPublicQuery();
   const types = useMemo(
     () => sortPaymentTypes(data).filter((type) => isOnlineMode(type.mode)),
@@ -30,6 +31,12 @@ export default function PaymentChoice({ value, onChange, legend = 'Comment payer
             onChange={() => onChange(type)}
           />
           <span>{paymentModeLabel(type.mode, type.libelle)}</span>
+          {fees?.[type.mode] ? (
+            <span className="choice-price">
+              {formatCurrency(fees[type.mode].montantCharge)}
+              {fees[type.mode].providerFeesPending ? ' + frais' : ''}
+            </span>
+          ) : null}
         </label>
       ))}
     </fieldset>

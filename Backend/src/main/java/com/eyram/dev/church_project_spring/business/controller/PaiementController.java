@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +27,15 @@ public class PaiementController {
     @GetMapping("/quote/{codeSuivie}")
     public ResponseEntity<PaymentFeeBreakdown> quote(@PathVariable String codeSuivie) {
         return ResponseEntity.ok(payments.quoteByTrackingCode(codeSuivie));
+    }
+
+    /** Total à payer par moyen de paiement, frais compris. Indicatif : le montant dû est recalculé au paiement. */
+    @GetMapping("/frais")
+    public ResponseEntity<java.util.List<PaymentFeeBreakdown>> frais(@RequestParam int montant) {
+        if (montant <= 0 || montant > 10_000_000) {
+            throw new com.eyram.dev.church_project_spring.shared.BusinessRuleException("Montant invalide");
+        }
+        return ResponseEntity.ok(payments.estimate(montant));
     }
 
     public record CheckoutInput(@jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max=254) String email){}

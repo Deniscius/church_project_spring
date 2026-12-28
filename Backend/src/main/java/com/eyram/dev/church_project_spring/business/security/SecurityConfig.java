@@ -130,7 +130,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/demandes/code/*/type-paiement").permitAll()
                         .requestMatchers(HttpMethod.GET, "/facture/code-suivie/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/details-paiement/code-suivie/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/paiements/quote/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/paiements/quote/**", "/paiements/frais").permitAll()
                         .requestMatchers(HttpMethod.POST, "/paiements/checkout/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/paiements/retour/resoudre").permitAll()
                         .requestMatchers(HttpMethod.POST, "/paiements/reconcile/**").permitAll()

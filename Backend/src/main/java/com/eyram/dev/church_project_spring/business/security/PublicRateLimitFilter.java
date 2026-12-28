@@ -121,6 +121,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
                         || path.contains("/paroisses/annuaire")
                         || path.contains("/doyennes")
                         || path.contains("/type-paiement")
+                        || path.endsWith("/paiements/frais")
         )) {
             return properties.publicPerMinute();
         }

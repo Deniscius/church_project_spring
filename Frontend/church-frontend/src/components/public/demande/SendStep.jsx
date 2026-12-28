@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import AppInput from '../../ui/AppInput';
 import PhoneField from '../../ui/PhoneField';
 import PaymentChoice from '../PaymentChoice';
+import PaymentFeeBreakdown from '../PaymentFeeBreakdown';
+import { usePaymentFees } from '../../../hooks/queries/usePaymentFees';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
 import { paymentModeLabel } from '../../../constants/paymentModes';
 import { formatCurrency } from '../../../utils/formatCurrency';
@@ -35,6 +37,7 @@ function EmailField({ speciale }) {
 export default function SendStep({ onEdit, onReset }) {
   const { draft, dispatch, patch } = usePublicDemandeDraft();
   const speciale = draft.forfaitNature === 'SPECIALE';
+  const fees = usePaymentFees(draft.forfaitMontant);
   const [more, setMore] = useState(Boolean(draft.nomFidele || draft.prenomFidele || draft.nomCoursier));
 
   return (
@@ -76,6 +79,7 @@ export default function SendStep({ onEdit, onReset }) {
 
       <PaymentChoice
         legend={speciale ? 'Comment souhaitez-vous payer ?' : 'Comment payer ?'}
+        fees={fees}
         value={draft.typePaiementPublicId}
         onChange={(type) => dispatch({
           type: 'SELECT_PAIEMENT',
@@ -83,10 +87,10 @@ export default function SendStep({ onEdit, onReset }) {
         })}
       />
 
-      <p className="muted" role="status">
-        {speciale ? 'Vous ne payez rien aujourd’hui : la paroisse doit d’abord accepter cette messe.' : null}
-        {!speciale && draft.typePaiementMode ? 'Des frais de paiement s’ajoutent. Ils s’affichent à l’écran suivant, avant de payer.' : null}
-      </p>
+      <div role="status">
+        {draft.typePaiementMode ? <PaymentFeeBreakdown quote={fees?.[draft.typePaiementMode]} /> : null}
+        {speciale ? <p className="muted">Vous ne payez rien aujourd’hui : la paroisse doit d’abord accepter cette messe.</p> : null}
+      </div>
 
       <div className="step-fields">
         {more ? (

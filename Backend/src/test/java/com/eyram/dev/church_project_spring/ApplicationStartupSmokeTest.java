@@ -928,6 +928,7 @@ class ApplicationStartupSmokeTest {
                     assertThat(exchange.getRequestHeaders().getFirst("Authorization"))
                             .isEqualTo("Bearer sk_test_integration");
                     var response = objectMapper.createObjectNode();
+                    JsonNode rates = null;
                     int status = 200;
                     String path = exchange.getRequestURI().getPath();
                     if (path.equals("/api/v1/checkout-sessions/")
@@ -952,6 +953,11 @@ class ApplicationStartupSmokeTest {
                         response.put("id", id)
                                 .put("checkout_url", "https://pay.saspay.me/checkout/" + id);
                         status = 201;
+                    } else if (path.endsWith("/pricing/my-rates/")) {
+                        rates = objectMapper.readTree("""
+                                [{"country_code":"TG","network_code":"moov_tg","payin":{"available":true,"tiers":[
+                                {"min_amount":"0.00","max_amount":null,"currency":"XOF","percent":"2.000","fixed":"0.00"}]}}]
+                                """);;
                     } else if (path.contains("checkout-sessions/") && path.endsWith("/status/")) {
                         String id = path.split("/")[4];
                         String tx =
@@ -992,7 +998,7 @@ class ApplicationStartupSmokeTest {
                     }
                     byte[] bytes =
                             objectMapper.writeValueAsBytes(
-                                    Map.of("success", true, "data", response));
+                                    Map.of("success", true, "data", rates == null ? response : rates));
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
                     exchange.sendResponseHeaders(status, bytes.length);
                     exchange.getResponseBody().write(bytes);
@@ -1023,12 +1029,21 @@ class ApplicationStartupSmokeTest {
             String code = demand.path("codeSuivie").asText();
             String endpoint = "/paiements/checkout/" + code;
             var quote = restTemplate.getForEntity("/paiements/quote/" + code, String.class);
-            assertThat(
-                            objectMapper
-                                    .readTree(quote.getBody())
-                                    .path("providerFeesPending")
-                                    .asBoolean())
-                    .isTrue();
+            // Frais SasPay compris dans le total annoncé, jamais dans le montant envoyé à SasPay.
+            var announced = objectMapper.readTree(quote.getBody());
+            int facture = announced.path("montantFacture").asInt();
+            int sousTotal = facture + announced.path("montantFraisPlateforme").asInt();
+            int frais = (int) Math.ceil(sousTotal * 0.02);
+            assertThat(announced.path("providerFeesPending").asBoolean()).isFalse();
+            assertThat(announced.path("montantFraisAgregeateur").asInt()).isEqualTo(frais);
+            assertThat(announced.path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
+            var estimate = objectMapper.readTree(
+                    restTemplate.getForEntity("/paiements/frais?montant=" + facture, String.class).getBody());
+            assertThat(estimate.get(1).path("mode").asText()).isEqualTo("FLOOZ");
+            assertThat(estimate.get(1).path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
+            assertThat(estimate.get(2).path("providerFeesPending").asBoolean()).isTrue();
+            assertThat(restTemplate.getForEntity("/paiements/frais?montant=0", String.class)
+                    .getStatusCode().is4xxClientError()).isTrue();
             assertThat(
                             restTemplate
                                     .postForEntity(

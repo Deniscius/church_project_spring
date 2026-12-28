@@ -6,6 +6,7 @@ import CopyCode from '../../components/public/CopyCode';
 import LoadState from '../../components/public/LoadState';
 import PaymentChoice from '../../components/public/PaymentChoice';
 import PaymentFeeBreakdown from '../../components/public/PaymentFeeBreakdown';
+import { usePaymentFees } from '../../hooks/queries/usePaymentFees';
 import { isOnlineMode } from '../../constants/paymentModes';
 import { paymentService } from '../../services/payment.service';
 import { requestService } from '../../services/request.service';
@@ -41,6 +42,7 @@ export default function PublicPaymentPage() {
   const [emailMessage, setEmailMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const fees = usePaymentFees(demande?.montant);
 
   useEffect(() => {
     if (window.location.pathname !== '/paiement' || window.location.search) {
@@ -200,6 +202,7 @@ export default function PublicPaymentPage() {
             <p>Vous aviez choisi de payer {formatCurrency(demande.montant)} en espèces au secrétariat. Vous pouvez aussi payer en ligne.</p>
           )}
           <PaymentChoice
+            fees={fees}
             disabled={Boolean(busy)}
             value={demande.typePaiementPublicId}
             onChange={changeMode}

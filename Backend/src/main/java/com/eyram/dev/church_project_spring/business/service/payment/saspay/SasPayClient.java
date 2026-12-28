@@ -57,6 +57,11 @@ public class SasPayClient {
     return call("pricing/my-rates/", null);
   }
 
+  /** Tarifs pour l'affichage : un refus ici ne doit jamais bloquer les paiements. */
+  JsonNode ratesForDisplay() {
+    return call("pricing/my-rates/", null, false);
+  }
+
   public boolean configured() {
     return configurationProblem() == null;
   }
@@ -156,6 +161,10 @@ public class SasPayClient {
   }
 
   private JsonNode call(String path, Object body) {
+    return call(path, body, true);
+  }
+
+  private JsonNode call(String path, Object body, boolean blocksOnRefusal) {
     requireConfigured();
     if (System.currentTimeMillis() < retryAfter)
       throw new Unavailable("SasPay est temporairement sollicité. Réessayez plus tard.", false);
@@ -197,14 +206,14 @@ public class SasPayClient {
           "SasPay API request failed: httpStatus={}, operation={}",
           status,
           body == null ? "read" : "createCheckout");
-      if (status == 401 || status == 403) {
+      if (blocksOnRefusal && (status == 401 || status == 403)) {
         rejectedAccess = new RejectedAccess(requestKey, requestBase, status);
         log.warn(
             "SasPay API access rejected: httpStatus={}; check API key scope, environment and"
                 + " merchant validation",
             status);
       }
-      if (status == 429) retryAfter = System.currentTimeMillis() + 60000;
+      if (blocksOnRefusal && status == 429) retryAfter = System.currentTimeMillis() + 60000;
       String message =
           switch (status) {
             case 401, 403 -> accessMessage(status);

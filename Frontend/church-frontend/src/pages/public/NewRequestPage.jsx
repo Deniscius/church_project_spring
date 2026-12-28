@@ -9,6 +9,7 @@ import SendStep from '../../components/public/demande/SendStep';
 import Chevron from '../../components/ui/Chevron';
 import AppDialog from '../../components/ui/AppDialog';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
+import { lowestTotal, usePaymentFees } from '../../hooks/queries/usePaymentFees';
 import { useHorairesByParishQuery, useParoissesPublicQuery } from '../../hooks/queries/usePublicReferentiel';
 import { isOnlineMode } from '../../constants/paymentModes';
 import { requestService } from '../../services/request.service';
@@ -160,8 +161,13 @@ export default function NewRequestPage() {
   };
 
   const chosen = step === 1 && draft.forfaitTarifPublicId && draft.dateDebut
-    ? `${draftCelebration(draft)} · ${formatCurrency(draft.forfaitMontant)}`
+    ? draftCelebration(draft)
     : '';
+  const fees = usePaymentFees(chosen || step === TOTAL ? draft.forfaitMontant : 0);
+  const total = lowestTotal(fees);
+  const price = total
+    ? `${total.same ? '' : 'À partir de '}${formatCurrency(total.amount)}, frais compris`
+    : `${formatCurrency(draft.forfaitMontant)}, plus les frais de paiement`;
 
   let actionLabel = 'Continuer';
   if (step === TOTAL) {
@@ -177,7 +183,7 @@ export default function NewRequestPage() {
         title={stepTitle(step, { choosingParish, pay: online && !speciale })}
         onBack={choosingParish ? leaveParish : (step > 1 && (() => goTo(1))) || null}
         errors={errors}
-        note={chosen ? <p className="step-chosen" role="status">{chosen}</p> : null}
+        note={chosen ? <p className="step-chosen" role="status">{chosen}<br />{price}</p> : null}
         actionLabel={actionLabel}
         onAction={next}
         busy={mutation.isPending || mutation.isSuccess}

@@ -9,6 +9,9 @@ export const paymentService = {
   listRowsForParish: (paroissePublicId) =>
     apiClient(`/demandes/paroisse/${paroissePublicId}`, {}, { auth: true }),
 
+  /** Total par moyen de paiement, frais compris, avant d’envoyer la demande (public). */
+  feesForAmount: (montant) => apiClient(`/paiements/frais?montant=${encodeURIComponent(montant)}`),
+
   /** Devis des frais SasPay pour un code de suivi (public). */
   quoteByTrackingCode: (codeSuivie) =>
     apiClient(`/paiements/quote/${encodeURIComponent(codeSuivie)}`),

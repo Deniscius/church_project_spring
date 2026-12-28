@@ -60,7 +60,9 @@ function mock(path, authed) {
   if (path.includes('/type-demandes')) return [type];
   if (path.includes('/forfait-tarifs')) return [forfait('f1', 'NORMALE', 2000, 1), forfait('f2', 'DOMINICALE', 5000, 1), forfait('f9', 'NORMALE', 18000, 9)];
   if (path.includes('/type-paiement')) return [{ publicId: 'tm', libelle: 'TMoney', mode: 'TMONEY' }, { publicId: 'fl', libelle: 'Flooz', mode: 'FLOOZ' }, { publicId: 'es', libelle: 'Au comptant', mode: 'ESPECES' }];
-  if (path.includes('/paiements/quote')) return { montantFacture: 2000, montantFraisPlateforme: 100, feePercentPlateforme: 5, montantCharge: 2100, providerFeesPending: true };
+  const price = (mode, fee) => ({ mode, montantFacture: 2000, montantFraisPlateforme: 100, montantFraisAgregeateur: fee || 0, montantFrais: 100 + (fee || 0), montantCharge: 2100 + (fee || 0), providerFeesPending: !fee });
+  if (path.includes('/paiements/quote')) return price('TMONEY', 53);
+  if (path.includes('/paiements/frais')) return [price('TMONEY', 53), price('FLOOZ', 42), price('CARTE')];
   if (/\/demandes\/(code|d1)/.test(path)) return demande;
   if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
   return [];

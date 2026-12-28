@@ -1032,6 +1032,10 @@ class ApplicationStartupSmokeTest {
             // Frais SasPay compris dans le total annoncé, jamais dans le montant envoyé à SasPay.
             var announced = objectMapper.readTree(quote.getBody());
             int facture = announced.path("montantFacture").asInt();
+            // Part plateforme fixe : 150 F CFA par demande, quel que soit le prix.
+            assertThat(announced.path("montantFraisPlateforme").asInt()).isEqualTo(150);
+            assertThat(objectMapper.readTree(restTemplate.getForEntity("/paiements/frais?montant=90000", String.class)
+                    .getBody()).get(1).path("montantFraisPlateforme").asInt()).isEqualTo(150);
             int sousTotal = facture + announced.path("montantFraisPlateforme").asInt();
             int frais = (int) Math.ceil(sousTotal * 0.02);
             assertThat(announced.path("providerFeesPending").asBoolean()).isFalse();

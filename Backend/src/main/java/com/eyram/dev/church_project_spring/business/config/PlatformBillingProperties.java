@@ -12,13 +12,13 @@ import java.math.BigDecimal;
 public class PlatformBillingProperties {
 
     /**
-     * Commission plateforme (développeur), payée en plus par le fidèle.
-     * Ex. 5.00 = 5 % du prix de la messe.
+     * Part plateforme proportionnelle au prix de la messe, payée en plus par le fidèle.
+     * Ex. 5.00 = 5 % ; 0 = aucune.
      */
-    private BigDecimal commissionPercent = new BigDecimal("5.00");
+    private BigDecimal commissionPercent = BigDecimal.ZERO;
 
-    /** Commission fixe additionnelle (XOF). */
-    private int commissionFixedXof = 0;
+    /** Part plateforme fixe (XOF), une fois par demande payée en ligne, quel que soit le nombre de messes. */
+    private int commissionFixedXof = 150;
 
     /**
      * Tolérance après l'échéance : la paroisse reste opérationnelle mais son

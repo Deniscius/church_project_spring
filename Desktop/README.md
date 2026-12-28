@@ -39,9 +39,9 @@ n'est nécessaire dans le desktop.
 
 ## Présentation et résolutions
 
-L'application s'ouvre sur un tableau de bord après connexion. Le menu latéral
+L'application s'ouvre sur la page **Aujourd’hui** après connexion. Le menu latéral
 permet d'accéder à la saisie, aux demandes et à l'activité sans perdre les champs
-en cours. Il se réduit à des icônes sur les petites largeurs. Les cartes, les
+en cours. Les cartes, les
 barres d'actions et les tableaux s'adaptent à la place disponible.
 
 Les vues sont vérifiées de 900 × 600 à 1920 × 1080 unités JavaFX. Voir
@@ -120,7 +120,7 @@ remplir les coordonnées ainsi que l'intention. Pour un forfait multi-célébrat
 ajouter les dates supplémentaires avec le calendrier ; le nombre total doit
 correspondre au forfait. Une date peut être retirée depuis la liste. Par défaut, un même horaire
 ou une même heure personnalisée est utilisé pour ces dates. Le bouton
-**Choisir l’horaire de chaque date** permet de choisir des créneaux distincts. Le serveur revalide
+**Choisir l’heure de chaque messe** permet de choisir des créneaux distincts. Le serveur revalide
 les jours, délais, tarifs et disponibilités à l'envoi.
 
 Sauvegarder crée un brouillon chiffré, même si des champs ne sont pas encore
@@ -129,20 +129,20 @@ Un changement de paroisse, une déconnexion, un nouveau formulaire ou une fermet
 normale propose de conserver, abandonner ou annuler la saisie non enregistrée.
 Une fermeture est différée si une opération est en cours.
 
-Dans **Mon activité**,
-sélectionner ce brouillon et cliquer **Transmettre la demande**. Une opération en
+Dans **Brouillons et envois**,
+sélectionner ce brouillon et cliquer **Continuer la saisie**, puis l'enregistrer. Une opération en
 attente peut revenir au brouillon tant qu'aucune tentative d'envoi n'a commencé
-(bouton **Revenir au brouillon**). Après une tentative, elle reste immuable pour
+(bouton **Remettre en brouillon**). Après une tentative, elle reste immuable pour
 préserver sa protection contre les doublons. Les encaissements ne peuvent pas
 être remis en brouillon de cette façon.
 
-**Transmettre les opérations** envoie la file ; en ligne, le mode
+**Réessayer l’envoi** relance la file ; en ligne, le mode
 automatique le fait également toutes les 60 secondes, avec temporisation
 progressive après les erreurs réseau. La file garde le même UUID après une
 coupure ou un redémarrage. L'identifiant est dédupliqué transactionnellement
 par le serveur pour ce compte.
 
-Un rejet métier reste visible avec sa cause. **Modifier le brouillon** un rejet
+Un rejet métier reste visible avec sa cause. **Continuer la saisie** après un rejet
 de demande prépare un nouveau brouillon et un nouvel identifiant ; archiver le
 rejet initial si nécessaire. Une correction enregistrée conserve l'ancien rejet
 avec l'état **Remplacée** et ne peut pas être créée deux fois depuis ce rejet.
@@ -166,8 +166,8 @@ sur le serveur. Elle ne modifie pas les brouillons ni la file locale.
 
 ## Modifier les demandes serveur
 
-Dans **Demandes et paiements**, sélectionner une demande puis utiliser
-**Corriger l'intention**, **Valider ou rejeter** ou **Supprimer la demande**,
+Dans **Demandes**, sélectionner une demande puis utiliser
+**Corriger l’intention**, **Accepter ou refuser** ou **Supprimer la demande**,
 selon les permissions du compte. Ces opérations peuvent être mises en attente
 hors ligne. Elles portent la version serveur consultée ; si le web ou un autre
 poste modifie la demande entre-temps, le serveur rejette la commande et conserve
@@ -183,10 +183,10 @@ locale qu'après confirmation serveur et actualisation de la liste.
   Le serveur refuse un montant changé, un paiement déjà effectué ou des droits
   insuffisants. Deux postes ne peuvent pas confirmer deux fois la même commande.
 - **Paiement en ligne** : le desktop demande une URL au backend puis ouvre le
-  navigateur pour SasPay. Cliquer **Vérifier le règlement** après le parcours.
+  navigateur pour SasPay. Cliquer **Vérifier le paiement** après le parcours.
   Internet et la configuration SasPay serveur sont nécessaires ; aucune
   confirmation électronique n'est inventée hors ligne.
-- **Reçus** : sélectionner une demande puis **Imprimer / exporter le reçu**.
+- **Reçus** : sélectionner une demande puis **Imprimer le reçu**.
   Le modèle reprend le web : ORIGINAL et DUPLICATA sur une feuille A4, identité
   et logo paroissiaux, code, montant, intention, célébrations et paiement.
   Le PDF est disponible immédiatement sans dépendre d’un téléchargement préalable.

@@ -1,7 +1,7 @@
 # Vérification des parcours desktop
 
-Périmètre : les parcours métier du desktop. La gestion des comptes et des rôles
-reste dans les services existants ; elle n'est pas ajoutée à l'application.
+Périmètre : saisie, encaissement et reprise hors connexion. Les réglages et
+l'équipe sont décrits dans [la comparaison avec le web](DESKTOP_PARITE_WEB.md).
 
 ## Comportements vérifiés
 

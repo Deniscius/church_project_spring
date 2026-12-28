@@ -16,7 +16,7 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 
 **Suivre** (`/suivi`) : par code **ou** par téléphone. Beaucoup auront perdu le code : le téléphone n'est pas un second choix. Le résultat répond d'abord à « Où en est ma demande ? » et « Que dois-je faire ? », puis donne le détail.
 
-**Payer** (`/paiement`) : TMoney, Flooz ou carte, sur la page SasPay. Le comptant se choisit au dépôt et se règle à la paroisse ; il n'est pas proposé en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
+**Payer** (`/paiement`) : TMoney, Flooz ou carte, sur la page SasPay. Les espèces ne sont pas proposées en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
 
 **À chaque étape**, un recours visible : appeler ou voir la paroisse, si ses coordonnées sont disponibles.
 

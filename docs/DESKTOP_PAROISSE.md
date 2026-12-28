@@ -15,7 +15,7 @@ locales en attente sont appliquées après confirmation par l'API.
 
 ## Comptes et RBAC
 
-Les comptes sont créés et administrés sur le web. Pour chaque compte local à une
+Les comptes se créent sur le web ou dans Réglages → Équipe, avec Internet. Pour chaque compte local à une
 paroisse, l'administrateur configure le rôle applicatif, son activation et son
 accès à la paroisse. Le backend impose une seule paroisse active aux comptes
 locaux. Les comptes plateforme restent régis par les règles existantes.
@@ -35,9 +35,11 @@ partir des seuls noms de fonctions paroissiales.
 | Téléchargement de reçus | `invoice:read` ou `receipt:manage` |
 
 Les actions non autorisées sont masquées ou désactivées. L'API demeure l'autorité
-finale pour chaque mutation et vérifie à nouveau les droits. Le desktop couvre
-les demandes, paiements et reçus ; les écrans de gestion des comptes, abonnements
-et référentiels complets du web restent sur le web.
+finale pour chaque mutation et vérifie à nouveau les droits. Le desktop reprend
+les menus de l'espace paroisse, réglages et équipe compris : voir
+[la comparaison avec le web](DESKTOP_PARITE_WEB.md). Les abonnements et la
+plateforme restent sur le web, comme la validation des quêtes et la publication
+des équipes liturgiques.
 
 ## Activation du poste et déploiement
 

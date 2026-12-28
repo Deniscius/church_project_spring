@@ -11,7 +11,7 @@ Vouvoiement partout. Phrases courtes, voix active, un mot par notion. Écrire co
 | code OTP | « code à 6 chiffres reçu par e-mail » |
 | tenant | paroisse |
 | SaaS, plan SaaS, pipeline | abonnement, formule, étapes d'inscription |
-| Dashboard | Tableau de bord |
+| Dashboard, tableau de bord | Aujourd’hui |
 | Liste paginée des demandes | (supprimer) |
 | Mode de paiement, sans contexte | « Comment voulez-vous payer ? » |
 | Total débité, frais SasPay compris | « Total à payer », ou « … F CFA, frais compris » |

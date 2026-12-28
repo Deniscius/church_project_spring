@@ -1,6 +1,6 @@
 # Composants et styles à réutiliser
 
-Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ; `public.css` la complète pour les pages publiques, sous `html[data-site="public"]` ; `index.css` et `App.css` sont des restes du modèle Vite). Avant de créer un composant, chercher s'il existe.
+Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ; `public.css` la complète pour les pages publiques, sous `html[data-site="public"]`, `admin.css` pour l'espace connecté, `auth.css` pour la connexion ; les couleurs sont communes et ne se définissent que dans `global.css` ; `index.css` et `App.css` sont des restes du modèle Vite). Avant de créer un composant, chercher s'il existe.
 
 | Besoin | Utiliser | À savoir |
 |---|---|---|
@@ -33,7 +33,7 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ;
 - `--accent` (or) sur fond clair est sous 4,5:1 : décor ou grand texte seulement.
 - L'admin est réduit de 5 % (`--scale`), et ses champs mesurent 14 px : les remonter à 16 px sur mobile.
 - Points de rupture courants : 640, 900 et 960 px. En réutiliser un plutôt que d'en créer.
-- Les listes de menu sont dans `components/admin/Sidebar.jsx`, filtrées par permission. Masquer un écran ne remplace pas le contrôle du backend.
+- Les listes de menu sont dans `components/admin/adminNav.js`, filtrées par permission. Masquer un écran ne remplace pas le contrôle du backend.
 
 ## Avant de finir
 - [ ] Vu à 360 px, 320 px et 1280 px, en clair et en sombre

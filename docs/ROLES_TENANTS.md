@@ -22,7 +22,7 @@ Le Super Admin **n’est pas** l’opérateur quotidien d’une paroisse. L’é
 
 Quand un souci l’exige (données bloquées, accès, config, paiement, etc.) :
 
-1. Depuis **Paroisses** → **Intervenir**, ou via le sélecteur / recherche du topbar.
+1. Depuis **Paroisses** → **Intervenir**, ou via la liste « Aider une paroisse » en haut du menu.
 2. Un bandeau **Intervention** rappelle le contexte.
 3. Un menu **Contrôle** expose les outils de diagnostic / correction (pas la feuille d’intentions ni le quotidien pastoral).
 4. **Quitter** ramène à la plateforme.

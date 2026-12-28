@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppCard from '../../../components/ui/AppCard';
@@ -12,7 +12,9 @@ import AppSelect from '../../../components/ui/AppSelect';
 import { useTenant } from '../../../hooks/useTenant';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { PERMISSIONS } from '../../../constants/roles';
-import { ROUTES } from '../../../constants/routes';
+import { ROUTES, routePath } from '../../../constants/routes';
+import { addDays } from '../../../utils/celebrationSlots';
+import { formatJour, majuscule } from '../../../utils/formatDate';
 import { formatParishTimeInUserZone } from '../../../utils/formatTime';
 import { isCelebrationSlotAvailable } from '../../../utils/schedulingUtils';
 import { dashboardService } from '../../../services/dashboard.service';
@@ -25,7 +27,7 @@ import { qk } from '../../../hooks/queries/usePublicReferentiel';
 import {
   useInvalidateParishCelebrations,
   useParishCelebrationsForDay,
-} from '../../../hooks/queries/useParishUpcomingCelebrations';
+} from '../../../hooks/queries/useParishCelebrations';
 
 const PROGRAMME_MODE_LABELS = {
   HEBDOMADAIRE: 'Programme hebdomadaire par défaut',
@@ -67,6 +69,7 @@ function draftFromSchedule(daySchedule) {
 
 export default function DailyProgrammePage() {
   const { date } = useParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { activeParish } = useTenant();
   const { has } = usePermissions();
@@ -265,16 +268,25 @@ export default function DailyProgrammePage() {
   return (
     <div className="stack">
       <PageHeader
-        title={`Programmations du ${longDate(date)}`}
-        subtitle={isPastDay
-          ? 'Historique de la journée — les célébrations passées sont conservées en lecture seule.'
-          : 'Pilotez les intentions enregistrées et le programme disponible pour cette date.'}
-        actions={(
-          <Link className="btn btn-secondary" to={ROUTES.DASHBOARD}>
-            Retour au tableau de bord
-          </Link>
-        )}
+        title={majuscule(formatJour(date))}
+        subtitle={isPastDay ? 'Journée passée : consultation seule.' : null}
+        backTo={ROUTES.DASHBOARD}
+        backLabel="Aujourd’hui"
       />
+
+      <nav className="day-nav" aria-label="Changer de jour">
+        <Link className="btn btn-secondary" to={routePath(ROUTES.DAILY_PROGRAMME, { date: addDays(date, -1) })}>Veille</Link>
+        <input
+          type="date"
+          className="input"
+          aria-label="Aller à une date"
+          value={date}
+          onChange={(event) => {
+            if (event.target.value) navigate(routePath(ROUTES.DAILY_PROGRAMME, { date: event.target.value }));
+          }}
+        />
+        <Link className="btn btn-secondary" to={routePath(ROUTES.DAILY_PROGRAMME, { date: addDays(date, 1) })}>Lendemain</Link>
+      </nav>
 
       {queryError ? (
         <div className="alert-danger" role="alert">
@@ -330,7 +342,7 @@ export default function DailyProgrammePage() {
                     <td data-label="Intention">{item.intention || '—'}</td>
                     <td data-label="Fidèle">{item.fidele || '—'}</td>
                     <td data-label="Statuts">
-                      <div className="dashboard-upcoming-statuses">
+                      <div className="badge-row">
                         <AppBadge value={item.statutDemande} />
                         <AppBadge value={item.statutPaiement} label={paymentStatusLabel(item.statutPaiement)} />
                         {item.celebre ? <span className="badge badge-success">Célébrée</span> : null}

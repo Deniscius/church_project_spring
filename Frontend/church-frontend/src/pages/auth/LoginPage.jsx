@@ -4,7 +4,6 @@ import AppInput from '../../components/ui/AppInput';
 import AppButton from '../../components/ui/AppButton';
 import FormError from '../../components/ui/FormError';
 import { useAuth } from '../../hooks/useAuth';
-import { useToast } from '../../contexts/toast.context';
 import { useScrollToError } from '../../hooks/useScrollToError';
 import {
   normalizeFormErrors,
@@ -14,7 +13,6 @@ import {
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const toast = useToast();
   const { loginMultiTenant } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -34,13 +32,11 @@ export default function LoginPage() {
     if (!cleanUser || !cleanPass) {
       const msg = 'Identifiant et mot de passe sont obligatoires.';
       setError(msg);
-      toast.error(msg);
       return;
     }
     setLoading(true);
     try {
       const { user } = await loginMultiTenant({ username: cleanUser, password: cleanPass });
-      toast.success('Connexion réussie.');
       let home = '/admin/dashboard';
       if (user?.isGlobal === true && user?.role === 'COMPTABLE') {
         home = '/admin/inscriptions-paroisse';
@@ -57,7 +53,6 @@ export default function LoginPage() {
     } catch (err) {
       const messages = normalizeFormErrors(err);
       setError(messages.join(' ; '));
-      toast.error(messages.length === 1 ? messages[0] : `${messages.length} erreurs`);
     } finally {
       setLoading(false);
     }
@@ -66,9 +61,7 @@ export default function LoginPage() {
   return (
     <form className="auth-form" onSubmit={handleSubmit} noValidate>
       <header className="auth-form-header">
-        <p className="auth-form-kicker">Espace paroisse</p>
-        <h1>Connexion</h1>
-        <p>Accédez à la gestion des demandes, horaires et finances.</p>
+        <h1>Espace paroisse</h1>
       </header>
 
       {resetOk ? (
@@ -79,7 +72,7 @@ export default function LoginPage() {
 
       {sessionExpired ? (
         <p className="auth-form-info" role="status">
-          Votre session a expiré. Reconnectez-vous pour reprendre votre activité.
+          Vous êtes resté longtemps sans activité. Reconnectez-vous pour continuer.
         </p>
       ) : null}
 
@@ -97,7 +90,6 @@ export default function LoginPage() {
           value={username}
           onChange={(e) => setUsername(sanitizeAuthUsernameInput(e.target.value))}
           onBlur={() => setUsername((v) => sanitizeAuthUsernameInput(v))}
-          placeholder="ex. admin.saint-joseph"
           required
           disabled={loading}
           aria-invalid={error ? true : undefined}
@@ -116,7 +108,6 @@ export default function LoginPage() {
             maxLength={200}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Votre mot de passe"
             required
             disabled={loading}
             aria-invalid={error ? true : undefined}
@@ -132,22 +123,19 @@ export default function LoginPage() {
             {showPassword ? 'Masquer' : 'Voir'}
           </button>
         </div>
-        <div className="auth-field-meta">
-          <Link to="/admin/forgot-password" className="auth-text-link">
-            Mot de passe oublié ?
-          </Link>
-        </div>
       </div>
 
       <AppButton type="submit" className="auth-submit" disabled={loading} loading={loading}>
         {loading ? 'Connexion…' : 'Se connecter'}
       </AppButton>
 
-      <nav className="auth-form-links" aria-label="Autres actions">
-        <Link to="/">Accueil public</Link>
-        <span className="auth-form-links-sep" aria-hidden="true" />
-        <Link to="/inscription-paroisse">Inscrire une paroisse</Link>
-      </nav>
+      <p className="auth-form-links">
+        <Link to="/admin/forgot-password">Mot de passe oublié ?</Link>
+      </p>
+      <p className="auth-form-note">
+        Pas encore d’accès ? Demandez-le au responsable de votre paroisse,
+        ou <Link to="/inscription-paroisse">inscrivez votre paroisse</Link>.
+      </p>
     </form>
   );
 }

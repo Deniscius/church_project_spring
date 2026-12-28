@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppTable from '../../../components/ui/AppTable';
 import AppBadge from '../../../components/ui/AppBadge';
@@ -59,8 +59,10 @@ export default function RequestsPage() {
   const canDelete = has(PERMISSIONS.DEMAND_DELETE);
 
   const [page, setPage] = useState(0);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Terme saisi sur l’accueil : transmis hors de l’adresse, car ce peut être un code de suivi.
+  const initialSearch = useLocation().state?.search || '';
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [listScope, setListScope] = useState(canAudit ? 'ALL' : 'ACTIVE');
   const [deletedRows, setDeletedRows] = useState([]);
   const [deletedLoading, setDeletedLoading] = useState(false);

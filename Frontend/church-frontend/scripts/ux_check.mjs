@@ -55,6 +55,10 @@ const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétai
 function mock(path, authed) {
   if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
+  if (path.includes('/programme')) return [{ date: day, creneaux: horaires.slice(0, 2) }];
+  if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
+  if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
   if (path.includes('/horaires')) return horaires;
   if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];
   if (path.includes('/type-demandes')) return [type];
@@ -92,6 +96,8 @@ const SCREENS = [
   ['plan-du-site', '/plan-du-site'],
   ['connexion', '/admin/login'],
   ['admin-tableau-de-bord', '/admin/dashboard', true],
+  ['admin-menu', '/admin/dashboard', true, null, async (page) => { const menu = page.locator('.mobile-tabs button'); if (await menu.isVisible()) await menu.click(); }],
+  ['admin-jour', '/admin/programmations/2030-01-06', true],
   ['admin-demandes', '/admin/demandes', true],
   ['admin-demande-nouvelle', '/admin/demandes/nouvelle', true],
   ['admin-demande-detail', '/admin/demandes/d1', true],

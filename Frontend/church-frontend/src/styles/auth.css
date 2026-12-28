@@ -1,0 +1,35 @@
+/* Connexion et mots de passe : une seule carte, au centre. */
+.auth-shell { display: grid; min-height: 100dvh; place-items: center; background: var(--tint); padding: 24px 16px; font-size: 1.0625rem; line-height: 1.45; }
+.auth-card { width: 100%; max-width: 440px; border-radius: 12px; background: var(--bg); padding: 32px; }
+.auth-logo { display: block; width: fit-content; margin: 0 auto 14px; }
+.auth-form { display: grid; gap: 18px; }
+.auth-form-header { text-align: center; }
+.auth-form-header h1 { margin: 0; font-size: 1.875rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.15; }
+.auth-form p { margin: 0; }
+.auth-form-header p { margin-top: 8px; color: var(--muted); }
+
+.auth-form .form-field { display: grid; gap: 6px; }
+.auth-form .form-field > label { font-size: 1.0625rem; font-weight: 700; }
+.auth-form .input { min-height: 54px; border: 1.5px solid var(--field); font-size: 1.125rem; }
+.auth-form .input:focus { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: -1px; box-shadow: none; }
+.auth-form [aria-invalid="true"] { border-color: var(--danger); }
+.auth-password-field { position: relative; }
+.auth-password-input { padding-right: 6rem; }
+.auth-password-toggle { position: absolute; inset: 0 4px 0 auto; min-width: 44px; border: 0; background: none; padding: 0 12px; color: var(--primary); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.auth-form .auth-submit { width: 100%; min-height: 56px; margin-top: 6px; font-size: 1.125rem; font-weight: 700; }
+
+.auth-form-error, .auth-form-success, .auth-form-info { border-radius: 10px; padding: 12px 14px; }
+.auth-form-error { background: var(--danger-light); color: var(--danger); }
+.auth-form-success { background: var(--success-light); color: var(--success); }
+.auth-form-info { background: var(--primary-light); }
+
+.auth-form-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
+.auth-form-links > span { display: none; }
+.auth-form-links a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.auth-form-note { border-top: 1px solid var(--border); padding-top: 16px; color: var(--muted); font-size: 1rem; text-align: center; }
+.auth-form-note a { display: inline-block; padding-block: 11px; margin-block: -8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 480px) {
+  .auth-shell { background: var(--bg); place-items: start center; }
+  .auth-card { padding: 8px 4px 32px; }
+}

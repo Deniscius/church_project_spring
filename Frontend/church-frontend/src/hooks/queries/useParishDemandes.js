@@ -11,7 +11,6 @@ export const parishDemandeKeys = {
     includeDeleted ? 'with-deleted' : 'active',
     search || 'no-search',
   ],
-  unpaid: (parishId, page, size) => [...parishDemandeKeys.all(parishId), 'unpaid', page, size],
   stats: (parishId) => [...parishDemandeKeys.all(parishId), 'stats'],
 };
 
@@ -86,15 +85,6 @@ export function useParishDemandesAll(parishId, { enabled = true, includeDeleted 
   });
 }
 
-export function useParishUnpaidApproaching(parishId, page = 0, size = 10) {
-  return useQuery({
-    queryKey: parishDemandeKeys.unpaid(parishId, page, size),
-    queryFn: ({ signal }) => requestService.getUnpaidApproaching(parishId, { page, size, signal }),
-    enabled: Boolean(parishId),
-    staleTime: 20_000,
-  });
-}
-
 export function useParishDemandeStats(parishId) {
   return useQuery({
     queryKey: parishDemandeKeys.stats(parishId),
@@ -102,6 +92,12 @@ export function useParishDemandeStats(parishId) {
     enabled: Boolean(parishId),
     staleTime: 2 * 60_000,
   });
+}
+
+/** Demandes qui attendent la paroisse : une réponse, ou un encaissement avant la messe. */
+export function countToHandle(stats) {
+  const waitingInBoth = (stats?.impayeesProches || []).filter((item) => item.statutDemande === 'EN_ATTENTE').length;
+  return (stats?.enAttente ?? 0) + (stats?.impayeesProchesCelebration ?? 0) - waitingInBoth;
 }
 
 export function useInvalidateParishDemandes() {

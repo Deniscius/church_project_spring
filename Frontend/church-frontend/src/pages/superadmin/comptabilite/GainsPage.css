@@ -18,9 +18,9 @@
 .gains-lines strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 760px) {
-  .gains-month { display: grid; grid-template-columns: 1fr 1fr; }
+  .gains-month { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gains-month strong { grid-column: 1 / -1; grid-row: 1; }
-  .gains-month .btn { width: 100%; }
+  .gains-month .btn { width: 100%; padding-inline: 8px; }
   .gains-totals { grid-template-columns: 1fr 1fr; }
   .gains-main { grid-column: 1 / -1; }
   .gains-columns { grid-template-columns: minmax(0, 1fr); }

@@ -1,44 +1,7 @@
-/* Pages publiques : couleurs du logo, adoucies, une colonne, grands caractères.
-   Les jetons sont posés sur <html> pour couvrir aussi les fenêtres (AppDialog, listes). */
+/* Pages publiques : une colonne, grands caractères. Couleurs : global.css, communes à tout le site.
+   Les réglages sont posés sur <html> pour couvrir aussi les fenêtres (AppDialog, listes). */
 
-html[data-site="public"] {
-  --scale: 1;
-  --bg: #ffffff;
-  --bg-atmosphere: #ffffff;
-  --surface: #ffffff;
-  --surface-alt: #f3f6fb;
-  --text: #22304a;
-  --muted: #596579;
-  --primary: #34527d;
-  --primary-hover: #28436a;
-  --primary-light: #edf1f6;
-  --on-primary: #ffffff;
-  --border: #d9e0ea;
-  --control-h: 3.25rem;
-  --shadow-sm: none;
-  --shadow: none;
-  --logo-walls: #34527d;
-  --field: #78869e;
-  --tint: #f1f4f8;
-  --gold-line: #c6a665;
-}
-
-html[data-site="public"][data-theme="dark"] {
-  --bg: #0d1626;
-  --bg-atmosphere: #0d1626;
-  --surface: #0d1626;
-  --surface-alt: #18243a;
-  --text: #eef3fb;
-  --muted: #a9b7ce;
-  --primary: #a9c0e0;
-  --primary-hover: #c3d8f7;
-  --primary-light: #1d2f4e;
-  --on-primary: #0d1626;
-  --border: #2b3b56;
-  --logo-walls: #dbe4f1;
-  --tint: #152136;
-  --field: #7f90ad;
-}
+html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 
 .site {
   display: flex;

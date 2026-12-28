@@ -45,7 +45,6 @@ export default function ForgotPasswordPage() {
   return (
     <form className="auth-form" onSubmit={handleSubmit} noValidate>
       <header className="auth-form-header">
-        <p className="auth-form-kicker">Sécurité</p>
         <h1>Mot de passe oublié</h1>
         <p>
           Indiquez votre identifiant ou e-mail. Si un compte existe, un lien
@@ -68,7 +67,6 @@ export default function ForgotPasswordPage() {
           value={usernameOrEmail}
           onChange={(e) => setUsernameOrEmail(sanitizeAuthUsernameInput(e.target.value))}
           onBlur={() => setUsernameOrEmail((v) => sanitizeAuthUsernameInput(v))}
-          placeholder="ex. jean.dupont"
           required
           disabled={loading}
           aria-invalid={error ? true : undefined}

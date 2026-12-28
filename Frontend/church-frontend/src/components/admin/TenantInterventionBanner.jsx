@@ -1,8 +1,7 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../hooks/useTenant';
-import { tenantStatusLabel } from '../../utils/statusMapper';
 import { ROUTES } from '../../constants/routes';
 
 /**
@@ -23,7 +22,6 @@ export default function TenantInterventionBanner() {
 
   const isComptable = user?.role === 'COMPTABLE';
   const exitTo = isComptable ? ROUTES.PLATFORM_DEMANDES : ROUTES.PARISHES;
-  const directoryLabel = isComptable ? 'Audit demandes' : 'Annuaire';
 
   const exit = () => {
     setActiveParish(null);
@@ -32,30 +30,11 @@ export default function TenantInterventionBanner() {
 
   return (
     <aside className="tenant-intervention-banner" role="status">
-      <div className="tenant-intervention-banner-main">
-        <span className="tenant-intervention-badge">Intervention</span>
-        <div>
-          <strong>{activeParish?.name}</strong>
-          <p>
-            {isComptable
-              ? 'Consultation par la plateforme'
-              : 'Assistance de la plateforme'}
-            {activeParish?.city ? ` · ${activeParish.city}` : ''}
-            {activeParish?.statutTenant
-              ? ` · ${tenantStatusLabel(activeParish.statutTenant)}`
-              : ''}
-            . Vos actions modifient cette paroisse : quittez l’intervention une fois le problème réglé.
-          </p>
-        </div>
+      <div>
+        <strong>Vous êtes dans l’espace de {activeParish?.name}</strong>
+        <p>Ce que vous faites ici modifie cette paroisse.</p>
       </div>
-      <div className="tenant-intervention-banner-actions">
-        <Link className="btn btn-secondary btn-sm" to={exitTo}>
-          {directoryLabel}
-        </Link>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={exit}>
-          Quitter l’intervention
-        </button>
-      </div>
+      <button type="button" className="btn btn-secondary" onClick={exit}>Quitter cette paroisse</button>
     </aside>
   );
 }

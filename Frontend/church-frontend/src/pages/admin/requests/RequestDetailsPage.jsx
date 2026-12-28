@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParishRevision } from '../../../hooks/useParishRevision';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import PageHeader from '../../../components/ui/PageHeader';
 import AppCard from '../../../components/ui/AppCard';
 import AppBadge from '../../../components/ui/AppBadge';
@@ -20,12 +20,13 @@ import ReceiptPreviewButton from '../../../components/ui/ReceiptPreviewButton';
 
 export default function RequestDetailsPage() {
   const { id } = useParams();
+  const { state: arrival } = useLocation();
   const revision = useParishRevision();
   const { has } = usePermissions();
   const [request, setRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [info, setInfo] = useState(null);
+  const [info, setInfo] = useState(arrival?.info || null);
   const [validating, setValidating] = useState(false);
   const [editingIntention, setEditingIntention] = useState(false);
   const [intentionDraft, setIntentionDraft] = useState('');

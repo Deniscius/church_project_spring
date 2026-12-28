@@ -39,7 +39,10 @@ export default function NewRequestPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { draft, dispatch, patch, reset } = usePublicDemandeDraft();
-  const [errors, setErrors] = useState([]);
+  // Un message d’erreur ne vaut que pour la saisie vérifiée : il disparaît dès qu’elle change.
+  const [checked, setChecked] = useState({ draft: null, errors: [] });
+  const errors = checked.draft === draft ? checked.errors : [];
+  const setErrors = (list) => setChecked({ draft, errors: list });
   const [confirmReset, setConfirmReset] = useState(false);
 
   // L’étape est dans l’adresse : le bouton retour du téléphone revient à la question d’avant.

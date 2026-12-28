@@ -200,7 +200,6 @@ export default function PublicPaymentPage() {
             <p>Vous aviez choisi de payer {formatCurrency(demande.montant)} en espèces au secrétariat. Vous pouvez aussi payer en ligne.</p>
           )}
           <PaymentChoice
-            onlineOnly
             disabled={Boolean(busy)}
             value={demande.typePaiementPublicId}
             onChange={changeMode}

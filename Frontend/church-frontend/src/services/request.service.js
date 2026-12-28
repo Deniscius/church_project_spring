@@ -126,6 +126,10 @@ export const requestService = {
       { auth: false }
     ),
 
+  /** Au secrétariat : seule voie pour une demande payée en espèces. */
+  createAtParish: (body) =>
+    apiClient('/demandes', { method: 'POST', body: JSON.stringify(body) }, { auth: true }),
+
   create: (payload) =>
     apiClient('/demandes', { method: 'POST', body: JSON.stringify(payload) }, { auth: false }),
 

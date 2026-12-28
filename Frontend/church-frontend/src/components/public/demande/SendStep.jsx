@@ -3,17 +3,14 @@ import AppInput from '../../ui/AppInput';
 import PhoneField from '../../ui/PhoneField';
 import PaymentChoice from '../PaymentChoice';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
-import { isOnlineMode, paymentModeLabel } from '../../../constants/paymentModes';
+import { paymentModeLabel } from '../../../constants/paymentModes';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { draftCelebration } from '../../../utils/celebrationText';
 import { DEFAULT_PHONE_COUNTRY_ISO } from '../../../utils/phone';
 import { DEFAULT_FIDELE_NAME, sanitizePersonNameInput } from '../../../utils/personName';
 
-function EmailField({ speciale, required }) {
+function EmailField({ speciale }) {
   const { draft, patch } = usePublicDemandeDraft();
-  let help = 'Pour recevoir aussi les nouvelles par e-mail.';
-  if (speciale) help = 'La paroisse vous répond à cette adresse.';
-  else if (required) help = 'La confirmation du paiement y est envoyée.';
   return (
     <div className="form-field">
       <label htmlFor="fd-email">E-mail</label>
@@ -22,12 +19,14 @@ function EmailField({ speciale, required }) {
         type="email"
         autoComplete="email"
         maxLength={150}
-        required={required}
+        required
         aria-describedby="fd-email-aide"
         value={draft.emailFidele}
         onChange={(event) => patch({ emailFidele: event.target.value })}
       />
-      <small id="fd-email-aide" className="muted">{help}</small>
+      <small id="fd-email-aide" className="muted">
+        {speciale ? 'La paroisse vous répond à cette adresse.' : 'La confirmation du paiement y est envoyée.'}
+      </small>
     </div>
   );
 }
@@ -36,8 +35,6 @@ function EmailField({ speciale, required }) {
 export default function SendStep({ onEdit, onReset }) {
   const { draft, dispatch, patch } = usePublicDemandeDraft();
   const speciale = draft.forfaitNature === 'SPECIALE';
-  const online = isOnlineMode(draft.typePaiementMode);
-  const needsEmail = speciale || online;
   const [more, setMore] = useState(Boolean(draft.nomFidele || draft.prenomFidele || draft.nomCoursier));
 
   return (
@@ -74,6 +71,7 @@ export default function SendStep({ onEdit, onReset }) {
             })}
           />
         </div>
+        <EmailField speciale={speciale} />
       </div>
 
       <PaymentChoice
@@ -87,14 +85,10 @@ export default function SendStep({ onEdit, onReset }) {
 
       <p className="muted" role="status">
         {speciale ? 'Vous ne payez rien aujourd’hui : la paroisse doit d’abord accepter cette messe.' : null}
-        {!speciale && online ? 'Des frais de paiement s’ajoutent. Ils s’affichent à l’écran suivant, avant de payer.' : null}
-        {!speciale && draft.typePaiementMode === 'ESPECES'
-          ? `Vous paierez ${formatCurrency(draft.forfaitMontant)} au secrétariat, avant la messe.`
-          : null}
+        {!speciale && draft.typePaiementMode ? 'Des frais de paiement s’ajoutent. Ils s’affichent à l’écran suivant, avant de payer.' : null}
       </p>
 
       <div className="step-fields">
-        {needsEmail ? <EmailField speciale={speciale} required /> : null}
         {more ? (
           <>
             <div className="form-field">
@@ -108,7 +102,6 @@ export default function SendStep({ onEdit, onReset }) {
               />
               <small id="fd-nom-aide" className="muted">Sans nom, la paroisse lira « {DEFAULT_FIDELE_NAME} ».</small>
             </div>
-            {needsEmail ? null : <EmailField />}
             <div className="form-field">
               <label htmlFor="fd-coursier">
                 Déposé par <span className="optional">(si ce n’est pas vous)</span>
@@ -122,7 +115,7 @@ export default function SendStep({ onEdit, onReset }) {
           </>
         ) : (
           <button type="button" className="text-button" onClick={() => setMore(true)}>
-            {needsEmail ? 'Ajouter mon nom' : 'Ajouter mon nom ou mon e-mail'}
+            Ajouter mon nom
           </button>
         )}
       </div>

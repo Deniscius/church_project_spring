@@ -23,6 +23,7 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 ## Paroisse (admin)
 
 Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au guichet, sortir la feuille d'intentions. Le tableau de bord mène directement à ces trois-là.
+- **Espèces : à la paroisse seulement.** Le fidèle vient au secrétariat, et c'est le secrétaire qui saisit sa demande (« Nouvelle demande », sur une page) puis encaisse. Le site public ne propose que le paiement en ligne, avec un e-mail que SasPay exige.
 - Une recherche unique (nom, téléphone, code) vaut mieux que quatre filtres ouverts : filtres repliés, avec leur nombre actif.
 - Menu long : regrouper par usage, sans changer les permissions. Exemple : *Au quotidien* (demandes, feuille d'intentions, planning), *Argent* (paiements, trésorerie, factures, quêtes), *Vie de la paroisse* (pastorale, chorales), *Réglages* (horaires, types, forfaits, reçu, équipe).
 - Sur mobile, une fiche montre d'abord qui, quand, payé ou non, puis l'action. Le reste s'ouvre à la demande.

@@ -5,13 +5,17 @@ import AppButton from '../../ui/AppButton';
 
 /**
  * Cadre d’une étape : retour, progression, une question, un bouton.
- * onBack absent : le retour ramène à l’accueil.
+ * onBack absent : le retour ramène à l’accueil, ou à backTo.
+ * place : remplace le numéro d’étape quand tout tient sur une page.
  */
 export default function StepFrame({
   step,
   total,
   title,
   onBack,
+  backTo = '/',
+  place = '',
+  wide = false,
   errors = [],
   note = null,
   actionLabel,
@@ -21,7 +25,7 @@ export default function StepFrame({
   children,
 }) {
   return (
-    <div className="step-page">
+    <div className={`step-page${wide ? ' step-page--wide' : ''}`}>
       <header className="step-top">
         <div className="step-width step-top-bar">
           {onBack ? (
@@ -30,15 +34,15 @@ export default function StepFrame({
               Retour
             </button>
           ) : (
-            <Link className="step-back" to="/">
+            <Link className="step-back" to={backTo}>
               <Chevron back />
               Retour
             </Link>
           )}
-          <span className="step-count">Étape {step} sur {total}</span>
+          <span className="step-count">{place || `Étape ${step} sur ${total}`}</span>
         </div>
         <div className="step-progress" aria-hidden="true">
-          <span style={{ width: `${(step / total) * 100}%` }} />
+          {place ? null : <span style={{ width: `${(step / total) * 100}%` }} />}
         </div>
       </header>
 

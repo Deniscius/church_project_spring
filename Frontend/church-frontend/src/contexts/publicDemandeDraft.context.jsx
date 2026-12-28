@@ -8,6 +8,7 @@ import {
   useReducer,
 } from 'react';
 import { toE164, DEFAULT_PHONE_COUNTRY_ISO, parseStoredPhone } from '../utils/phone';
+import { isOnlineMode } from '../constants/paymentModes';
 import { DRAFT_STORAGE_KEY } from '../utils/demandePrefill';
 import { forfaitFields, NO_CELEBRATION, typeFields } from '../utils/celebrationSlots';
 
@@ -55,9 +56,9 @@ const initialDraft = {
   prefillNatureHonoraire: '',
 };
 
-function loadDraftFromStorage() {
+function loadDraftFromStorage(persist) {
   try {
-    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    const raw = persist ? sessionStorage.getItem(DRAFT_STORAGE_KEY) : null;
     if (!raw) return { ...initialDraft };
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return { ...initialDraft };
@@ -70,8 +71,11 @@ function loadDraftFromStorage() {
           ? parsed.dateSchedules
           : {},
     };
-    // Brouillon d’avant : sans le mode, on ne sait pas s’il faut payer en ligne.
-    if (!merged.typePaiementMode) merged.typePaiementPublicId = '';
+    // Brouillon d’avant : seuls les moyens de paiement en ligne restent proposés.
+    if (!isOnlineMode(merged.typePaiementMode)) {
+      merged.typePaiementPublicId = '';
+      merged.typePaiementMode = '';
+    }
     if (merged.telNational) {
       const iso = merged.telCountryIso || DEFAULT_PHONE_COUNTRY_ISO;
       merged.telCountryIso = iso;
@@ -129,10 +133,12 @@ function draftReducer(state, action) {
 
 export const PublicDemandeDraftContext = createContext(null);
 
-export function PublicDemandeDraftProvider({ children }) {
-  const [draft, dispatch] = useReducer(draftReducer, undefined, loadDraftFromStorage);
+/** persist={false} : au secrétariat, rien ne reste sur l’ordinateur d’une personne à l’autre. */
+export function PublicDemandeDraftProvider({ children, persist = true }) {
+  const [draft, dispatch] = useReducer(draftReducer, persist, loadDraftFromStorage);
 
   useEffect(() => {
+    if (!persist) return undefined;
     const timer = window.setTimeout(() => {
       try {
         sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
@@ -141,7 +147,7 @@ export function PublicDemandeDraftProvider({ children }) {
       }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [draft]);
+  }, [draft, persist]);
 
   const patch = useCallback((payload) => {
     dispatch({ type: 'PATCH', payload });
@@ -149,13 +155,13 @@ export function PublicDemandeDraftProvider({ children }) {
 
   const reset = useCallback(() => {
     try {
-      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      if (persist) sessionStorage.removeItem(DRAFT_STORAGE_KEY);
       sessionStorage.removeItem('public_demande_draft_v1');
     } catch {
       /* */
     }
     dispatch({ type: 'RESET' });
-  }, []);
+  }, [persist]);
 
   const value = useMemo(
     () => ({

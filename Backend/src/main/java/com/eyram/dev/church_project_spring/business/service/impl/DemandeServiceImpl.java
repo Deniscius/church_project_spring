@@ -25,6 +25,7 @@ import com.eyram.dev.church_project_spring.business.config.DemandePaymentPropert
 import com.eyram.dev.church_project_spring.business.mappers.DemandeMapper;
 import com.eyram.dev.church_project_spring.business.repositories.*;
 import com.eyram.dev.church_project_spring.business.repositories.projection.DemandeParoisseStatsProjection;
+import com.eyram.dev.church_project_spring.business.security.Permission;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.DemandePaymentEligibilityService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
@@ -177,6 +178,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         TypePaiement typePaiement = typePaiementRepository.findByPublicIdAndStatusDelFalse(request.typePaiementPublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Type de paiement introuvable"));
+        requireCashAtParish(typePaiement, paroisse);
 
         String intention = IntentionTextUtils.requireValid(request.intention());
 
@@ -990,6 +992,24 @@ public class DemandeServiceImpl implements DemandeService {
         if (!active) {
             throw new BusinessRuleException(message);
         }
+    }
+
+    /**
+     * Espèces : reçues à la paroisse seulement. La demande est alors enregistrée
+     * par son secrétariat, jamais par le site public.
+     */
+    private void requireCashAtParish(TypePaiement typePaiement, Paroisse paroisse) {
+        if (typePaiement.getMode() != ModePaiement.ESPECES) {
+            return;
+        }
+        if (!tenantAccessService.isAuthenticated()
+                || !tenantAccessService.hasPermission(Permission.DEMAND_EDIT)) {
+            throw new BusinessRuleException(
+                    "Le paiement en espèces se fait à la paroisse, auprès du secrétariat. "
+                            + "Pour demander en ligne, choisissez TMoney, Flooz ou carte."
+            );
+        }
+        tenantAccessService.checkParoisseAccess(paroisse);
     }
 
     private void applyInitialStatuses(Demande demande, ForfaitTarif forfaitTarif) {

@@ -290,7 +290,7 @@ html[data-site="public"][data-theme="dark"] {
   cursor: pointer;
 }
 
-.step-count { color: var(--muted); }
+.step-count { min-width: 0; margin-left: 16px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .step-progress { height: 5px; background: var(--border); }
 .step-progress span { display: block; height: 100%; background: var(--gold-line); transition: width 200ms ease; }
 .step-body { flex: 1; padding-block: 28px 36px; }
@@ -529,3 +529,15 @@ html[data-site="public"][data-theme="dark"] {
 .onboard-shell .help-tip-trigger { width: 44px; height: 44px; margin: -10px -6px; border: 0; background: none; color: var(--primary); font-size: 1rem; }
 .onboard-shell .onboard-actions { justify-content: space-between; }
 .onboard-shell .plan-card, .onboard-shell .onboard-recap-card { border-radius: 10px; background: var(--bg); }
+
+/* ── Saisie au secrétariat : la personne à gauche, la messe à droite ── */
+.counter > * > * + * { margin-top: 26px; }
+.counter > * + * { margin-top: 26px; }
+@media (min-width: 900px) {
+  .step-page--wide .step-width { max-width: 1080px; }
+  .step-page--wide .step-action { width: auto; min-width: 280px; margin-left: auto; }
+  .step-page--wide .step-foot .step-width { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .step-page--wide .step-foot p { margin: 0; }
+  .counter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
+  .counter > * + *, .counter .step-day { margin-top: 0; }
+}

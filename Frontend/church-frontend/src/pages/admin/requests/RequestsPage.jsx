@@ -11,6 +11,7 @@ import { formatDateShort } from '../../../utils/formatDate';
 import { mapDemandeToRequestRow } from '../../../utils/apiMappers';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { PERMISSIONS } from '../../../constants/roles';
+import { ROUTES } from '../../../constants/routes';
 import { useParishRevision } from '../../../hooks/useParishRevision';
 import {
   useInvalidateParishDemandes,
@@ -186,6 +187,9 @@ export default function RequestsPage() {
             ? 'Demandes en cours et archivées de la paroisse.'
             : 'Retrouvez une demande par son code, le nom ou le téléphone.'
         }
+        actions={has(PERMISSIONS.DEMAND_EDIT) ? (
+          <Link className="btn btn-primary" to={ROUTES.REQUEST_CREATE}>Nouvelle demande</Link>
+        ) : null}
       />
       {error || deletedError ? (
         <p className="text-red-600">

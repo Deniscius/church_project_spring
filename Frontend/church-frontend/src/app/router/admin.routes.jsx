@@ -14,6 +14,7 @@ const CollectionsPage = lazy(() => import('../../pages/admin/treasury/Collection
 const DashboardPage = lazy(() => import('../../pages/admin/DashboardPage'));
 const DailyProgrammePage = lazy(() => import('../../pages/admin/celebrations/DailyProgrammePage'));
 const RequestsPage = lazy(() => import('../../pages/admin/requests/RequestsPage'));
+const CounterRequestPage = lazy(() => import('../../pages/admin/requests/CounterRequestPage'));
 const RequestDetailsPage = lazy(() => import('../../pages/admin/requests/RequestDetailsPage'));
 const EditRequestPage = lazy(() => import('../../pages/admin/requests/EditRequestPage'));
 const CelebrationSheetPage = lazy(() => import('../../pages/admin/celebrations/CelebrationSheetPage'));
@@ -57,6 +58,12 @@ export function AdminRoutes() {
         </Route>
       </Route>
       <Route element={<TenantGuard />}>
+        {/* Saisie au secrétariat : plein écran, sans menu, une personne attend. */}
+        <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DEMAND_EDIT]} />}>
+          <Route element={<LazyOutlet />}>
+            <Route path={ROUTES.REQUEST_CREATE} element={<CounterRequestPage />} />
+          </Route>
+        </Route>
         <Route element={<AdminLayout />}>
           <Route element={<LazyOutlet />}>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DASHBOARD_VIEW]} />}>

@@ -91,6 +91,7 @@ const SCREENS = [
   ['connexion', '/admin/login'],
   ['admin-tableau-de-bord', '/admin/dashboard', true],
   ['admin-demandes', '/admin/demandes', true],
+  ['admin-demande-nouvelle', '/admin/demandes/nouvelle', true],
   ['admin-demande-detail', '/admin/demandes/d1', true],
   ['admin-feuille-intentions', '/admin/feuille-intentions', true],
   ['admin-paiements', '/admin/paiements', true],

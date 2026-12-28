@@ -26,6 +26,7 @@ export const ROUTES = {
   DASHBOARD: '/admin/dashboard',
   DAILY_PROGRAMME: '/admin/programmations/:date',
   REQUESTS: '/admin/demandes',
+  REQUEST_CREATE: '/admin/demandes/nouvelle',
   REQUEST_DETAILS: '/admin/demandes/:id',
   REQUEST_EDIT: '/admin/demandes/:id/modifier',
   CELEBRATION_SHEET: '/admin/feuille-intentions',

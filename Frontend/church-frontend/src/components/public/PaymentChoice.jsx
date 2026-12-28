@@ -3,19 +3,19 @@ import LoadState from './LoadState';
 import { useTypePaiementsPublicQuery } from '../../hooks/queries/usePublicReferentiel';
 import { isOnlineMode, paymentModeLabel, sortPaymentTypes } from '../../constants/paymentModes';
 
-/** Choix du moyen de paiement. onlineOnly : page de paiement, sans les espèces. */
-export default function PaymentChoice({ value, onChange, onlineOnly = false, legend = 'Comment payer ?', disabled = false }) {
+/** Choix du moyen de paiement en ligne. Les espèces se paient à la paroisse. */
+export default function PaymentChoice({ value, onChange, legend = 'Comment payer ?', disabled = false }) {
   const { data, isLoading, isError, refetch } = useTypePaiementsPublicQuery();
   const types = useMemo(
-    () => sortPaymentTypes(data).filter((type) => !onlineOnly || isOnlineMode(type.mode)),
-    [data, onlineOnly]
+    () => sortPaymentTypes(data).filter((type) => isOnlineMode(type.mode)),
+    [data]
   );
 
   if (isLoading || isError) {
     return <LoadState loading={isLoading} what="les moyens de paiement" onRetry={refetch} />;
   }
   if (!types.length) {
-    return <p role="status">Aucun paiement en ligne n’est disponible pour le moment. Vous pouvez payer au secrétariat.</p>;
+    return <p role="status">Le paiement en ligne n’est pas disponible pour le moment. Réessayez plus tard, ou adressez-vous au secrétariat de la paroisse.</p>;
   }
 
   return (

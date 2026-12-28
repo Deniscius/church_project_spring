@@ -4,10 +4,8 @@ import ChurchArt from '../../components/public/ChurchArt';
 import CopyCode from '../../components/public/CopyCode';
 import AppButton from '../../components/ui/AppButton';
 import ReceiptPreviewButton from '../../components/ui/ReceiptPreviewButton';
-import { isOnlineMode } from '../../constants/paymentModes';
 import { requestService } from '../../services/request.service';
 import { celebrationsOf, demandeCelebration } from '../../utils/celebrationText';
-import { formatCurrency } from '../../utils/formatCurrency';
 import { goToPayment, goToTrackingResult } from '../../utils/sensitiveNav';
 import { readDemandeCreationResult } from '../../utils/publicDemandeValidation';
 
@@ -23,13 +21,7 @@ function outcome(demande) {
       next: 'Si elle accepte, vous pourrez payer depuis « Retrouver ma demande ».',
     };
   }
-  if (isOnlineMode(demande.modePaiement)) {
-    return { title: 'C’est noté. Il reste à payer.', pay: true };
-  }
-  return {
-    title: 'C’est noté. Il reste à payer au secrétariat.',
-    next: `Apportez ${formatCurrency(demande.montant)} et ce code avant la messe.`,
-  };
+  return { title: 'C’est noté. Il reste à payer.', pay: true };
 }
 
 export default function RequestConfirmationPage() {

@@ -6,7 +6,7 @@
 - Un **doyenné** regroupe plusieurs paroisses ; chaque paroisse appartient à un doyenné.
 - Chaque type de demande définit un délai minimum, en heures, avant la première célébration (24 h par défaut).
 - Le backend contrôle ensemble la date, l'heure et le fuseau `Africa/Lome` : une célébration passée ou trop proche est refusée.
-- Le paiement **au comptant** correspond au mode `ESPECES` et s'effectue dans la paroisse sélectionnée.
+- Le paiement **au comptant** correspond au mode `ESPECES` et s'effectue uniquement à la paroisse : le secrétariat enregistre la demande (`/admin/demandes/nouvelle` ou Desktop) et reçoit l'argent. Le site public ne propose que le paiement en ligne et l'API refuse `ESPECES` sans compte habilité.
 - Après le dépôt, le fidèle peut télécharger un reçu PDF via `GET /demandes/code/{codeSuivie}/recu.pdf`.
 
 ---

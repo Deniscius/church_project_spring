@@ -1,7 +1,8 @@
-import React, { useLayoutEffect } from 'react';
+import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import PublicHeader from '../components/public/PublicHeader';
 import PublicFooter from '../components/public/PublicFooter';
+import { usePublicSite } from '../hooks/usePublicSite';
 import '../styles/public.css';
 
 /** Pages sur fond teinté : l’accueil et la confirmation. */
@@ -13,11 +14,7 @@ export default function PublicLayout() {
   // La demande a son propre cadre : une question par écran, sans menu autour.
   const focused = pathname === '/demande';
 
-  // Posé sur la racine pour couvrir aussi les fenêtres, affichées hors de la page.
-  useLayoutEffect(() => {
-    document.documentElement.setAttribute('data-site', 'public');
-    return () => document.documentElement.removeAttribute('data-site');
-  }, []);
+  usePublicSite();
 
   return (
     <div className={`site${tinted ? ' site--tint' : ''}`}>

@@ -46,6 +46,7 @@ function FormuleList({ formules, current, onSelect }) {
   );
 }
 
+/** Sans onChangeParish, la paroisse est fixée d’avance (saisie au secrétariat). */
 export default function DayStep({ onChangeParish }) {
   const { draft, patch } = usePublicDemandeDraft();
   const horairesQuery = useHorairesByParishQuery(draft.paroissePublicId);
@@ -97,15 +98,17 @@ export default function DayStep({ onChangeParish }) {
 
   return (
     <>
-      <section>
-        <h2>Votre paroisse</h2>
-        <p className="choice-line">
-          <span>{draft.paroisseNom}</span>
-          <button type="button" className="text-button" onClick={onChangeParish} aria-label="Changer de paroisse">
-            Changer
-          </button>
-        </p>
-      </section>
+      {onChangeParish ? (
+        <section>
+          <h2>Votre paroisse</h2>
+          <p className="choice-line">
+            <span>{draft.paroisseNom}</span>
+            <button type="button" className="text-button" onClick={onChangeParish} aria-label="Changer de paroisse">
+              Changer
+            </button>
+          </p>
+        </section>
+      ) : null}
 
       {!ready || !formules.length ? (
         <>
@@ -116,7 +119,11 @@ export default function DayStep({ onChangeParish }) {
               onRetry={() => { refetch(); horairesQuery.refetch(); }}
             />
           ) : (
-            <p>Cette paroisse ne prend pas encore de demandes en ligne. Adressez-vous à son secrétariat.</p>
+            <p>
+              {onChangeParish
+                ? 'Cette paroisse ne prend pas encore de demandes en ligne. Adressez-vous à son secrétariat.'
+                : 'Aucun tarif n’est encore enregistré pour votre paroisse. Ajoutez-en un dans « Forfaits ».'}
+            </p>
           )}
         </>
       ) : null}

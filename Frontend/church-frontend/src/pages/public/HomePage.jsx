@@ -37,7 +37,7 @@ export default function HomePage() {
           <div className="home-title">
             <h1>Demandez une messe dans votre paroisse</h1>
             <p className="home-lead">
-              Écrivez votre intention, choisissez le jour, payez en ligne ou au secrétariat.
+              Écrivez votre intention, choisissez le jour, payez en ligne.
             </p>
           </div>
           <div className="home-action">

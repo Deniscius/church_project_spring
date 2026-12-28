@@ -8,7 +8,7 @@ import {
 } from '../../../utils/intentionText';
 
 /** L’intention, avec des débuts de phrase tant que rien n’est écrit. */
-export default function IntentionField({ invalid }) {
+export default function IntentionField({ invalid, label = 'Votre intention' }) {
   const { draft, patch } = usePublicDemandeDraft();
   const fieldRef = useRef(null);
   const remaining = INTENTION_MAX_LENGTH - String(draft.intention || '').length;
@@ -24,7 +24,7 @@ export default function IntentionField({ invalid }) {
 
   return (
     <section>
-      <h2><label htmlFor="fd-intention">Votre intention</label></h2>
+      <h2><label htmlFor="fd-intention">{label}</label></h2>
       <textarea
         ref={fieldRef}
         id="fd-intention"

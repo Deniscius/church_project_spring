@@ -509,6 +509,20 @@ class ApplicationStartupSmokeTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Espèces : refusées depuis le site public, réservées au secrétariat.
+        ResponseEntity<String> publicCash = restTemplate.postForEntity(
+                "/demandes",
+                new HttpEntity<>(payload, headers),
+                String.class
+        );
+        assertThat(publicCash.getStatusCode().is4xxClientError()).isTrue();
+        assertThat(publicCash.getBody()).contains("auprès du secrétariat");
+
+        Map<String, Object> cashPayload = new LinkedHashMap<>(payload);
+        cashPayload.put("telFidele", "+22890123458");
+        payload.put("typePaiementPublicId", typePaiementRepository
+                .findByModeAndStatusDelFalse(ModePaiement.FLOOZ).orElseThrow().getPublicId());
         ResponseEntity<String> creation = restTemplate.postForEntity(
                 "/demandes",
                 new HttpEntity<>(payload, headers),
@@ -566,6 +580,13 @@ class ApplicationStartupSmokeTest {
         cashHeaders.setContentType(MediaType.APPLICATION_JSON);
         String demandPublicId = created.path("publicId").asText();
         assertTenantObjectIsolation(parish, demandPublicId,cashHeaders);
+
+        ResponseEntity<String> counterCreation = restTemplate.postForEntity(
+                "/demandes",
+                new HttpEntity<>(cashPayload, cashHeaders),
+                String.class
+        );
+        assertThat(counterCreation.getStatusCode().value()).isEqualTo(201);
 
         assertThat(created.path("natureForfait").asText()).isEqualTo("NORMALE");
         assertThat(created.path("validationRequise").asBoolean()).isFalse();
@@ -636,6 +657,7 @@ class ApplicationStartupSmokeTest {
 
         // Desktop offline replay: create once even after repeated/concurrent submissions.
         payload.put("telFidele", "+22890123457");
+        payload.put("typePaiementPublicId", paymentType.getPublicId());
         String operationId = java.util.UUID.randomUUID().toString();
         Map<String, Object> operation =
                 Map.of("operationId", operationId, "kind", "CREATE_DEMANDE", "payload", payload);

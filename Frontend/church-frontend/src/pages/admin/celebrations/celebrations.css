@@ -1,5 +1,5 @@
 .masses { display: grid; gap: 32px; }
-.masses header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid var(--border); }
+.masses header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 .masses h2 { margin: 0; flex: 1; padding: 10px 0; }
 .masses h2 span { margin-left: 12px; color: var(--muted); font-size: 1.0625rem; font-weight: 400; }
 .masses[aria-busy="true"] { opacity: 0.6; }

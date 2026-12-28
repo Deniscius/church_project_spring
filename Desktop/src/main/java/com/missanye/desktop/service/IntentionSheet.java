@@ -37,7 +37,7 @@ public final class IntentionSheet {
     }
     public static byte[] render(JsonNode branding,JsonNode demands,JsonNode catalogue,LocalDate date,boolean includeUnpaid,List<LocalTime> selectedHours){
         byte[] logo=null;try{if(!branding.path("logoBase64").asText("").isBlank())logo=Base64.getDecoder().decode(branding.path("logoBase64").asText());}catch(Exception ignored){}
-        return CelebrationSheetPdf.render(new CelebrationSheetPdf.Branding(branding.path("nom").asText("Paroisse"),branding.path("email").asText(""),branding.path("telephone").asText(""),logo),date,includeUnpaid,selectedHours,groups(demands,catalogue,date,includeUnpaid,selectedHours));
+        return CelebrationSheetPdf.render(new CelebrationSheetPdf.Branding(branding.path("nom").asText("Paroisse"),branding.path("email").asText(""),branding.path("telephone").asText(""),logo),date,includeUnpaid,groups(demands,catalogue,date,includeUnpaid,selectedHours));
     }
     /** Heure prévue ce jour-là : celle de la date, sinon celle de la demande ou de l'horaire de la paroisse. */
     public static LocalTime time(JsonNode demand,JsonNode catalogue,LocalDate date){

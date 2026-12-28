@@ -106,6 +106,8 @@ export default function CelebrationSheetPage() {
   };
 
   const goTo = (iso) => setParams(iso === today ? {} : { date: iso }, { replace: true });
+  // La prochaine messe est celle qu’on vient le plus souvent imprimer.
+  const nextMass = masses.find((mass) => mass.heure && !isPast(date, mass.heure));
   const days = Array.from({ length: 4 }, (_, i) => addDays(today, i));
 
   return (
@@ -113,7 +115,7 @@ export default function CelebrationSheetPage() {
       <PageHeader
         title="Intentions à lire"
         subtitle={majuscule(formatJour(date))}
-        actions={masses.length ? <AppButton onClick={() => print()}>Imprimer la journée</AppButton> : null}
+        actions={masses.length > 1 ? <AppButton variant="secondary" onClick={() => print()}>Imprimer toutes les messes</AppButton> : null}
       />
       <div className="list-head day-tabs">
         <ViewTabs
@@ -157,8 +159,13 @@ export default function CelebrationSheetPage() {
                     Messe célébrée
                   </button>
                 ) : null}
-                {masses.length > 1 && mass.heure ? (
-                  <button type="button" className="text-action" onClick={() => print(mass.heure)}>Imprimer</button>
+                {mass.heure || masses.length === 1 ? (
+                  <AppButton
+                    variant={mass === nextMass ? 'primary' : 'secondary'}
+                    onClick={() => print(mass.heure)}
+                  >
+                    {mass.heure ? `Imprimer la messe de ${formatHeure(mass.heure)}` : 'Imprimer'}
+                  </AppButton>
                 ) : null}
               </header>
               <ul className="rows">

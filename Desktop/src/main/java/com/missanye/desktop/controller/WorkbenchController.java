@@ -671,15 +671,33 @@ public final class WorkbenchController implements AutoCloseable {
     }catch(Exception invalid){v.error(invalid.getMessage());}}
     private static String count(int number,String word){return number+" "+word+(number>1?"s":"");}
     private record SheetSelection(LocalDate date,boolean includeUnpaid,List<LocalTime> hours){}
+    /** Une messe à imprimer ; sans heure, toutes les messes du jour. */
+    private record SheetChoice(LocalTime time,String label){}
+    private static List<SheetChoice> sheetChoices(List<com.missanye.printing.CelebrationSheetPdf.Mass> groups){
+        var choices=new java.util.ArrayList<SheetChoice>();
+        for(var mass:groups)if(mass.time()!=null||groups.size()==1)choices.add(new SheetChoice(mass.time(),sheetName(mass)+" : "+count(mass.intentions().size(),"intention")));
+        if(groups.size()>1)choices.add(new SheetChoice(null,"Toutes les messes : une feuille pour chacune"));
+        return choices;
+    }
+    /** « Messe du matin (06 h 00) » se lit « 6 h, Messe du matin ». */
+    private static String sheetName(com.missanye.printing.CelebrationSheetPdf.Mass mass){
+        if(mass.time()==null)return "Heure à fixer";String name=mass.label().replaceFirst("\\s*\\(\\d{1,2} h \\d{2}\\)$","").replaceFirst("^Messe de \\d{1,2} h \\d{2}$","");
+        return ScreenFormats.hour(mass.time())+(name.isBlank()?"":", "+name);
+    }
+    /** La messe qui vient ; à défaut, la première de la liste. */
+    private static SheetChoice nextMass(List<SheetChoice> choices,LocalDate day){
+        var now=java.time.LocalDateTime.now(java.time.ZoneId.of("Africa/Lome"));
+        return choices.stream().filter(choice->choice.time()!=null&&day.atTime(choice.time()).isAfter(now)).findFirst().orElse(choices.isEmpty()?null:choices.get(0));
+    }
     private void printIntention(LocalDate day){try{
         requirePermission("demand:read");String parish=parish();var dialog=v.decorate(new Dialog<SheetSelection>());dialog.setTitle("Imprimer les intentions");dialog.setHeaderText("Imprimer les intentions");dialog.getDialogPane().setId("celebrationSheetDialog");
-        var date=new DatePicker(day==null?LocalDate.now(java.time.ZoneId.of("Africa/Lome")):day);var include=new CheckBox("Ajouter les demandes pas encore payées");var hours=new ListView<com.missanye.printing.CelebrationSheetPdf.Mass>();hours.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);hours.setPrefHeight(170);hours.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(com.missanye.printing.CelebrationSheetPdf.Mass mass,boolean empty){super.updateItem(mass,empty);setText(empty||mass==null?null:mass.label()+" : "+count(mass.intentions().size(),"intention"));}});
-        var summary=new Label();summary.setWrapText(true);var note=new Label("Sans choix, toutes les messes du jour sont imprimées. Ctrl+clic pour en choisir plusieurs.");note.setWrapText(true);note.getStyleClass().add("muted");
-        var print=new ButtonType("Préparer la feuille",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,print);
-        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());hours.getItems().setAll(groups);summary.setText(groups.isEmpty()?"Aucune intention à lire ce jour-là.":count(groups.stream().mapToInt(g->g.intentions().size()).sum(),"intention")+" en "+count(groups.size(),"messe"));dialog.getDialogPane().lookupButton(print).setDisable(groups.isEmpty());};
-        date.valueProperty().addListener((o,old,value)->refresh.run());include.selectedProperty().addListener((o,old,value)->refresh.run());dialog.getDialogPane().setContent(new javafx.scene.layout.VBox(12,heading("Quel jour ?"),date,include,heading("Quelles messes ?"),hours,note,summary));refresh.run();
-        dialog.setResultConverter(button->button==print?new SheetSelection(date.getValue(),include.isSelected(),hours.getSelectionModel().getSelectedItems().stream().map(com.missanye.printing.CelebrationSheetPdf.Mass::time).filter(java.util.Objects::nonNull).toList()):null);var selection=dialog.showAndWait();if(selection.isEmpty())return;var chosen=selection.get();
-        var chooser=new FileChooser();chooser.setTitle("Où garder la feuille d’intentions ?");chooser.setInitialFileName("feuille-intentions-"+chosen.date()+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
+        var date=new DatePicker(day==null?LocalDate.now(java.time.ZoneId.of("Africa/Lome")):day);var include=new CheckBox("Ajouter les demandes pas encore payées");
+        var masses=new ListView<SheetChoice>();masses.setId("sheetMasses");masses.setPrefHeight(150);masses.setPlaceholder(new Label("Aucune intention à lire ce jour-là."));masses.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(SheetChoice choice,boolean empty){super.updateItem(choice,empty);setText(empty||choice==null?null:choice.label());}});
+        var print=new ButtonType("Préparer la feuille",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,print);var ready=dialog.getDialogPane().lookupButton(print);ready.disableProperty().bind(masses.getSelectionModel().selectedItemProperty().isNull());
+        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());var choices=sheetChoices(groups);masses.getItems().setAll(choices);if(!choices.isEmpty())masses.getSelectionModel().select(nextMass(choices,date.getValue()));};
+        date.valueProperty().addListener((o,old,value)->refresh.run());include.selectedProperty().addListener((o,old,value)->refresh.run());var form=new javafx.scene.layout.VBox(12,heading("Quel jour ?"),date,include,heading("Quelle messe ?"),masses);form.setPadding(new javafx.geometry.Insets(0,0,20,0));dialog.getDialogPane().setContent(form);refresh.run();
+        dialog.setResultConverter(button->{var choice=masses.getSelectionModel().getSelectedItem();return button==print&&choice!=null?new SheetSelection(date.getValue(),include.isSelected(),choice.time()==null?List.of():List.of(choice.time())):null;});var selection=dialog.showAndWait();if(selection.isEmpty())return;var chosen=selection.get();
+        var chooser=new FileChooser();chooser.setTitle("Où garder la feuille d’intentions ?");chooser.setInitialFileName("feuille-intentions-"+chosen.date()+(chosen.hours().isEmpty()?"":"-"+chosen.hours().get(0).toString().replace(':','h'))+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
         run(()->{ReceiptExporter.write(target.toPath(),new LocalRequestService(store).celebrationSheet(parish,chosen.date(),chosen.includeUnpaid(),chosen.hours()));return true;},done->{if(host!=null)host.showDocument(target.toURI().toString());v.status.setText("La feuille est ouverte. Vous pouvez l’imprimer.");});
     }catch(Exception invalid){v.error(invalid.getMessage());}}
     private void receipt(){try{

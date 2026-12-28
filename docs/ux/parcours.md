@@ -7,7 +7,8 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 **Déposer** (`/demande`, `NewRequestPage`) : deux étapes. 1. Intention, paroisse et messe sur la même page → 2. Relecture, téléphone, e-mail et « Payer 2 204 F CFA » → la page SasPay s'ouvre directement. Huit touchers de l'accueil au paiement.
 - La paroisse de la dernière demande est reprise (`utils/lastParish.js`), avec « Changer » à côté ; s'il n'y en a qu'une, elle est choisie d'office. La liste s'ouvre sur place, la recherche n'apparaît qu'au-delà de quatre paroisses.
 - Les prochaines messes (trois jours et le dimanche suivant) se choisissent d'un seul toucher. « Autre jour » ouvre le calendrier.
-- Le numéro togolais propose T-Money ou Flooz (`networkOfPhone`) ; un choix fait à la main n'est jamais remplacé.
+- Le prix comprend les frais dès le choix de la messe (`usePricesWithFees`), une fois par jour ; « dès » quand il change avec le réseau. Si les frais sont inconnus, l'écran le dit. Au secrétariat, ce sont les tarifs de la paroisse.
+- Le numéro togolais propose T-Money ou Flooz (`networkOfPhone`) ; un choix fait à la main n'est jamais remplacé. Réseau reconnu : une ligne et « Changer » ; sinon, la liste s'ouvre.
 - L'étape est dans l'adresse (`?etape=2`) : le bouton retour du téléphone ramène à la question d'avant.
 - Seules les messes réellement possibles sont proposées (`utils/celebrationSlots.js`) : délai, jours autorisés, messe unique, honoraire du créneau. Le tarif suit la messe choisie.
 - Obligatoires : intention et téléphone. L'e-mail le devient pour une messe spéciale ou un paiement en ligne ; le champ n'apparaît qu'à ce moment-là.

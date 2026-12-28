@@ -5,8 +5,10 @@ import SeriesDays from './SeriesDays';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
 import { useHorairesByParishQuery } from '../../../hooks/queries/usePublicReferentiel';
 import { priceLabel, useFormules } from '../../../hooks/queries/useFormules';
+import { usePricesWithFees } from '../../../hooks/queries/usePaymentFees';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { getUserTimeZone, PARISH_TIME_ZONE } from '../../../utils/formatTime';
+import { isMultiCelebrationForfait } from '../../../constants/enums';
 import {
   celebrationFields,
   forfaitFields,
@@ -24,7 +26,7 @@ function currentFormule(formules, draft) {
     || null;
 }
 
-function FormuleList({ formules, current, onSelect }) {
+function FormuleList({ formules, current, price, onSelect }) {
   return (
     <fieldset className="choice-list">
       <legend className="step-subtitle">Quelle demande ?</legend>
@@ -38,7 +40,7 @@ function FormuleList({ formules, current, onSelect }) {
           />
           <span>
             {formule.label}
-            <small>{[priceLabel(formule, formatCurrency), formule.hint].filter(Boolean).join('. ')}</small>
+            <small>{[priceLabel(formule, price), formule.hint].filter(Boolean).join('. ')}</small>
           </span>
         </label>
       ))}
@@ -59,6 +61,14 @@ export default function DayStep({ onChangeParish, quick = false }) {
   const horaires = horairesQuery.data;
   const formule = useMemo(() => currentFormule(formules, draft), [formules, draft]);
   const ready = !loading && !horairesQuery.isLoading && Boolean(horaires);
+
+  // En ligne, chaque prix annoncé comprend les frais ; au secrétariat, les espèces n’en ont pas.
+  const priced = !quick || !formule ? [] : [
+    ...formule.forfaits.filter((forfait) => !isMultiCelebrationForfait(forfait.nombreCelebration)),
+    ...(choosing ? formules : [formule]).flatMap((item) => item.prices),
+  ];
+  const { pending, withFees, format } = usePricesWithFees(priced.map((forfait) => forfait.montantForfait));
+  const price = quick ? format : formatCurrency;
 
   const selectFormule = (next) => {
     patch({
@@ -134,14 +144,19 @@ export default function DayStep({ onChangeParish, quick = false }) {
       {ready && formule ? (
         <section className="step-day">
           <h2>{formule.forfait ? 'À partir de quel jour ?' : quick ? 'Quelle messe ?' : 'Quel jour ?'}</h2>
+          {quick ? (
+            <p className="muted day-note">
+              {withFees || pending ? 'Frais de paiement compris.' : 'Les frais de paiement s’ajoutent à ces prix.'}
+            </p>
+          ) : null}
           {choosing ? (
-            <FormuleList formules={formules} current={formule} onSelect={selectFormule} />
+            <FormuleList formules={formules} current={formule} price={price} onSelect={selectFormule} />
           ) : null}
           {!choosing && formule !== formules[0] ? (
             <p className="choice-line">
               <span>
                 {formule.label}
-                <small>{priceLabel(formule, formatCurrency)}</small>
+                <small>{priceLabel(formule, price)}</small>
               </span>
               <button type="button" className="text-button" onClick={() => setChoosing(true)} aria-label="Changer de demande">
                 Changer
@@ -162,7 +177,7 @@ export default function DayStep({ onChangeParish, quick = false }) {
           {choosing ? null : formule.forfait ? (
             <SeriesDays key={formule.id} formule={formule} horaires={horaires} />
           ) : (
-            <MassDays key={formule.id} formule={formule} horaires={horaires} quick={quick} />
+            <MassDays key={formule.id} formule={formule} horaires={horaires} quick={quick} price={price} />
           )}
 
           {!choosing && formules.length > 1 && formule === formules[0] ? (

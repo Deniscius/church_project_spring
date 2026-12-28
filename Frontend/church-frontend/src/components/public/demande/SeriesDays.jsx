@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import AppInput from '../../ui/AppInput';
-import AppSelect from '../../ui/AppSelect';
+import MonthCalendar from '../../ui/MonthCalendar';
+import TimePicker from '../../ui/TimePicker';
 import DayRow from './DayRow';
 import { usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
 import { formatHeure } from '../../../utils/formatTime';
-import { formatJour, groupByMonth, majuscule } from '../../../utils/formatDate';
+import { formatJour, groupByMonth } from '../../../utils/formatDate';
 import {
   listSeriesStarts,
   NO_CELEBRATION,
@@ -13,13 +13,12 @@ import {
   seriesSlots,
 } from '../../../utils/celebrationSlots';
 
-const SHORT = 9;
-
 /** Triduum, neuvaine, trentaine : un premier jour, puis une heure par jour. */
 export default function SeriesDays({ formule, horaires }) {
   const { draft, patch } = usePublicDemandeDraft();
   const { forfait, type } = formule;
-  const [showAll, setShowAll] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [customDay, setCustomDay] = useState('');
   const starts = useMemo(() => listSeriesStarts({ horaires, forfait, type }), [horaires, forfait, type]);
   const current = starts.find((start) => start.iso === draft.dateDebut);
   const schedules = draft.dateSchedules || {};
@@ -62,30 +61,33 @@ export default function SeriesDays({ formule, horaires }) {
   }
 
   const dates = current?.dates || [];
-  const visible = showAll ? dates : dates.slice(0, SHORT);
+  const hours = [...new Set(dates.map((iso) => formatHeure(
+    schedules[iso]?.heurePersonnalisee || schedules[iso]?.heureCelebration
+  )))];
 
   return (
     <>
-      <div className="form-field">
-        <label htmlFor="fd-premier-jour">Premier jour</label>
-        <AppSelect
-          id="fd-premier-jour"
-          required
-          placeholder="Choisir le premier jour"
-          value={draft.dateDebut}
-          options={starts.map(({ iso }) => ({ value: iso, label: majuscule(formatJour(iso)) }))}
-          onChange={chooseStart}
-        />
-      </div>
+      <MonthCalendar
+        value={draft.dateDebut}
+        onSelect={chooseStart}
+        isAvailable={(iso) => starts.some((start) => start.iso === iso)}
+        min={starts[0].iso}
+        max={starts.at(-1).iso}
+        marked={dates}
+      />
 
       {dates.length ? (
-        <>
-          <p className="muted">
-            {dates.length} messes, jusqu’au {formatJour(dates.at(-1))}. Vous pouvez changer l’heure de chaque jour.
+        <section className="times" aria-label="Vos messes">
+          <h2>{dates.length} messes, jusqu’au {formatJour(dates.at(-1))}</h2>
+          <p className="series-hours">
+            <span>{hours.length === 1 ? `Chaque fois à ${hours[0]}` : `À ${hours.join(', ')} selon les jours`}</span>
+            <button type="button" className="text-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              {editing ? 'Masquer' : 'Changer les heures'}
+            </button>
           </p>
-          {groupByMonth(visible.map((iso) => ({ iso }))).map((month) => (
+          {editing ? groupByMonth(dates.map((iso) => ({ iso }))).map((month) => (
             <section key={month.key} aria-label={month.label}>
-              <h2 className="step-subtitle month">{month.label}</h2>
+              <h3 className="step-subtitle month">{month.label}</h3>
               <ul className="day-list">
                 {month.days.map(({ iso }) => (
                   <DayRow key={iso} iso={iso}>
@@ -95,35 +97,36 @@ export default function SeriesDays({ formule, horaires }) {
                         type="button"
                         className="slot"
                         aria-pressed={!schedules[iso]?.heurePersonnalisee && schedules[iso]?.horairePublicId === slot.publicId}
-                        onClick={() => change(iso, scheduleFromSlot(slot, iso))}
+                        onClick={() => { setCustomDay(''); change(iso, scheduleFromSlot(slot, iso)); }}
                       >
                         {formatHeure(slot.heureCelebration)}
                       </button>
                     ))}
                     {forfait.heurePersonnalise ? (
-                      <label className="slot-custom">
-                        <span>Autre</span>
-                        <AppInput
-                          type="time"
-                          aria-label={`Autre heure, ${formatJour(iso)}`}
-                          value={schedules[iso]?.heurePersonnalisee || ''}
-                          onChange={(event) => change(iso, event.target.value
-                            ? { ...scheduleFromSlot(null, iso), heurePersonnalisee: event.target.value }
-                            : scheduleFromSlot(slotsOf(iso, dates[0])[0], iso))}
-                        />
-                      </label>
+                      <button
+                        type="button"
+                        className="slot slot--other"
+                        aria-pressed={Boolean(schedules[iso]?.heurePersonnalisee)}
+                        aria-expanded={customDay === iso}
+                        onClick={() => setCustomDay(customDay === iso ? '' : iso)}
+                      >
+                        {formatHeure(schedules[iso]?.heurePersonnalisee) || 'Autre'}
+                      </button>
+                    ) : null}
+                    {customDay === iso ? (
+                      <TimePicker
+                        label={`Autre heure, ${formatJour(iso)}`}
+                        value={schedules[iso]?.heurePersonnalisee || ''}
+                        isAllowed={(time) => respectsDelay(iso, time, type.delaiMinimumHeures)}
+                        onChange={(time) => change(iso, { ...scheduleFromSlot(null, iso), heurePersonnalisee: time })}
+                      />
                     ) : null}
                   </DayRow>
                 ))}
               </ul>
             </section>
-          ))}
-          {dates.length > SHORT && !showAll ? (
-            <button type="button" className="text-button" onClick={() => setShowAll(true)}>
-              Voir les {dates.length} jours
-            </button>
-          ) : null}
-        </>
+          )) : null}
+        </section>
       ) : null}
     </>
   );

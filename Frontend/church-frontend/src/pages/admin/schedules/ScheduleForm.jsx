@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
 import AppCard from '../../../components/ui/AppCard';
+import TimePicker from '../../../components/ui/TimePicker';
 import AppInput from '../../../components/ui/AppInput';
 import { useTenant } from '../../../hooks/useTenant';
 import { useScrollToError } from '../../../hooks/useScrollToError';
@@ -117,6 +118,7 @@ export default function ScheduleForm({ scheduleId = null }) {
     if (isSolennel && !form.dateSpecifique) {
       return setError('Indiquez la date de l’événement solennel / célébration spéciale.');
     }
+    if (!form.heureCelebration) return setError('Choisissez l’heure de la messe.');
     if (form.uniqueSurParoisse && !form.dateSpecifique) {
       return setError('Une messe unique nécessite une date précise.');
     }
@@ -194,13 +196,11 @@ export default function ScheduleForm({ scheduleId = null }) {
             />
           </div>
           <div className="form-field">
-            <label htmlFor="schedule-time">Heure *</label>
-            <AppInput
-              id="schedule-time"
-              type="time"
-              required
+            <span className="form-label">Heure *</span>
+            <TimePicker
+              label="Heure de la messe"
               value={form.heureCelebration}
-              onChange={(e) => setForm({ ...form, heureCelebration: e.target.value })}
+              onChange={(heureCelebration) => setForm({ ...form, heureCelebration })}
             />
           </div>
 

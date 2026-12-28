@@ -4,10 +4,11 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 
 ## Fidèle
 
-**Déposer** (`/demande`, `NewRequestPage`) : une question par écran. 1. Intention → 2. Paroisse, jour et heure → 3. Téléphone → 4. Vérification et paiement → code de suivi.
+**Déposer** (`/demande`, `NewRequestPage`) : une question par écran. 1. Intention → 2. Paroisse, jour et heure → 3. Relecture, téléphone et paiement → code de suivi.
+- La paroisse de la dernière demande est reprise (`utils/lastParish.js`), avec « Changer » à côté. Le premier jour possible est déjà ouvert : il reste une heure à toucher.
 - L'étape est dans l'adresse (`?etape=2`) : le bouton retour du téléphone ramène à la question d'avant.
 - Seules les messes réellement possibles sont proposées (`utils/celebrationSlots.js`) : délai, jours autorisés, messe unique, honoraire du créneau. Le tarif suit la messe choisie.
-- Obligatoires : intention et téléphone. L'e-mail le devient pour une messe spéciale : le dire dès le choix de la formule, pas à l'envoi.
+- Obligatoires : intention et téléphone. L'e-mail le devient pour une messe spéciale ou un paiement en ligne ; le champ n'apparaît qu'à ce moment-là.
 - Le brouillon est gardé dans l'onglet (`publicDemandeDraft.context`). Ne pas casser cette conservation.
 - Arriver depuis un horaire pré-remplit la paroisse et le créneau. C'est le chemin le plus court : le favoriser.
 - Avant de confirmer, la personne relit sur le même écran : intention, paroisse, date, heure, montant.

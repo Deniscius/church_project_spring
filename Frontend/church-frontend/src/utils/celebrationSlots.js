@@ -13,6 +13,7 @@ import {
   computeCelebrationDates,
   getDayEnumFromDateString,
   getMinimumCelebrationDateIso,
+  isMesseUniqueDay,
   resolveAllowedDays,
   resolveHorairesForDate,
 } from './schedulingUtils';
@@ -46,6 +47,13 @@ export function forfaitForSlot({ forfaits, type, slot, iso, speciale }) {
   if (speciale) return byNature('SPECIALE') || null;
   const [first, second] = day === 'DIMANCHE' ? ['DOMINICALE', 'NORMALE'] : ['NORMALE', 'DOMINICALE'];
   return byNature(first) || byNature(second) || null;
+}
+
+/** Tarif d’une heure proposée par la personne, ou null si la paroisse ne l’accepte pas ce jour-là. */
+export function customForfait({ iso, horaires, ...rest }) {
+  if (isMesseUniqueDay(horaires, iso)) return null;
+  const forfait = forfaitForSlot({ iso, ...rest });
+  return forfait?.heurePersonnalise ? forfait : null;
 }
 
 /** Créneaux d’un jour, avec leur tarif. */

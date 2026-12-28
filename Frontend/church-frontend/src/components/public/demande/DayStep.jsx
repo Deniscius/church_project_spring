@@ -122,19 +122,18 @@ export default function DayStep({ onChangeParish }) {
         <>
           {choosing ? (
             <FormuleList formules={formules} current={formule} onSelect={selectFormule} />
-          ) : (
+          ) : null}
+          {!choosing && formule !== formules[0] ? (
             <p className="choice-line">
               <span>
                 {formule.label}
                 <small>{priceLabel(formule, formatCurrency)}</small>
               </span>
-              {formules.length > 1 ? (
-                <button type="button" className="text-button" onClick={() => setChoosing(true)} aria-label="Changer de demande">
-                  Changer
-                </button>
-              ) : null}
+              <button type="button" className="text-button" onClick={() => setChoosing(true)} aria-label="Changer de demande">
+                Changer
+              </button>
             </p>
-          )}
+          ) : null}
 
           {draft.messeRetiree ? (
             <p className="notice" role="status">
@@ -151,6 +150,16 @@ export default function DayStep({ onChangeParish }) {
           ) : (
             <MassDays key={formule.id} formule={formule} horaires={horaires} />
           )}
+
+          {!choosing && formules.length > 1 && formule === formules[0] ? (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => { setChoosing(true); window.scrollTo(0, 0); }}
+            >
+              Autre demande : neuvaine, messe spéciale…
+            </button>
+          ) : null}
         </>
       ) : null}
     </>

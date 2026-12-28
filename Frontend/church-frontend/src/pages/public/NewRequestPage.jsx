@@ -5,8 +5,7 @@ import StepFrame from '../../components/public/demande/StepFrame';
 import IntentionStep from '../../components/public/demande/IntentionStep';
 import ParishStep from '../../components/public/demande/ParishStep';
 import DayStep from '../../components/public/demande/DayStep';
-import ContactStep from '../../components/public/demande/ContactStep';
-import ReviewStep from '../../components/public/demande/ReviewStep';
+import SendStep from '../../components/public/demande/SendStep';
 import AppDialog from '../../components/ui/AppDialog';
 import { usePublicDemandeDraft } from '../../contexts/publicDemandeDraft.context';
 import { useHorairesByParishQuery, useParoissesPublicQuery } from '../../hooks/queries/usePublicReferentiel';
@@ -14,6 +13,7 @@ import { isMultiCelebrationForfait } from '../../constants/enums';
 import { isOnlineMode } from '../../constants/paymentModes';
 import { requestService } from '../../services/request.service';
 import { draftCelebration } from '../../utils/celebrationText';
+import { lastParish, rememberParish } from '../../utils/lastParish';
 import { suggestCelebrationDateFromWeekday } from '../../utils/demandePrefill';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { normalizeFormErrors } from '../../utils/formErrors';
@@ -26,7 +26,7 @@ import {
   validatePublicDemandeStep,
 } from '../../utils/publicDemandeValidation';
 
-const TOTAL = 4;
+const TOTAL = 3;
 
 function stepTitle(step, { choosingParish, multi, speciale, cash }) {
   if (step === 1) return 'Pour quelle intention ?';
@@ -34,7 +34,6 @@ function stepTitle(step, { choosingParish, multi, speciale, cash }) {
     if (choosingParish) return 'Dans quelle paroisse ?';
     return multi ? 'À partir de quel jour ?' : 'Quel jour ?';
   }
-  if (step === 3) return 'Où vous joindre ?';
   return speciale || cash ? 'Vérifiez, puis envoyez' : 'Vérifiez, puis payez';
 }
 
@@ -100,6 +99,7 @@ export default function NewRequestPage() {
   const mutation = useMutation({
     mutationFn: (body) => requestService.create(body),
     onSuccess: (data) => {
+      rememberParish({ publicId: draft.paroissePublicId, nom: draft.paroisseNom });
       const result = {
         codeSuivie: data.codeSuivie,
         statutDemande: data.statutDemande,
@@ -126,8 +126,12 @@ export default function NewRequestPage() {
     setErrors(check.errors);
     if (!check.ok) {
       if (step === 1) document.getElementById('fd-intention')?.focus();
+      if (step === 3 && !draft.telFidele) document.getElementById('fd-phone-national')?.focus();
       return;
     }
+    // La paroisse de la dernière demande est reprise ; « Changer » reste à côté.
+    const known = step === 1 && !draft.paroissePublicId ? lastParish() : null;
+    if (known) dispatch({ type: 'SELECT_PAROISSE', payload: known });
     if (step < TOTAL) goTo(step + 1);
     else mutation.mutate(buildDemandeRequestBody(draft));
   };
@@ -169,8 +173,7 @@ export default function NewRequestPage() {
           />
         ) : null}
         {step === 2 && !choosingParish ? <DayStep onChangeParish={() => setChangingParish(true)} /> : null}
-        {step === 3 ? <ContactStep /> : null}
-        {step === 4 ? <ReviewStep onEdit={goTo} onReset={() => setConfirmReset(true)} /> : null}
+        {step === 3 ? <SendStep onEdit={goTo} onReset={() => setConfirmReset(true)} /> : null}
       </StepFrame>
 
       <AppDialog

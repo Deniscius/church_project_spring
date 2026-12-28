@@ -4140,3 +4140,12 @@ a.btn-ghost:focus {
   .app-table td[data-label="Actions"] .button-row:has(> :nth-child(3)) { flex-wrap: wrap; }
   .app-table td[data-label="Actions"] .button-row:has(> :nth-child(3)) .btn { flex: 1 1 40%; }
 }
+
+/* Choix d’une heure : l’heure, puis les minutes. */
+.time-picker { display: grid; gap: 14px; }
+.time-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+.time-minutes { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; border-top: 1px solid var(--border); padding-top: 14px; }
+.time-picker button { min-height: 46px; border: 1.5px solid transparent; border-radius: 10px; background: var(--primary-light); padding: 0 4px; color: var(--text); font: inherit; font-size: 1.0625rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.time-picker button:hover { border-color: var(--primary); }
+.time-picker button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.time-picker button:disabled { border-color: transparent; background: none; color: var(--muted); font-weight: 400; cursor: default; }

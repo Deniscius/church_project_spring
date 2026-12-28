@@ -14,9 +14,11 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ;
 | Message | `AppAlert` | `role="alert"` interrompt le lecteur d'écran : pour les vraies alertes. |
 | Confirmation | `AppDialog` | Gère focus, Échap et occupation. `danger` pour le définitif. Remplace `window.confirm`. |
 | Étapes (public) | `public/demande/StepFrame` | Retour, progression, une question, un seul bouton. |
+| Choix d'un jour (public) | `ui/MonthCalendar` | Seuls les jours possibles se touchent. |
+| Choix d'une heure | `ui/TimePicker` | L'heure, puis les minutes. Remplace `type="time"`. |
 | Liste de liens (public) | `.line-list` et `.line-link` avec `Chevron` | Une ligne par choix, 56 px de haut. |
 | Attente ou erreur (public) | `public/LoadState` | Toujours avec « Réessayer ». |
-| Logo, église | `BrandLogo`, `public/ChurchArt` | Tracés dans `ui/logoPaths.js`. `tone="clair"` sur fond bleu ou sombre. |
+| Logo, église | `BrandLogo`, `public/ChurchArt` | Tracés dans `ui/logoPaths.js`. `tone="clair"` sur fond sombre. |
 | Chargement / vide | `AppLoading`, `AppEmptyState` | `AppEmptyState` n'a pas d'action : ajouter un bouton à côté quand il y a une suite logique. |
 | Tableau | `AppTable` | Devient des fiches sur mobile via `data-label`. Garder peu de colonnes. |
 | Statut | `AppBadge` | Traduit les statuts connus ; un code absent de `statusMapper.js` s'affiche tel quel. Paiement : passer `label`. |

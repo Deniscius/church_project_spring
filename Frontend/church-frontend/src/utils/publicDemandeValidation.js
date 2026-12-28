@@ -3,6 +3,7 @@
  * @returns {{ ok: boolean, errors: string[] }}
  */
 import { getForfaitDureeLabel, isMultiCelebrationForfait } from '../constants/enums';
+import { isOnlineMode } from '../constants/paymentModes';
 import { personNameError } from './personName';
 import { intentionError, normalizeIntention } from './intentionText';
 import {
@@ -52,7 +53,7 @@ export function validateIntention(draft) {
   });
 }
 
-/** Étape 3 — coordonnées. Une messe spéciale exige aussi un e-mail. */
+/** Étape 3 — coordonnées. L’e-mail est exigé pour une messe spéciale ou un paiement en ligne. */
 export function validateContact(draft) {
   return collect((req, errors) => {
     const phone = validatePhoneForCountry(
@@ -63,7 +64,9 @@ export function validateContact(draft) {
     else if (!draft.telFidele?.trim()) errors.push('Le téléphone est obligatoire.');
 
     if (draft.forfaitNature === 'SPECIALE' && !draft.emailFidele?.trim()) {
-      errors.push('Pour une messe spéciale, une adresse e-mail valide est obligatoire.');
+      errors.push('Écrivez votre e-mail : la paroisse vous répond à cette adresse.');
+    } else if (isOnlineMode(draft.typePaiementMode) && !draft.emailFidele?.trim()) {
+      errors.push('Écrivez votre e-mail : la confirmation du paiement y est envoyée.');
     }
     for (const message of [
       emailError(draft.emailFidele),
@@ -204,7 +207,7 @@ function validateCelebration(draft) {
   });
 }
 
-/** Étape 4 — paiement */
+/** Étape 3 — paiement */
 function validatePaiement(draft) {
   return collect((req) => {
     req(draft.typePaiementPublicId, 'Choisissez un mode de paiement.');
@@ -217,9 +220,14 @@ function validateMesse(draft) {
   return formule.ok ? validateCelebration(draft) : formule;
 }
 
-const STEP_VALIDATORS = [validateIntention, validateMesse, validateContact, validatePaiement];
+function validateEnvoi(draft) {
+  const errors = [...validateContact(draft).errors, ...validatePaiement(draft).errors];
+  return { ok: errors.length === 0, errors };
+}
 
-/** Étapes : 1 intention, 2 messe, 3 coordonnées, 4 paiement. */
+const STEP_VALIDATORS = [validateIntention, validateMesse, validateEnvoi];
+
+/** Étapes : 1 intention, 2 messe, 3 téléphone et paiement. */
 export function validatePublicDemandeStep(step, draft) {
   return STEP_VALIDATORS[step - 1](draft);
 }

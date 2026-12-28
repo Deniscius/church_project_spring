@@ -1,9 +1,4 @@
----
-name: missanye-simplicity
-description: Expert UI/UX du site Missanye (Frontend/church-frontend) — rend chaque écran compréhensible du premier coup par un fidèle peu à l'aise avec le numérique, un secrétariat de paroisse ou un curé. À utiliser dès qu'on touche à l'interface de ce dépôt - créer, modifier, simplifier, auditer ou relire une page, un formulaire, un parcours (demande, suivi, paiement, inscription, admin), un texte affiché, un message d'erreur, un menu, le mobile, l'accessibilité ou le design - même si la demande ne dit pas « UX » (« c'est compliqué », « les gens sont perdus », « rends ça plus joli », « ajoute un champ »). Contient les règles, les composants à réutiliser, le vocabulaire et un script qui mesure les vraies pages. Ne concerne ni le backend, ni l'application Desktop JavaFX.
----
-
-# Missanye : simple pour tout le monde
+# Guide UX : simple pour tout le monde
 
 **Le test de réussite :** une personne de 65 ans, sur un petit téléphone Android, en plein soleil, avec un réseau lent, dépose et paie son intention de messe sans appeler le secrétariat. Quand deux solutions s'opposent, choisir celle qui l'aide, elle.
 
@@ -21,10 +16,10 @@ Un écran sert **une** personne et **une** tâche. Si on ne peut pas dire laquel
 ## Méthode
 
 1. **Cadrer.** Nommer la personne, la tâche et l'écran. Lire la page et ses composants avant de proposer. Selon le besoin, lire :
-   - `references/composants.md` avant d'écrire du JSX ou du CSS ;
-   - `references/vocabulaire.md` avant d'écrire un texte visible ;
-   - `references/parcours.md` pour un parcours, un écran admin ou une règle métier ;
-   - `references/etat-des-lieux.md` pour un audit ou pour choisir quoi améliorer.
+   - `composants.md` avant d'écrire du JSX ou du CSS ;
+   - `vocabulaire.md` avant d'écrire un texte visible ;
+   - `parcours.md` pour un parcours, un écran admin ou une règle métier ;
+   - `etat-des-lieux.md` pour un audit ou pour choisir quoi améliorer.
 2. **Mesurer avant**, sur les écrans concernés (voir plus bas), puis **regarder les captures** : le script ne voit ni la confusion, ni la laideur, ni un texte trompeur.
 3. **Simplifier dans cet ordre**, car supprimer aide plus que décorer :
    1. *Supprimer* : ce champ, ce texte, cette étape sont-ils indispensables à la tâche ?
@@ -92,7 +87,7 @@ Pour un audit, rendre la liste priorisée et attendre l'accord avant de changer 
 Depuis `Frontend/church-frontend`, lancer `npm run dev -- --host 127.0.0.1` en arrière-plan, puis depuis la racine du dépôt :
 
 ```bash
-node .claude/skills/missanye-simplicity/scripts/ux_check.mjs --out /tmp/ux-avant --only demande,paiement
+node Frontend/church-frontend/scripts/ux_check.mjs --out /tmp/ux-avant --only demande,paiement
 ```
 
 Sans `--only`, il couvre 19 écrans en environ 30 s. Il simule toute l'API : ni backend, ni compte, ni paiement réel. Il produit `rapport.md` et, par écran et par vue (mobile clair, mobile sombre, ordinateur), une capture `--ecran.png` (ce que la personne voit) et une capture de la page entière, où les barres collantes sont mal placées.

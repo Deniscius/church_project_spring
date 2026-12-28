@@ -14,7 +14,8 @@ import { ROUTES, routePath } from '../../constants/routes';
 import { addDays } from '../../utils/celebrationSlots';
 import { formatJour, majuscule } from '../../utils/formatDate';
 import { parishTodayIso } from '../../utils/parishCalendar';
-import { compareTimeAsc, formatHeure, formatTime } from '../../utils/formatTime';
+import { formatHeure } from '../../utils/formatTime';
+import { intentionCount, massesOfDay } from '../../utils/massesOfDay';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatFideleName } from '../../utils/personName';
 import './DashboardPage.css';
@@ -69,22 +70,9 @@ function Todo({ parishId }) {
   );
 }
 
-/** Les heures du programme du jour, plus celles qui n’y sont pas mais portent une intention. */
-function massesOfDay(slots, celebrations) {
-  const byTime = new Map();
-  const at = (heure, libelle) => {
-    const key = formatTime(heure) || '';
-    if (!byTime.has(key)) byTime.set(key, { key, heure, libelle: libelle || '', items: [] });
-    return byTime.get(key);
-  };
-  slots.forEach((slot) => at(slot.heureCelebration, slot.libelle));
-  celebrations.forEach((item) => at(item.heureCelebration, item.horaireLibelle).items.push(item));
-  return [...byTime.values()].sort((a, b) => compareTimeAsc(a.heure, b.heure));
-}
-
 function massSummary(items) {
-  if (!items.length) return 'Aucune intention';
-  const count = `${items.length} intention${items.length > 1 ? 's' : ''}`;
+  const count = intentionCount(items.length);
+  if (!items.length) return count;
   if (items.every((item) => item.celebre)) return `${count}, messe célébrée`;
   const unpaid = items.filter((item) => item.statutPaiement !== 'PAYE').length;
   if (!unpaid) return count;

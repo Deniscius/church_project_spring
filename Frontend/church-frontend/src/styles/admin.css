@@ -53,8 +53,9 @@
 .admin-shell .btn-secondary { border: 1.5px solid var(--field); background: transparent; color: var(--primary); }
 .admin-shell .btn-secondary:hover:not(:disabled) { background: var(--primary-light); color: var(--primary); }
 .admin-shell .input, .admin-shell .select, .admin-shell .textarea, .admin-shell .app-select-trigger { min-height: 48px; border: 1.5px solid var(--field); border-radius: 9px; background: var(--surface); font-size: 1.0625rem; }
-.admin-shell .form-field > label { font-size: 1rem; font-weight: 700; }
-.admin-shell .form-field small, .admin-shell .badge { font-size: 0.9375rem; }
+.dialog-panel .input, .dialog-panel .select { min-height: 48px; border: 1.5px solid var(--field); border-radius: 9px; font-size: 1.0625rem; }
+.admin-shell .form-field > label, .admin-shell .field-label, .dialog-panel .form-field > label { font-size: 1rem; font-weight: 700; }
+.admin-shell .form-field small, .dialog-panel .form-field small, .admin-shell .badge { font-size: 0.9375rem; }
 .admin-shell .app-table th, .admin-shell .app-table td { padding: 12px 10px; font-size: 1rem; }
 .admin-shell .app-table th { background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .admin-shell .app-table-sort { font-size: inherit; letter-spacing: 0; text-transform: none; }
@@ -87,6 +88,30 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .row-link .clamp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows[aria-busy="true"] { opacity: 0.6; }
 
+/* Ligne à lire, avec une action discrète */
+.row-item { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--border); padding: 12px 0; }
+.row-item > div:first-child { min-width: 0; flex: 1; }
+.row-item p { margin: 0; overflow-wrap: anywhere; }
+.row-item small { display: block; color: var(--muted); font-size: 1rem; }
+.row-item .due { color: var(--warning); }
+.row-item .text-action { flex: none; }
+.check-line { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 12px; cursor: pointer; }
+.check-line input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
+
+.due { color: var(--warning); }
+.text-action.danger { color: var(--danger); }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; margin-bottom: 10px; }
+.section-head h2 { margin: 0; }
+.facts + .button-row { margin-top: 20px; }
+.more { border-bottom: 1px solid var(--border); }
+.more > summary { display: flex; min-height: 52px; align-items: center; color: var(--primary); font-weight: 600; cursor: pointer; }
+.more > summary::before { content: ""; width: 8px; height: 8px; margin: 0 14px 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.more[open] > summary::before { transform: rotate(45deg); }
+.more[open] { padding-bottom: 20px; }
+.field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 20px; border: 0; margin: 0; padding: 0; }
+.check-list legend { padding: 0; font-weight: 700; }
+
 /* Onglets, pages et fiche */
 .view-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .view-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: var(--tint); padding: 6px 16px; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
@@ -98,6 +123,7 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .pager span { color: var(--muted); text-align: center; }
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .list-filter { display: flex; align-items: center; gap: 12px; }
+.list-filter label { white-space: nowrap; }
 .list-filter .select { width: auto; min-width: 0; }
 .text-action { display: inline-flex; min-height: 44px; align-items: center; border: 0; background: none; padding: 0; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .filter-line { display: grid; gap: 16px; }

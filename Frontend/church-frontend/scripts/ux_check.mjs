@@ -56,7 +56,14 @@ function mock(path, authed) {
   if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
-  if (path.includes('/programme')) return [{ date: day, creneaux: horaires.slice(0, 2) }];
+  if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
+  if (path.includes('/liturgie')) return {
+    roles: [{ code: 'CELEBRANT', label: 'Célébrant principal' }, { code: 'FIRST_READING', label: 'Première lecture' }, { code: 'CHOIR', label: 'Chorale' }],
+    participants: [{ id: 'i1', name: 'Père Jean Amouzou', kind: 'PRIEST', active: true, serviceCodes: ['CELEBRANT'], version: 0 }, { id: 'i2', name: 'Afi Lawson', kind: 'PERSON', active: true, serviceCodes: ['FIRST_READING'], version: 0 }],
+    events: [{ id: 'e1', title: 'Messe dominicale', kind: 'MASS', startsAt: '2030-01-06T07:00:00', endsAt: '2030-01-06T08:00:00', place: parish.nom, status: 'DRAFT', version: 1, sourceHoraireId: 'h00', sourceState: 'SYNCED', assignments: [{ participantId: 'i1', roleCode: 'CELEBRANT' }] }, { id: 'e2', title: 'Adoration', kind: 'ADORATION', startsAt: '2030-01-04T18:00:00', endsAt: '2030-01-04T19:00:00', place: parish.nom, status: 'PUBLISHED', version: 1, sourceState: 'MANUAL', assignments: [] }],
+    absences: [{ id: 'a1', participantId: 'i2', startsAt: '2030-01-08T00:00:00', endsAt: '2030-01-10T00:00:00' }],
+  };
+  if (path.includes('/programme')) return [{ date: path.match(/debut=([\d-]+)/)?.[1] || day, creneaux: horaires.slice(0, 2) }];
   if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
   if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
   if (path.includes('/horaires')) return horaires;
@@ -105,6 +112,11 @@ const SCREENS = [
   ['admin-demande-jour', '/admin/demandes/d1/modifier', true],
   ['admin-demandes-toutes', '/admin/demandes?vue=toutes', true],
   ['admin-feuille-intentions', '/admin/feuille-intentions', true],
+  ['admin-jour-messes', '/admin/programmations/2030-01-06', true, null, next('Modifier les messes de ce jour')],
+  ['admin-liturgie', '/admin/liturgie?mois=2030-01', true],
+  ['admin-liturgie-messe', '/admin/liturgie/2030-01-06/e1', true],
+  ['admin-liturgie-office', '/admin/liturgie/nouvel-office', true],
+  ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
   ['admin-paiements', '/admin/paiements', true],
   ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],
 ].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));

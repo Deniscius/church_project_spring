@@ -8,7 +8,9 @@ import { PERMISSIONS } from '../../constants/roles';
 import { ROUTES } from '../../constants/routes';
 import PageSuspenseFallback from '../../components/ui/PageSuspenseFallback';
 
-const LiturgyPlanningPage = lazy(() => import('../../pages/admin/celebrations/LiturgyPlanningPage'));
+const LiturgyPlanningPage = lazy(() => import('../../pages/admin/liturgy/LiturgyPlanningPage'));
+const LiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/LiturgyEventPage'));
+const NewOfficePage = lazy(() => import('../../pages/admin/liturgy/NewOfficePage'));
 const PastoralPage = lazy(() => import('../../pages/admin/pastoral/PastoralPage'));
 const CollectionsPage = lazy(() => import('../../pages/admin/treasury/CollectionsPage'));
 const DashboardPage = lazy(() => import('../../pages/admin/DashboardPage'));
@@ -86,9 +88,11 @@ export function AdminRoutes() {
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_READ]} />}>
               <Route path="/admin/liturgie" element={<LiturgyPlanningPage />} />
+              <Route path="/admin/liturgie/:date/:eventId" element={<LiturgyEventPage />} />
               <Route path={ROUTES.SCHEDULES} element={<SchedulesPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>
+              <Route path="/admin/liturgie/nouvel-office" element={<NewOfficePage />} />
               <Route path={ROUTES.SCHEDULE_CREATE} element={<CreateSchedulePage />} />
               <Route path={ROUTES.SCHEDULE_EDIT} element={<EditSchedulePage />} />
             </Route>

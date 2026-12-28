@@ -210,52 +210,6 @@ button, input, select, textarea {
   gap: var(--space-3);
 }
 
-.messe-group {
-  padding: 0;
-  overflow: hidden;
-}
-
-.messe-group .table-card,
-.messe-group .empty-state {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.messe-group-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 16px 20px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-light) 55%, var(--surface)) 0%, var(--surface-alt) 100%);
-  border-bottom: 1px solid var(--border);
-}
-
-.messe-group-kicker {
-  margin: 0 0 4px;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.messe-group-title {
-  margin: 0;
-  font-size: 1.15rem;
-  color: var(--text);
-}
-
-.messe-group-count {
-  flex-shrink: 0;
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-  background: var(--primary-light);
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
 .feature-card {
   display: flex;
   flex-direction: column;

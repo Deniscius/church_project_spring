@@ -1,0 +1,28 @@
+.masses { display: grid; gap: 32px; }
+.masses header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid var(--border); }
+.masses h2 { margin: 0; flex: 1; padding: 10px 0; }
+.masses h2 span { margin-left: 12px; color: var(--muted); font-size: 1.0625rem; font-weight: 400; }
+.masses[aria-busy="true"] { opacity: 0.6; }
+
+/* Fenêtre « Messes de ce jour » */
+.day-times { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.day-times li { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--border); padding: 4px 0; color: var(--text); }
+.day-times strong { min-width: 74px; font-size: 1.1875rem; }
+.day-times span { flex: 1; }
+.day-add { display: grid; gap: 14px; margin-top: 18px; color: var(--text); }
+.day-add h3 { margin: 0; font-size: 1.0625rem; }
+.day-add > .btn { justify-self: start; }
+
+.day-foot { display: grid; gap: 12px; border-top: 1px solid var(--border); padding-top: 20px; }
+.day-foot p { margin: 0; }
+.slot-choice { display: flex; flex-wrap: wrap; gap: 10px; }
+.slot-choice button { min-width: 116px; min-height: 60px; border: 1.5px solid transparent; border-radius: 10px; background: var(--primary-light); padding: 8px 14px; color: var(--primary); font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
+.slot-choice button:hover { border-color: var(--primary); }
+.slot-choice button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.slot-choice small { display: block; font-size: 0.9375rem; font-weight: 500; }
+
+@media (max-width: 560px) {
+  .day-tabs .view-tabs { flex-wrap: nowrap; }
+  .day-tabs .view-tabs button { flex: auto; padding: 6px 4px; white-space: nowrap; }
+  .day-tabs, .day-tabs .view-tabs { width: 100%; }
+}

@@ -63,7 +63,7 @@ export default function MassDays({ formule, horaires }) {
       {day ? (
         <section className="times" ref={timesRef} aria-label={`Heures, ${formatJour(day)}`}>
           <div className="times-head">
-            <h2>{majuscule(formatJour(day))}</h2>
+            <h3>{majuscule(formatJour(day))}</h3>
             {prices.length === 1 ? <span>{formatCurrency(prices[0])}</span> : null}
           </div>
           <div className="times-list">

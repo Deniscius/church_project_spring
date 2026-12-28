@@ -78,7 +78,7 @@ export default function SeriesDays({ formule, horaires }) {
 
       {dates.length ? (
         <section className="times" aria-label="Vos messes">
-          <h2>{dates.length} messes, jusqu’au {formatJour(dates.at(-1))}</h2>
+          <h3>{dates.length} messes, jusqu’au {formatJour(dates.at(-1))}</h3>
           <p className="series-hours">
             <span>{hours.length === 1 ? `Chaque fois à ${hours[0]}` : `À ${hours.join(', ')} selon les jours`}</span>
             <button type="button" className="text-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
@@ -87,7 +87,7 @@ export default function SeriesDays({ formule, horaires }) {
           </p>
           {editing ? groupByMonth(dates.map((iso) => ({ iso }))).map((month) => (
             <section key={month.key} aria-label={month.label}>
-              <h3 className="step-subtitle month">{month.label}</h3>
+              <h4 className="step-subtitle month">{month.label}</h4>
               <ul className="day-list">
                 {month.days.map(({ iso }) => (
                   <DayRow key={iso} iso={iso}>

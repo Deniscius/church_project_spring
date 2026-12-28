@@ -299,8 +299,19 @@ html[data-site="public"][data-theme="dark"] {
 .step-lead { color: var(--muted); }
 .site .step-subtitle { margin: 28px 0 6px; padding: 0; color: var(--text); font-size: 1.25rem; font-weight: 700; }
 .site .month { text-transform: capitalize; }
-.site .step-intention { display: block; width: 100%; min-height: 132px; padding: 14px 16px; font-size: 1.25rem; line-height: 1.4; resize: vertical; }
-.step-title ~ .step-hint { margin-top: 8px; }
+.site .step-intention { display: block; width: 100%; min-height: 86px; margin-top: 8px; padding: 12px 16px; font-size: 1.1875rem; line-height: 1.4; resize: vertical; }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* Hauteur réservée dès le chargement : la page peut descendre tout de suite au calendrier. */
+#fd-messe.has-parish { min-height: calc(100dvh - 200px); }
+#fd-messe, .step-day { scroll-margin-top: 80px; }
+#fd-intention { scroll-margin-top: 120px; }
+.step-title ~ #fd-messe { margin-top: 26px; }
+.step-day { margin-top: 26px; }
+.step-day > * + * { margin-top: 16px; }
+.step-body h2 { font-size: 1.25rem; }
+.site .step-day h2 + .calendar { margin-top: 4px; }
+.calendar-head h3, .times h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.calendar-day { height: 46px; }
 .step-fields { display: grid; gap: 22px; }
 .step-title ~ .step-parishes { margin-top: 10px; }
 

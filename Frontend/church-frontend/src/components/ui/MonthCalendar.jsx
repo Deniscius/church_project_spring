@@ -44,7 +44,7 @@ export default function MonthCalendar({ value, onSelect, isAvailable, min, max, 
         >
           <Chevron back />
         </button>
-        <h2 aria-live="polite">{majuscule(formatPart(`${month}-01`, { month: 'long', year: 'numeric' }))}</h2>
+        <h3 aria-live="polite">{majuscule(formatPart(`${month}-01`, { month: 'long', year: 'numeric' }))}</h3>
         <button
           type="button"
           aria-label="Mois suivant"

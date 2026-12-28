@@ -97,12 +97,15 @@ export default function DayStep({ onChangeParish }) {
 
   return (
     <>
-      <p className="choice-line">
-        <span>{draft.paroisseNom}</span>
-        <button type="button" className="text-button" onClick={onChangeParish} aria-label="Changer de paroisse">
-          Changer
-        </button>
-      </p>
+      <section>
+        <h2>Votre paroisse</h2>
+        <p className="choice-line">
+          <span>{draft.paroisseNom}</span>
+          <button type="button" className="text-button" onClick={onChangeParish} aria-label="Changer de paroisse">
+            Changer
+          </button>
+        </p>
+      </section>
 
       {!ready || !formules.length ? (
         <>
@@ -119,7 +122,8 @@ export default function DayStep({ onChangeParish }) {
       ) : null}
 
       {ready && formule ? (
-        <>
+        <section className="step-day">
+          <h2>{formule.forfait ? 'À partir de quel jour ?' : 'Quel jour ?'}</h2>
           {choosing ? (
             <FormuleList formules={formules} current={formule} onSelect={selectFormule} />
           ) : null}
@@ -155,12 +159,12 @@ export default function DayStep({ onChangeParish }) {
             <button
               type="button"
               className="text-button"
-              onClick={() => { setChoosing(true); window.scrollTo(0, 0); }}
+              onClick={() => { setChoosing(true); document.querySelector('.step-day')?.scrollIntoView(); }}
             >
               Autre demande : neuvaine, messe spéciale…
             </button>
           ) : null}
-        </>
+        </section>
       ) : null}
     </>
   );

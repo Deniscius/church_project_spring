@@ -53,7 +53,7 @@ export function validateIntention(draft) {
   });
 }
 
-/** Étape 3 — coordonnées. L’e-mail est exigé pour une messe spéciale ou un paiement en ligne. */
+/** Étape 2 — coordonnées. L’e-mail est exigé pour une messe spéciale ou un paiement en ligne. */
 export function validateContact(draft) {
   return collect((req, errors) => {
     const phone = validatePhoneForCountry(
@@ -76,7 +76,7 @@ export function validateContact(draft) {
   });
 }
 
-/** Étape 2 — paroisse et formule */
+/** Étape 1 — paroisse et formule */
 function validateFormule(draft) {
   return collect((req) => {
     req(draft.paroissePublicId, 'Choisissez une paroisse.');
@@ -91,7 +91,7 @@ function validateFormule(draft) {
   });
 }
 
-/** Étape 2 — date et heure */
+/** Étape 1 — date et heure */
 function validateCelebration(draft) {
   return collect((req) => {
     const n = draft.forfaitNombreCelebration;
@@ -207,7 +207,7 @@ function validateCelebration(draft) {
   });
 }
 
-/** Étape 3 — paiement */
+/** Étape 2 — paiement */
 function validatePaiement(draft) {
   return collect((req) => {
     req(draft.typePaiementPublicId, 'Choisissez un mode de paiement.');
@@ -225,9 +225,15 @@ function validateEnvoi(draft) {
   return { ok: errors.length === 0, errors };
 }
 
-const STEP_VALIDATORS = [validateIntention, validateMesse, validateEnvoi];
+/** Une erreur à la fois : l’intention d’abord, puis la messe. */
+function validateDemande(draft) {
+  const intention = validateIntention(draft);
+  return intention.ok ? validateMesse(draft) : intention;
+}
 
-/** Étapes : 1 intention, 2 messe, 3 téléphone et paiement. */
+const STEP_VALIDATORS = [validateDemande, validateEnvoi];
+
+/** Étapes : 1 intention et messe, 2 téléphone et paiement. */
 export function validatePublicDemandeStep(step, draft) {
   return STEP_VALIDATORS[step - 1](draft);
 }

@@ -45,7 +45,7 @@ export default function SendStep({ onEdit, onReset }) {
       <div className="recap">
         <div>
           <p><strong>{draft.intention}</strong></p>
-          <button type="button" className="text-button" onClick={() => onEdit(1)} aria-label="Modifier l’intention">Modifier</button>
+          <button type="button" className="text-button" onClick={() => onEdit('fd-intention')} aria-label="Modifier l’intention">Modifier</button>
         </div>
         <div>
           <p>
@@ -55,7 +55,7 @@ export default function SendStep({ onEdit, onReset }) {
             <br />
             {formatCurrency(draft.forfaitMontant)}
           </p>
-          <button type="button" className="text-button" onClick={() => onEdit(2)} aria-label="Modifier la messe">Modifier</button>
+          <button type="button" className="text-button" onClick={() => onEdit('fd-messe')} aria-label="Modifier la messe">Modifier</button>
         </div>
       </div>
 

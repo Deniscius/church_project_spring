@@ -4,7 +4,7 @@ Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'
 
 ## Fidèle
 
-**Déposer** (`/demande`, `NewRequestPage`) : une question par écran. 1. Intention → 2. Paroisse, jour et heure → 3. Relecture, téléphone et paiement → code de suivi.
+**Déposer** (`/demande`, `NewRequestPage`) : deux étapes. 1. Intention, paroisse, jour et heure sur la même page → 2. Relecture, téléphone et paiement → code de suivi.
 - La paroisse de la dernière demande est reprise (`utils/lastParish.js`), avec « Changer » à côté. Le premier jour possible est déjà ouvert : il reste une heure à toucher.
 - L'étape est dans l'adresse (`?etape=2`) : le bouton retour du téléphone ramène à la question d'avant.
 - Seules les messes réellement possibles sont proposées (`utils/celebrationSlots.js`) : délai, jours autorisés, messe unique, honoraire du créneau. Le tarif suit la messe choisie.

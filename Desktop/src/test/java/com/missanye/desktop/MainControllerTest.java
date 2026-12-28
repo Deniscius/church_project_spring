@@ -517,6 +517,8 @@ class MainControllerTest {
         var answers=new java.util.LinkedHashMap<String,String>();
         answers.put("/admin/users/paroisse/",q.apply("[{'publicId':'"+id+"70','prenom':'Anne','nom':'Martin','username':'anne','email':'anne@example.test','telephone':'+22890000001','role':'ADMIN','isActive':true},{'publicId':'"+id+"71','prenom':'Père Luc','nom':'Agbeko','username':'pere.luc','email':'luc@example.test','role':'CURE','isActive':true},{'publicId':'"+id+"72','prenom':'Afi','nom':'Togbé','username':'afi','role':'SECRETAIRE','isActive':false}]"));
         answers.put("/admin/profile",q.apply("{'username':'anne','role':'ADMIN','nom':'Martin','prenom':'Anne','email':'anne@example.test','telephone':'+22890000001'}"));
+        answers.put("/admin/profile/email",q.apply("{'email':'anne.martin@gmail.com','expiresInMinutes':10}"));
+        answers.put("/admin/profile/email/confirm",q.apply("{'username':'anne','role':'ADMIN','nom':'Martin','prenom':'Anne','email':'anne.martin@gmail.com','emailVerified':true}"));
         answers.put("/details-paiement/caisse/paroisse/",q.apply("{'totalDuJour':7000,'totalDuMois':148000,'total':1260000,'encaissements':[{'publicId':'"+id+"80','fidele':'Claire Mensah','montant':2000,'dateEncaissement':'"+day+"T08:20:00','encaisseurNom':'Afi Togbé'},{'publicId':'"+id+"81','fidele':'Akouvi Lawson','montant':5000,'dateEncaissement':'"+day+"T09:05:00','encaisseurNom':'Afi Togbé'}]}"));
         answers.put("/comptabilite/comptes/",q.apply("{'soldeDisponible':86000,'soldeEnAttente':12000}"));answers.put("/comptabilite/reversements/",q.apply("[{'publicId':'"+id+"82','montant':150000,'statut':'EN_ATTENTE','motif':'Travaux de la sacristie','createdAt':'"+day+"T10:00:00'}]"));
         answers.put("/facture/paroisse/",q.apply("[{'publicId':'"+id+"83','refFacture':'FAC-2026-0141','montant':2000,'statutPaiement':'PAYE','dateEmission':'"+day+"T08:21:00','codeSuivieDemande':'MS-SA-K7PQ2M2XD3'}]"));
@@ -557,6 +559,14 @@ class MainControllerTest {
                 for(int i=0;i<tab.getValue().length;i++){int index=i;await(()->ready(views[0].root,"administrationRefresh"));if(tab.getValue()[i]==null)continue;
                     fx(()->((javafx.scene.control.ToggleButton)new java.util.ArrayList<>(views[0].root.lookupAll(".section-tab")).get(index)).fire());await(()->ready(views[0].root,"administrationRefresh"));fx(()->sharp(views[0].root,"bureau-"+tab.getValue()[index]+".png"));}
             }
+            fx(()->views[0].navigation("navProfile").fire());await(()->ready(views[0].root,"administrationRefresh"));
+            fx(()->((javafx.scene.control.ToggleButton)new java.util.ArrayList<>(views[0].root.lookupAll(".section-tab")).get(0)).fire());await(()->ready(views[0].root,"administrationRefresh")&&views[0].root.lookup("#changeEmail")!=null);
+            Platform.runLater(()->button(views[0].root,"changeEmail").fire());await(()->openDialog()!=null);
+            fx(()->{var pane=openDialog();var email=(javafx.scene.control.TextField)pane.lookup("#emailAddress");assertEquals("anne@example.test",email.getText(),"L’adresse à confirmer est déjà écrite");
+                email.setText("anne.martin");button(pane,"emailNext").fire();assertTrue(pane.lookup("#emailProblem").isVisible());sharp(pane,"bureau-22e-erreur.png");assertNotNull(openDialog());email.setText("anne.martin@gmail.com");assertFalse(pane.lookup("#emailProblem").isVisible());sharp(pane,"bureau-22c-adresse.png");button(pane,"emailNext").fire();});
+            await(()->openDialog().lookup("#emailCode").getParent().isVisible());
+            fx(()->{var pane=openDialog();sharp(pane,"bureau-22d-code.png");((javafx.scene.control.TextField)pane.lookup("#emailCode")).setText("482 913");button(pane,"emailNext").fire();});
+            await(()->openDialog()==null);await(()->ready(views[0].root,"administrationRefresh"));
             fx(()->views[0].navigation("navReceipt").fire());await(()->ready(views[0].root,"administrationRefresh"));fx(()->sharp(views[0].root,"bureau-20-recu.png"));
             for(var page:new String[][]{{"navCollections","11-quetes"},{"navLiturgy","13-equipes-liturgiques"},{"navPastoral","14-vie-pastorale"}}){
                 fx(()->views[0].navigation(page[0]).fire());await(()->ready(views[0].root,"administrationRefresh")&&!views[0].root.lookupAll(".row-button").isEmpty());

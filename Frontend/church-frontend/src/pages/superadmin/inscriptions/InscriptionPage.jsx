@@ -126,7 +126,7 @@ function Registration({ registration }) {
 
   return (
     <>
-      {welcome ? <p className="alert-success" role="status">Paroisse acceptée.{welcome.emailParoisse ? ` Son adresse e-mail est ${welcome.emailParoisse}.` : ''}{registration.paroisseActive ? '' : ' Il reste à ouvrir son accès.'}</p> : null}
+      {welcome ? <p className="alert-success" role="status">Paroisse acceptée.{registration.paroisseActive ? '' : ' Il reste à ouvrir son accès.'}</p> : null}
       {registration.statut === 'REJETEE' ? <p className="alert-info">Inscription refusée.{registration.message ? ` Motif envoyé : ${registration.message}` : ''}</p> : null}
       {accepted && subscriptions.data && registration.paroissePublicId ? (
         <SubscriptionCard

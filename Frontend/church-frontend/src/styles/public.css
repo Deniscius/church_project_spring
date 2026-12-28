@@ -278,6 +278,7 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .calendar-head h3, .times h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
 .calendar-day { height: 46px; }
 .step-fields { display: grid; gap: 22px; }
+.step-fields + .choice-list { margin-top: 28px; }
 .step-title ~ .step-parishes { margin-top: 10px; }
 
 .step-foot { position: sticky; bottom: 0; z-index: 20; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 0 max(12px, env(safe-area-inset-bottom)); }

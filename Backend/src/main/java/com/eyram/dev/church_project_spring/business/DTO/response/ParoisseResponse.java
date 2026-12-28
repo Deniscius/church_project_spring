@@ -10,6 +10,7 @@ public record ParoisseResponse(
         String nom,
         String adresse,
         String email,
+        boolean emailVerified,
         String telephone,
         Boolean isActive,
         Boolean isSystem,

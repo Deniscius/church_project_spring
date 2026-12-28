@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import EmailChange from '../../../components/admin/EmailChange';
 import AppButton from '../../../components/ui/AppButton';
 import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
@@ -96,6 +97,18 @@ function Settings({ parishId, parish, logo }) {
         </div>
         <div className="button-row"><AppButton type="submit" variant="secondary" loading={save.isPending}>Enregistrer le téléphone</AppButton></div>
       </form>
+      <section>
+        <h2>E-mail de la paroisse</h2>
+        <EmailChange
+          id="receipt-email"
+          current={parish.email}
+          verified={parish.emailVerified}
+          send={(email) => parishService.sendEmailCode(parishId, email)}
+          confirm={(code) => parishService.confirmEmail(parishId, code)}
+          onSaved={async () => { await queryClient.invalidateQueries({ queryKey: ['recu', parishId] }); setMessage({ ok: true, text: 'Adresse e-mail confirmée.' }); }}
+          hint="Écrite sur les reçus. Les nouvelles des virements y arrivent."
+        />
+      </section>
       <PdfPreviewModal
         open={preview}
         title="Exemple de reçu"

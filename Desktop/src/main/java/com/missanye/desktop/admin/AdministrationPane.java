@@ -200,7 +200,8 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
             // La personne modifie elle-même son identité et son mot de passe dans « Mon profil ».
             if(member&&List.of("password","roleParoisse").contains(field.key())){values.put(field.key(),()->field.key().equals("roleParoisse")?JSON.getNodeFactory().textNode(value.asText("SECRETAIRE")):JSON.nullNode());continue;}
             if(member&&List.of("nom","prenom","username","email","telephone").contains(field.key())){values.put(field.key(),()->value);continue;}
-            var node=control(field,value);node.setId("admin-"+field.key());if(List.of("profile","parish").contains(kind)&&field.key().equals("email"))node.setDisable(true);
+            if(List.of("profile","parish").contains(kind)&&field.key().equals("email")){values.put("email",()->value.isMissingNode()?JSON.nullNode():value);form.getChildren().add(emailRow(kind,field.label(),initial));continue;}
+            var node=control(field,value);node.setId("admin-"+field.key());
             form.getChildren().add(field.kind()==Kind.BOOLEAN?node:labelled(field.label()+(field.required()||node.isDisabled()||kind.equals("schedules")&&field.key().equals("jourSemaine")?"":" (facultatif)"),node));
         }
         if(kind.equals("prices")){
@@ -239,6 +240,12 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
         }
         if(kind.equals("choirs"))extra("Inviter le responsable",selected!=null&&service.allowed("choir:invite"),()->execute(()->service.invite(selected),this::invitation),"secondary-button");
         filling=false;buttons();
+    }
+    private VBox emailRow(String kind,String title,JsonNode source){
+        String email=source.path("email").asText("");boolean own=!email.isBlank()&&!email.endsWith("@missanye.com"),sure=source.path("emailVerified").asBoolean();
+        var change=new Button(!own?"Ajouter une adresse":sure?"Changer d’adresse":"Confirmer ou changer");change.setId("changeEmail");change.getStyleClass().add("link-button");change.setDisable(!service.online());
+        change.setOnAction(e->{if(!dirty||discard())EmailDialog.show(view,service,kind,own&&!sure?email:"").ifPresent(saved->{dirty=false;changed.run();afterLoad="Votre adresse est confirmée.";load();});});
+        var line=new HBox(16,Ui.text(own?email+(sure?"":", pas encore confirmée"):"Aucune adresse"),change);line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);return new VBox(2,Ui.text(title,"field-label"),line);
     }
     private void invitation(JsonNode answer){
         String token=answer.path("token").asText("");var dialog=view.decorate(new Dialog<Void>(),520);dialog.setTitle("Invitation de la chorale");dialog.setHeaderText("Invitation à transmettre");dialog.getDialogPane().getButtonTypes().add(new ButtonType("Fermer",ButtonBar.ButtonData.CANCEL_CLOSE));

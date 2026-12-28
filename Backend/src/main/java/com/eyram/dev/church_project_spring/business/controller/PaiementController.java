@@ -23,6 +23,7 @@ import java.util.Map;
 public class PaiementController {
 
     private final OnlinePaymentService payments;
+    private final com.eyram.dev.church_project_spring.business.service.email.EmailAddressService emailAddressService;
 
     @GetMapping("/quote/{codeSuivie}")
     public ResponseEntity<PaymentFeeBreakdown> quote(@PathVariable String codeSuivie) {
@@ -43,6 +44,7 @@ public class PaiementController {
     @PostMapping("/checkout/{codeSuivie}")
     public ResponseEntity<PaymentCheckoutResponse> checkout(@PathVariable String codeSuivie, @jakarta.validation.Valid @RequestBody(required=false) CheckoutInput input) {
         log.info("POST /paiements/checkout — préparation SasPay");
+        if (input != null) emailAddressService.requireReachable(input.email());
         return ResponseEntity.ok(payments.checkout(codeSuivie,input==null?null:input.email()));
     }
 

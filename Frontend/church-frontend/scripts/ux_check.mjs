@@ -185,6 +185,7 @@ const SCREENS = [
   ['paiement', '/paiement'],
   ['paiement-retour', '/paiement?status=pending'],
   ['offres', '/offres'],
+  ['demande-2-email', '/demande?etape=2', false, chosen, async (page) => { const field = page.locator('input[type=email]').first(); await field.fill('afi.mensah@gmial.com'); await field.press('Tab'); }],
   ['inscription-paroisse', '/inscription-paroisse'],
   ['telechargement', '/telechargement'],
   ['plan-du-site', '/plan-du-site'],

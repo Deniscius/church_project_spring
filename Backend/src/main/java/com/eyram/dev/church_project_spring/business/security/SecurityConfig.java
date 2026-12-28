@@ -174,6 +174,8 @@ public class SecurityConfig {
                         // Paramètres de la paroisse courante
                         .requestMatchers(HttpMethod.PATCH, "/paroisses/*/coordonnees")
                         .hasAuthority(Permission.PARISH_SETTINGS_MANAGE.authority())
+                        .requestMatchers(HttpMethod.POST, "/paroisses/*/email", "/paroisses/*/email/confirm")
+                        .hasAuthority(Permission.PARISH_SETTINGS_MANAGE.authority())
                         .requestMatchers(HttpMethod.POST, "/paroisses/*/logo")
                         .hasAuthority(Permission.PARISH_SETTINGS_MANAGE.authority())
                         .requestMatchers(HttpMethod.DELETE, "/paroisses/*/logo")

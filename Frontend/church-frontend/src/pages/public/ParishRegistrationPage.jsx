@@ -6,6 +6,7 @@ import AppAlert from '../../components/ui/AppAlert';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
 import AppSelect from '../../components/ui/AppSelect';
+import EmailInput from '../../components/ui/EmailInput';
 import PhoneField from '../../components/ui/PhoneField';
 import { validateOptionalPhone } from '../../utils/phone';
 import { FieldLabel } from '../../components/ui/HelpTip';
@@ -14,6 +15,7 @@ import { inscriptionService } from '../../services/inscription.service';
 import { planSaasService } from '../../services/planSaas.service';
 import { apiClient } from '../../services/http/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { emailError } from '../../utils/email';
 import { HELP } from '../../constants/helpTips';
 import { sanitizePersonNameInput, personNameError } from '../../utils/personName';
 import { DEFAULT_PHONE_COUNTRY_ISO } from '../../utils/phone';
@@ -252,10 +254,7 @@ export default function ParishRegistrationPage() {
       if (!form.adresse.trim() || form.adresse.trim().length < 5) {
         return 'Indiquez une adresse complète (quartier, rue, ville).';
       }
-      if (form.email.trim()) {
-        const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
-        if (!okEmail) return 'E-mail de la paroisse invalide.';
-      }
+      if (emailError(form.email)) return `E-mail de la paroisse : ${emailError(form.email)}`;
       const phone = validateOptionalPhone(form.telephoneCountryIso, form.telephoneNational);
       if (!phone.ok) return phone.message;
     }
@@ -292,8 +291,8 @@ export default function ParishRegistrationPage() {
       setError('Indiquez votre e-mail personnel.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.adminEmail.trim())) {
-      setError('Indiquez une adresse e-mail personnelle valide.');
+    if (emailError(form.adminEmail)) {
+      setError(emailError(form.adminEmail));
       return;
     }
     if (!form.adminNom.trim() || !form.adminPrenom.trim()) {
@@ -583,23 +582,14 @@ export default function ParishRegistrationPage() {
                 ) : null}
               </div>
 
-              <div className="form-field">
-                <FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>
-                  E-mail de la paroisse (facultatif)
-                </FieldLabel>
-                <AppInput
-                  id="reg-email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={150}
-                  value={form.email}
-                  onChange={(e) => setField('email', e.target.value)}
-                  placeholder="ex. secretariat@paroisse.tg"
-                />
-                <span className="muted text-sm">
-                  L’adresse du secrétariat, si elle existe.
-                </span>
-              </div>
+              <EmailInput
+                id="reg-email"
+                label={<FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>E-mail de la paroisse (facultatif)</FieldLabel>}
+                value={form.email}
+                onChange={(value) => setField('email', value)}
+                placeholder="ex. secretariat@paroisse.tg"
+                hint="L’adresse du secrétariat, si elle existe."
+              />
 
               <div className="form-field">
                 <FieldLabel htmlFor="reg-tel-national" help={HELP.inscription.telephone}>
@@ -697,21 +687,16 @@ export default function ParishRegistrationPage() {
                     disabled={otpVerified}
                   />
                 </div>
-                <div className="form-field full">
-                  <FieldLabel htmlFor="reg-admin-email" help={HELP.inscription.adminEmail} required>
-                    E-mail personnel (recevra le code)
-                  </FieldLabel>
-                  <AppInput
-                    id="reg-admin-email"
-                    required
-                    type="email"
-                    autoComplete="email"
-                    value={form.adminEmail}
-                    onChange={(e) => setField('adminEmail', e.target.value)}
-                    disabled={otpVerified}
-                    placeholder="ex. jean.dupont@gmail.com"
-                  />
-                </div>
+                <EmailInput
+                  id="reg-admin-email"
+                  label={<FieldLabel htmlFor="reg-admin-email" help={HELP.inscription.adminEmail} required>Votre e-mail</FieldLabel>}
+                  required
+                  value={form.adminEmail}
+                  onChange={(value) => setField('adminEmail', value)}
+                  disabled={otpVerified}
+                  placeholder="ex. jean.dupont@gmail.com"
+                  hint="Le code y est envoyé. Vous vous connecterez ensuite avec cette adresse."
+                />
                 <div className="form-field">
                   <FieldLabel htmlFor="reg-admin-tel-national" help={HELP.inscription.telephone}>
                     Téléphone
@@ -898,8 +883,8 @@ export default function ParishRegistrationPage() {
             </div>
 
             <p className="muted text-sm">
-              Aucun paiement maintenant. Après validation, un e-mail professionnel Missanye
-              sera associé à la paroisse et vous pourrez vous connecter.
+              Aucun paiement maintenant. Après validation, vous vous connecterez avec votre
+              identifiant ou votre adresse e-mail.
             </p>
           </section>
         ) : null}

@@ -58,6 +58,7 @@ Il reste à créer **Postgres** (`missanye-db`, même région) et le **static si
    | `SPRING_MAIL_USERNAME` | identifiant SMTP fourni par Brevo |
    | `SPRING_MAIL_PASSWORD` | **clé SMTP Brevo**, jamais la clé API |
    | `APP_MAIL_FROM` | expéditeur vérifié dans Brevo (ex. `noreply@missanye.com`) |
+   | `APP_MAIL_CHECK_DOMAIN` | `true` par défaut : une adresse dont le domaine ne reçoit pas de courrier est refusée ; `false` pour couper ce contrôle |
    | `APP_URL` | `https://missanye-web.onrender.com` |
    | `SASPAY_ENABLED` | `false` tant que le marchand n'est pas configuré |
    | `SASPAY_API_KEY` | secret du backend, jamais une variable `VITE_*` |

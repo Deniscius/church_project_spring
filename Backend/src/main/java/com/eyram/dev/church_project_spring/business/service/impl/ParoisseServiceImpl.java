@@ -16,7 +16,7 @@ import com.eyram.dev.church_project_spring.business.repositories.ParoisseAccessR
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.ParoisseService;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.documents.StoredFileService;
 import com.eyram.dev.church_project_spring.business.utils.RibTogoValidator;
 import com.eyram.dev.church_project_spring.business.utils.exception.AlreadyExistException;
@@ -31,7 +31,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -44,7 +44,7 @@ public class ParoisseServiceImpl implements ParoisseService {
     private final DoyenneRepository doyenneRepository;
     private final ParoisseMapper paroisseMapper;
     private final TenantAccessService tenantAccessService;
-    private final ProfessionalEmailService professionalEmailService;
+    private final EmailAddressService emailAddressService;
     private final StoredFileService storedFileService;
 
     @Override
@@ -75,7 +75,7 @@ public class ParoisseServiceImpl implements ParoisseService {
         // gratuit, et sans cloner un catalogue pour une fiche encore inactive.
         paroisse.appliquerStatut(StatutTenant.PROSPECT);
         paroisse.setDoyenne(doyenne);
-        professionalEmailService.assignToParoisse(paroisse);
+        paroisse.setEmail(emailAddressService.requireReachable(normalizedRequest.email()));
 
         return paroisseMapper.modelToDto(paroisseRepository.save(paroisse));
     }
@@ -164,9 +164,10 @@ public class ParoisseServiceImpl implements ParoisseService {
 
         paroisseMapper.updateEntityFromDto(normalizedRequest, paroisse);
         paroisse.setDoyenne(doyenne);
-        // E-mail pro immuable une fois attribué ; sinon (re)génération automatique.
-        if (!professionalEmailService.isProfessional(paroisse.getEmail())) {
-            professionalEmailService.assignToParoisse(paroisse);
+        String email = normalizedRequest.email();
+        if (!Objects.equals(email, normalizeEmail(paroisse.getEmail()))) {
+            paroisse.setEmail(emailAddressService.requireReachable(email));
+            paroisse.setEmailVerifiedAt(null);
         }
 
         Paroisse updatedParoisse = paroisseRepository.save(paroisse);
@@ -178,9 +179,11 @@ public class ParoisseServiceImpl implements ParoisseService {
         Paroisse paroisse = findActiveParoisse(publicId);
         tenantAccessService.checkParoisseAccess(paroisse);
 
-        // L'e-mail reste une adresse professionnelle générée ; le téléphone et le RIB sont libres.
-        if (!professionalEmailService.isProfessional(paroisse.getEmail())) {
-            professionalEmailService.assignToParoisse(paroisse);
+        String email = normalizeEmail(request.email());
+        if (email != null && !email.equalsIgnoreCase(paroisse.getEmail())) {
+            throw new BusinessRuleException(
+                    "Pour changer l'adresse e-mail de la paroisse, confirmez la nouvelle avec le code que nous y envoyons."
+            );
         }
         paroisse.setTelephone(blankToNull(request.telephone()));
         paroisse.setNomBanque(blankToNull(request.nomBanque()));
@@ -357,13 +360,7 @@ public class ParoisseServiceImpl implements ParoisseService {
     }
 
     private String normalizeEmail(String email) {
-        String normalized = normalizeOptional(
-                email,
-                3,
-                150,
-                "L'email doit contenir entre 3 et 150 caractères"
-        );
-        return normalized == null ? null : normalized.toLowerCase(Locale.ROOT);
+        return emailAddressService.normalize(email);
     }
 
     private void validateLength(String value, int minLength, int maxLength, String message) {

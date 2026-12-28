@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePlatformSave } from '../../../hooks/queries/usePlatform';
 import { userService } from '../../../services/user.service';
+import { emailError } from '../../../utils/email';
 import { PARISH_JOBS, isPlatformRole, randomPassword, usualUsername } from '../../../utils/teamRoles';
 import AppButton from '../../ui/AppButton';
 import AppInput from '../../ui/AppInput';
+import EmailInput from '../../ui/EmailInput';
 import AppSelect from '../../ui/AppSelect';
 import ChoiceList from '../../ui/ChoiceList';
 
@@ -13,7 +15,7 @@ import ChoiceList from '../../ui/ChoiceList';
  * parishes : paroisses au choix ; sans cette liste, la paroisse est celle de parishId.
  */
 export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', parishes = null, backTo, submitLabel }) {
-  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', username: '', password: '', role: jobs[0].value, parishId });
+  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', email: '', username: '', password: '', role: jobs[0].value, parishId });
   const [problem, setProblem] = useState('');
   const [created, setCreated] = useState(null);
   const save = usePlatformSave();
@@ -29,6 +31,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
       [form.nom.trim().length < 2, 'Écrivez le nom.'],
       [!isGlobal && !form.parishId, 'Choisissez la paroisse.'],
       [!/^[A-Za-z0-9._-]{3,100}$/.test(username), 'L’identifiant contient au moins 3 lettres ou chiffres, sans espace ni accent.'],
+      [emailError(form.email), emailError(form.email)],
       [form.password.length < 8, 'Le mot de passe contient au moins 8 caractères.'],
     ].find(([test]) => test);
     setProblem(missing ? missing[1] : '');
@@ -37,7 +40,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
       nom: form.nom.trim(),
       prenom: form.prenom.trim(),
       username,
-      email: '',
+      email: form.email.trim(),
       telephone: form.telephone.trim(),
       password: form.password,
       role: form.role,
@@ -57,6 +60,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
           <div><dt>Mot de passe</dt><dd>{created.password}</dd></div>
           {created.email ? <div><dt>E-mail</dt><dd>{created.email}</dd></div> : null}
         </dl>
+        <p>{created.email ? 'À sa première connexion, Missanye lui demandera de confirmer cette adresse avec un code.' : 'À sa première connexion, Missanye lui proposera d’ajouter son adresse e-mail.'}</p>
         <div className="button-row"><Link className="btn btn-primary" to={backTo}>C’est noté</Link></div>
       </div>
     );
@@ -97,6 +101,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
         <label htmlFor="team-phone">Téléphone <span className="optional">(facultatif)</span></label>
         <AppInput id="team-phone" type="tel" maxLength={50} autoComplete="off" value={form.telephone} onChange={change('telephone')} />
       </div>
+      <EmailInput id="team-email" label="Son e-mail" optional autoComplete="off" value={form.email} onChange={(email) => set({ email })} hint="Son adresse personnelle. Elle lui servira à retrouver son mot de passe." />
       {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
       <div className="button-row"><AppButton type="submit" loading={save.isPending}>{submitLabel}</AppButton></div>
     </form>

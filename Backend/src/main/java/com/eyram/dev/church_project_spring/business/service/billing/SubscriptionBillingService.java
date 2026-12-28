@@ -7,18 +7,15 @@ import com.eyram.dev.church_project_spring.business.config.CacheConfig;
 import com.eyram.dev.church_project_spring.business.config.PlatformBillingProperties;
 import com.eyram.dev.church_project_spring.business.entities.Paroisse;
 import com.eyram.dev.church_project_spring.business.entities.ParoisseAbonnement;
-import com.eyram.dev.church_project_spring.business.entities.ParoisseAccess;
 import com.eyram.dev.church_project_spring.business.entities.PlanSaas;
 import com.eyram.dev.church_project_spring.business.enums.StatutAbonnement;
 import com.eyram.dev.church_project_spring.business.enums.StatutTenant;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseAbonnementRepository;
-import com.eyram.dev.church_project_spring.business.repositories.ParoisseAccessRepository;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
-import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.PlanSaasService;
 import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.business.service.tenant.TenantCatalogBootstrapService;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -55,9 +52,7 @@ public class SubscriptionBillingService {
     private final PlanSaasService planSaasService;
     private final TenantCatalogBootstrapService tenantCatalogBootstrapService;
     private final TenantAccessService tenantAccessService;
-    private final ProfessionalEmailService professionalEmailService;
-    private final ParoisseAccessRepository paroisseAccessRepository;
-    private final UserRepository userRepository;
+    private final EmailAddressService emailAddressService;
     private final TransactionTemplate transactionTemplate;
     private final CacheManager cacheManager;
     private final AdministrativeAuditService administrativeAuditService;
@@ -131,10 +126,11 @@ public class SubscriptionBillingService {
                                     + " ligne.");
                         return result;
                     }
-                    if (!StringUtils.hasText(parish.getEmail()))
+                    String customerEmail = emailAddressService.contactOf(parish);
+                    if (!StringUtils.hasText(customerEmail))
                         throw new com.eyram.dev.church_project_spring.shared.BusinessRuleException(
-                                "Une adresse e-mail paroissiale est nécessaire pour le paiement"
-                                    + " SasPay.");
+                                "Ajoutez d'abord une adresse e-mail à la paroisse : le reçu du"
+                                    + " paiement y est envoyé.");
                     var body = new LinkedHashMap<String, Object>();
                     body.put(
                             "amount",
@@ -144,7 +140,7 @@ public class SubscriptionBillingService {
                     body.put("currency", "XOF");
                     body.put("country", sasPayProperties.getCountry());
                     body.put("description", "Abonnement Missanye — " + effective);
-                    body.put("customer_email", parish.getEmail());
+                    body.put("customer_email", customerEmail);
                     body.put("customer_name", parish.getNom());
                     body.put(
                             "return_url",
@@ -321,19 +317,10 @@ public class SubscriptionBillingService {
         if (paroisse != null) {
             paroisse.appliquerStatut(StatutTenant.ACTIVE);
             paroisse.setSubscriptionExpiresAt(fin);
-            if (!professionalEmailService.isProfessional(paroisse.getEmail())) {
-                professionalEmailService.assignToParoisse(paroisse);
-            }
             paroisseRepository.save(paroisse);
             // Première activation : la paroisse reçoit le catalogue plateforme
             // (horaires, types, forfaits) si elle n'en a pas encore.
             tenantCatalogBootstrapService.seedDefaultsIfEmpty(paroisse);
-            for (ParoisseAccess access : paroisseAccessRepository.findByParoisseAndStatusDelFalse(paroisse)) {
-                if (access.getUser() != null && !professionalEmailService.isProfessional(access.getUser().getEmail())) {
-                    professionalEmailService.assignToUser(access.getUser(), paroisse);
-                    userRepository.save(access.getUser());
-                }
-            }
             log.info(
                     "Abonnement actif pour paroisse {} jusqu'au {} ({})",
                     paroisse.getNom(),

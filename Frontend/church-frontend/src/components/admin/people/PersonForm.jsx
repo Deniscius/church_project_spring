@@ -45,11 +45,11 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removal, read
     >
       <dl className="facts">
         <div><dt>Identifiant</dt><dd>{person.username}</dd></div>
-        {person.email ? <div><dt>E-mail</dt><dd><a className="linkish" href={`mailto:${person.email}`}>{person.email}</a></dd></div> : null}
+        {person.email ? <div><dt>E-mail</dt><dd><a className="linkish" href={`mailto:${person.email}`}>{person.email}</a>{person.emailVerified ? null : <small>Pas encore confirmée</small>}</dd></div> : null}
         {person.telephone ? <div><dt>Téléphone</dt><dd><a className="linkish" href={`tel:${person.telephone}`}>{person.telephone}</a></dd></div> : null}
         {children}
       </dl>
-      {isSelf ? <p>Votre nom, votre téléphone et votre mot de passe se changent dans <Link className="linkish" to={ROUTES.PROFILE}>votre profil</Link>.</p> : null}
+      {isSelf ? <p>Votre nom, votre téléphone, votre e-mail et votre mot de passe se changent dans <Link className="linkish" to={ROUTES.PROFILE}>votre profil</Link>.</p> : null}
       {readOnly ? null : <ChoiceList legend="Rôle" options={choices} value={role} onChange={setRole} />}
       {isSelf || readOnly ? null : <CheckLine label="Peut se connecter" checked={active} onChange={setActive} />}
       {save.error && !removing ? <p className="alert-error" role="alert">{save.error.message}</p> : null}

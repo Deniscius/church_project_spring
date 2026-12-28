@@ -242,3 +242,19 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 @media (max-width: 380px) { .mobile-tabs > * { font-size: 0.875rem; } .mobile-tabs b { margin-left: 3px; } }
 
 @media print { .side, .mobile-head, .mobile-tabs { display: none; } .admin-shell { display: block; } }
+
+/* Adresse e-mail : l’état, puis l’adresse et le code dans la même place */
+.facts > div:has(.email-steps) { grid-template-columns: minmax(0, 1fr); }
+.facts > div:has(.email-steps) > dt { display: none; }
+.email-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; }
+.email-line p { margin: 0; overflow-wrap: anywhere; }
+.email-line strong { font-weight: 600; }
+.email-line small, .facts dd small { display: block; color: var(--muted); font-size: 0.9375rem; font-weight: 400; }
+.email-steps { display: grid; max-width: 520px; gap: 18px; font-weight: 400; }
+.email-steps > p { margin: 0; }
+.email-steps .button-row { margin: 0; gap: 4px 20px; }
+.code-input.input { max-width: 200px; font-size: 1.375rem; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; }
+.email-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 24px; border: 1px solid var(--border); border-left: 4px solid var(--accent, var(--primary)); border-radius: var(--radius); background: var(--surface); padding: 14px 18px; }
+.email-notice p { margin: 0; }
+.email-notice > div { display: flex; align-items: center; gap: 20px; }
+.email-notice .text-action { white-space: nowrap; }

@@ -80,6 +80,12 @@ getByIdPublic: (publicId) =>
       { auth: true }
     ),
 
+  /** Envoie un code à la nouvelle adresse de la paroisse, puis l’enregistre quand le code est recopié. */
+  sendEmailCode: (paroisseId, email) =>
+    apiClient(`${PUBLIC_API_BASE}/${paroisseId}/email`, { method: 'POST', body: JSON.stringify({ email }) }, { auth: true }),
+  confirmEmail: (paroisseId, code) =>
+    apiClient(`${PUBLIC_API_BASE}/${paroisseId}/email/confirm`, { method: 'POST', body: JSON.stringify({ code }) }, { auth: true }),
+
   uploadLogo: (paroisseId, file) => {
     const form = new FormData();
     form.append('logo', file);

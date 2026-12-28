@@ -1,7 +1,10 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseCoordonneesRequest;
+import com.eyram.dev.church_project_spring.business.DTO.request.EmailChangeRequest;
+import com.eyram.dev.church_project_spring.business.DTO.request.EmailCodeRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseRequest;
+import com.eyram.dev.church_project_spring.business.service.email.EmailConfirmationService;
 import com.eyram.dev.church_project_spring.business.DTO.response.AnnuaireParoisseResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoissePublicResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.ParoisseResponse;
@@ -38,6 +41,7 @@ import java.util.UUID;
 public class ParoisseController {
 
     private final ParoisseService paroisseService;
+    private final EmailConfirmationService emailConfirmationService;
     private final DemandeReceiptService demandeReceiptService;
 
     @PostMapping
@@ -91,6 +95,25 @@ public class ParoisseController {
             @Valid @RequestBody ParoisseCoordonneesRequest request
     ) {
         return ResponseEntity.ok(paroisseService.updateCoordonnees(publicId, request));
+    }
+
+    /** Envoie un code à la nouvelle adresse ; rien ne change avant sa confirmation. */
+    @PostMapping("/{publicId}/email")
+    @PreAuthorize("hasAuthority('parish-settings:manage')")
+    public ResponseEntity<EmailConfirmationService.Sent> changeEmail(
+            @PathVariable UUID publicId,
+            @Valid @RequestBody EmailChangeRequest request
+    ) {
+        return ResponseEntity.ok(emailConfirmationService.sendToParish(publicId, request.email()));
+    }
+
+    @PostMapping("/{publicId}/email/confirm")
+    @PreAuthorize("hasAuthority('parish-settings:manage')")
+    public ResponseEntity<ParoisseResponse> confirmEmail(
+            @PathVariable UUID publicId,
+            @Valid @RequestBody EmailCodeRequest request
+    ) {
+        return ResponseEntity.ok(emailConfirmationService.confirmParish(publicId, request.code()));
     }
 
     @PostMapping(value = "/{publicId}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

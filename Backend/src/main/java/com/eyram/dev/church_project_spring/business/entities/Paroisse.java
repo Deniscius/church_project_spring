@@ -34,6 +34,10 @@ public class Paroisse extends BaseEntity {
     @Column(name = "email", length = 150)
     private String email;
 
+    /** Moment où la paroisse a prouvé qu'elle reçoit ses messages à cette adresse. */
+    @Column(name = "email_verified_at")
+    private java.time.LocalDateTime emailVerifiedAt;
+
     @Column(name = "telephone", length = 50)
     private String telephone;
 

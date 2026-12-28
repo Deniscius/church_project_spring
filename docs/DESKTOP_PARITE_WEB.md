@@ -21,14 +21,14 @@ pas intégrées dans ce parcours.
 | Forfaits / honoraires | Réglages → Messes et tarifs → Tarifs | Type de demande, code, nom, nature normale/dominicale/spéciale, montant XOF, durée, nombre de célébrations, jours restreints à ceux du type, heure personnalisée, description, activation |
 | Équipe | Réglages → Équipe | Identité et mot de passe initial à la création, rôle applicatif, fonction paroissiale, activation, rattachement à la paroisse courante ; modification du rôle/activation sans réinitialiser l’identité du titulaire |
 | Chorales | Vie de la paroisse → Chorales | Nom, description, modification/désactivation, invitation avec copie du jeton et date d’expiration |
-| Reçu et identité paroissiale | Réglages → Reçu | Nom/adresse et e-mail professionnel consultables, téléphone, banque avec choix et nom libre, titulaire, RIB/IBAN normalisé et vérifié, logo PNG/JPEG, retrait du logo, export du reçu modèle |
+| Reçu et identité paroissiale | Réglages → Reçu | Nom et adresse consultables, e-mail changé par un code envoyé à la nouvelle adresse (connexion nécessaire), téléphone, banque avec choix et nom libre, titulaire, RIB/IBAN normalisé et vérifié, logo PNG/JPEG, retrait du logo, export du reçu modèle |
 | Feuille d’intentions | Aujourd’hui ou Intentions à lire → Imprimer les intentions | Date, sélection des messes, inclusion des intentions validées non payées, moteur PDF partagé avec le backend |
 | Factures / détail | Comptes et quêtes → Factures | Référence, fidèle, intention, date, montant, statut, mode et détail du règlement (frais, net, transaction) |
 | Paiements | Paiements | Demandes de la paroisse, coordonnées du fidèle, montant, statut et mode de paiement ; encaissement et rapprochement restent dans le parcours Demandes |
 | Journal de caisse | Comptes et quêtes → Trésorerie → Espèces au secrétariat | Totaux, jour/mois, nombre d’encaissements, date, encaisseur, code, fidèle, montant et recherche |
 | Compte paroissial | Comptes et quêtes → Trésorerie → Payé en ligne | Solde disponible et en attente |
 | Reversements | Comptes et quêtes → Trésorerie → Virements | Historique, montant, statut, motif et référence ; demande avec minimum 100 XOF, solde et RIB vérifiés côté serveur |
-| Mon profil | Mon profil | Nom, prénoms et téléphone ; e-mail professionnel, identifiant et rôle non modifiables ; changement de mot de passe courant/nouveau/confirmation |
+| Mon profil | Mon profil | Nom, prénoms et téléphone ; e-mail personnel changé par un code envoyé à la nouvelle adresse (connexion nécessaire) ; identifiant et rôle non modifiables ; changement de mot de passe courant/nouveau/confirmation |
 | Mise à jour de l’application | Réglages → Cet ordinateur | Actualisation des données et parcours de mise à jour Windows existant |
 
 ## Points corrigés pendant la revue

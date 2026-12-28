@@ -8,7 +8,7 @@ if urlparse(FRONT).hostname not in ('localhost', '127.0.0.1'):
     raise RuntimeError('Use a loopback frontend with synthetic data')
 CODE = 'MS-SP-ABCDEFGHJK'
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'), headless=True, args=['--no-sandbox'])
     for width in (1280, 390):
         context = browser.new_context(viewport={'width': width, 'height': 900})
         context.add_init_script("sessionStorage.setItem('ms_nav_payment_code','" + CODE + "')")
@@ -21,7 +21,7 @@ with sync_playwright() as p:
                 if request.request.method == 'OPTIONS':
                     request.fulfill(status=204, headers=headers); return
                 if '/paiements/quote/' in url:
-                    data = {'montantFacture': 2000, 'montantCharge': 2100, 'montantFraisPlateforme': 100, 'montantFraisAgregeateur': 0, 'providerFeesPending': True}
+                    data = {'montantFacture': 2000, 'montantCharge': 2100, 'montantFrais': 100, 'montantFraisPlateforme': 100, 'montantFraisAgregeateur': 0, 'providerFeesPending': True}
                 elif '/paiements/checkout/' in url:
                     posted.append(json.loads(request.request.post_data or '{}'))
                     request.fulfill(status=409, content_type='application/json', headers=headers, body=json.dumps({'message': 'SasPay simulé : paiement non initié'})); return
@@ -38,7 +38,7 @@ with sync_playwright() as p:
                 request.abort()
         page.route('**/*', route)
         page.goto(FRONT + '/paiement')
-        expect(page.get_by_text('Total avant frais d’opérateur', exact=True)).to_be_visible()
+        expect(page.get_by_text('Total avant frais bancaires', exact=True)).to_be_visible()
         expect(page.get_by_text('SasPay, notre partenaire de paiement')).to_be_visible()
         email = page.get_by_role('textbox', name='E-mail')
         email.fill('payeur@example.test')
@@ -47,7 +47,8 @@ with sync_playwright() as p:
         assert posted == [{'email': 'payeur@example.test'}]
         assert page.url.endswith('/paiement')
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
-        page.screenshot(path=f'/workspace/work/saspay-payment-{width}.png', full_page=True)
+        if os.environ.get('SASPAY_TEST_SHOTS'):
+            page.screenshot(path=f"{os.environ['SASPAY_TEST_SHOTS']}/saspay-payment-{width}.png", full_page=True)
         context.close()
     browser.close()
 print('PASS: desktop/mobile SasPay fee disclosure, payer email, safe failure and no horizontal overflow')

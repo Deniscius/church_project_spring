@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AppButton from '../../components/ui/AppButton';
-import AppInput from '../../components/ui/AppInput';
 import CopyCode from '../../components/public/CopyCode';
 import LoadState from '../../components/public/LoadState';
+import EmailInput from '../../components/ui/EmailInput';
 import PaymentChoice from '../../components/public/PaymentChoice';
 import PaymentFeeBreakdown from '../../components/public/PaymentFeeBreakdown';
 import { usePaymentFees } from '../../hooks/queries/usePaymentFees';
@@ -13,7 +13,8 @@ import { requestService } from '../../services/request.service';
 import { demandeCelebration } from '../../utils/celebrationText';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getPaymentCode, setPaymentCode } from '../../utils/sensitiveNav';
-import { emailError, persistDemandeCreationResult } from '../../utils/publicDemandeValidation';
+import { emailError } from '../../utils/email';
+import { persistDemandeCreationResult } from '../../utils/publicDemandeValidation';
 
 const CHECKS = 4;
 const messageOf = (error, fallback) => (error instanceof Error && error.message ? error.message : fallback);
@@ -208,20 +209,13 @@ export default function PublicPaymentPage() {
             onChange={changeMode}
           />
           {online && needsEmail ? (
-            <div className="form-field">
-              <label htmlFor="paiement-email">E-mail</label>
-              <AppInput
-                id="paiement-email"
-                type="email"
-                autoComplete="email"
-                maxLength={150}
-                value={email}
-                aria-invalid={Boolean(emailMessage)}
-                onChange={(event) => { setEmail(event.target.value); setEmailMessage(''); }}
-              />
-              <small className="muted">La confirmation du paiement y est envoyée.</small>
-              {emailMessage ? <p className="field-error" role="alert">{emailMessage}</p> : null}
-            </div>
+            <EmailInput
+              id="paiement-email"
+              value={email}
+              problem={emailMessage}
+              onChange={(value) => { setEmail(value); setEmailMessage(''); }}
+              hint="La confirmation du paiement y est envoyée."
+            />
           ) : null}
         </>
       ) : null}

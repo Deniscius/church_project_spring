@@ -3,7 +3,8 @@ package com.eyram.dev.church_project_spring.business.service.billing;
 import com.eyram.dev.church_project_spring.business.DTO.response.InscriptionOtpVerifyResponse;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseInscriptionRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
-import com.eyram.dev.church_project_spring.business.service.ProfessionalEmailService;
+import com.eyram.dev.church_project_spring.business.service.SlugService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,9 @@ class InscriptionOtpServiceTest {
     @Mock
     private AppMailService mailService;
     @Mock
-    private ProfessionalEmailService professionalEmailService;
+    private SlugService slugService;
+    @Mock
+    private EmailAddressService emailAddressService;
     @Mock
     private UserRepository userRepository;
     @Mock
@@ -45,7 +48,8 @@ class InscriptionOtpServiceTest {
     void setUp() {
         service = new InscriptionOtpService(
                 mailService,
-                professionalEmailService,
+                slugService,
+                emailAddressService,
                 userRepository,
                 inscriptionRepository
         );
@@ -53,9 +57,9 @@ class InscriptionOtpServiceTest {
 
     @Test
     void verifyOtp_doesNotExposePasswordInResponse_andEmailsIt() throws Exception {
-        when(professionalEmailService.slugify("Saint Joseph")).thenReturn("saint-joseph");
-        when(professionalEmailService.slugify("Jean")).thenReturn("jean");
-        when(professionalEmailService.slugify("Dupont")).thenReturn("dupont");
+        when(slugService.slugify("Saint Joseph")).thenReturn("saint-joseph");
+        when(slugService.slugify("Jean")).thenReturn("jean");
+        when(slugService.slugify("Dupont")).thenReturn("dupont");
         when(userRepository.existsByUsernameIgnoreCaseAndStatusDelFalse(anyString())).thenReturn(false);
         when(inscriptionRepository.existsByAdminUsernameIgnoreCaseAndStatusDelFalse(anyString())).thenReturn(false);
 
@@ -111,9 +115,9 @@ class InscriptionOtpServiceTest {
 
     @Test
     void proofRejectsParishChangedAfterOtpVerification() throws Exception {
-        when(professionalEmailService.slugify("Saint Joseph")).thenReturn("saint-joseph");
-        when(professionalEmailService.slugify("Jean")).thenReturn("jean");
-        when(professionalEmailService.slugify("Dupont")).thenReturn("dupont");
+        when(slugService.slugify("Saint Joseph")).thenReturn("saint-joseph");
+        when(slugService.slugify("Jean")).thenReturn("jean");
+        when(slugService.slugify("Dupont")).thenReturn("dupont");
         when(userRepository.existsByUsernameIgnoreCaseAndStatusDelFalse(anyString())).thenReturn(false);
         when(inscriptionRepository.existsByAdminUsernameIgnoreCaseAndStatusDelFalse(anyString())).thenReturn(false);
 

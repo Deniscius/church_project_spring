@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import AppInput from '../../ui/AppInput';
+import EmailInput from '../../ui/EmailInput';
 import PhoneField from '../../ui/PhoneField';
 import PaymentChoice from '../PaymentChoice';
 import PaymentFeeBreakdown from '../PaymentFeeBreakdown';
@@ -10,28 +11,6 @@ import { formatCurrency } from '../../../utils/formatCurrency';
 import { draftCelebration } from '../../../utils/celebrationText';
 import { DEFAULT_PHONE_COUNTRY_ISO } from '../../../utils/phone';
 import { DEFAULT_FIDELE_NAME, sanitizePersonNameInput } from '../../../utils/personName';
-
-function EmailField({ speciale }) {
-  const { draft, patch } = usePublicDemandeDraft();
-  return (
-    <div className="form-field">
-      <label htmlFor="fd-email">E-mail</label>
-      <AppInput
-        id="fd-email"
-        type="email"
-        autoComplete="email"
-        maxLength={150}
-        required
-        aria-describedby="fd-email-aide"
-        value={draft.emailFidele}
-        onChange={(event) => patch({ emailFidele: event.target.value })}
-      />
-      <small id="fd-email-aide" className="muted">
-        {speciale ? 'La paroisse vous répond à cette adresse.' : 'La confirmation du paiement y est envoyée.'}
-      </small>
-    </div>
-  );
-}
 
 /** Dernière étape : relire, laisser son numéro, choisir le paiement, envoyer. */
 export default function SendStep({ onEdit, onReset }) {
@@ -74,7 +53,13 @@ export default function SendStep({ onEdit, onReset }) {
             })}
           />
         </div>
-        <EmailField speciale={speciale} />
+        <EmailInput
+          id="fd-email"
+          required
+          value={draft.emailFidele}
+          onChange={(emailFidele) => patch({ emailFidele })}
+          hint={speciale ? 'La paroisse vous répond à cette adresse.' : 'La confirmation du paiement y est envoyée.'}
+        />
       </div>
 
       <PaymentChoice

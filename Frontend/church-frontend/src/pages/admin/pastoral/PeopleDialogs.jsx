@@ -1,8 +1,10 @@
 import React from 'react';
 import AppInput from '../../../components/ui/AppInput';
+import EmailInput from '../../../components/ui/EmailInput';
 import CheckLine from '../../../components/ui/CheckLine';
 import ViewTabs from '../../../components/ui/ViewTabs';
 import { GROUP_KINDS, PERSON_KINDS, sameName, usualYear } from '../../../utils/pastoral';
+import { emailError } from '../../../utils/email';
 import CardDialog from './CardDialog';
 
 const named = (values) => (values.name.trim() ? '' : 'Écrivez le nom.');
@@ -17,7 +19,7 @@ export function PersonForm({ data, card, imported, save, onClose }) {
       imported={imported}
       start={{ name: '', kind: 'PERSON', email: null, phone: null }}
       title={card?.id ? card.values.name : 'Ajouter une personne'}
-      check={named}
+      check={(values) => named(values) || emailError(values.email) || ''}
       twin={twinIn(data.people)}
       prepare={(values) => ({ ...values, email: values.email?.trim() || null, phone: values.phone?.trim() || null, updateContacts: data.contactsVisible })}
       save={save}
@@ -30,7 +32,7 @@ export function PersonForm({ data, card, imported, save, onClose }) {
           {data.contactsVisible ? (
             <div className="field-pair">
               <div className="form-field"><label htmlFor="person-phone">Téléphone <span className="optional">(facultatif)</span></label><AppInput id="person-phone" type="tel" maxLength={40} value={values.phone || ''} onChange={(event) => change({ phone: event.target.value })} /></div>
-              <div className="form-field"><label htmlFor="person-email">E-mail <span className="optional">(facultatif)</span></label><AppInput id="person-email" type="email" maxLength={200} value={values.email || ''} onChange={(event) => change({ email: event.target.value })} /></div>
+              <EmailInput id="person-email" optional autoComplete="off" value={values.email || ''} onChange={(email) => change({ email })} />
             </div>
           ) : null}
         </>

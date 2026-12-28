@@ -13,28 +13,11 @@ import {
   isDateAllowedForDays,
   isTrentaineForfait,
 } from './schedulingUtils';
+import { emailError } from './email';
 import {
   DEFAULT_PHONE_COUNTRY_ISO,
   validatePhoneForCountry,
 } from './phone';
-
-/** Aligné sur une validation e-mail pragmatique (HTML5 / Jakarta @Email). */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
-
-export function isValidEmail(value) {
-  const trimmed = String(value ?? '').trim();
-  if (!trimmed) return true;
-  return EMAIL_PATTERN.test(trimmed) && trimmed.length <= 150;
-}
-
-export function emailError(value) {
-  const trimmed = String(value ?? '').trim();
-  if (!trimmed) return null;
-  if (!isValidEmail(trimmed)) {
-    return 'L’adresse e-mail n’est pas valide.';
-  }
-  return null;
-}
 
 function collect(fn) {
   const errors = [];

@@ -19,6 +19,7 @@ import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRep
 import com.eyram.dev.church_project_spring.business.service.DemandeReceiptService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
 import com.eyram.dev.church_project_spring.business.service.PublicDemandeViewService;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -46,11 +47,14 @@ import java.util.UUID;
 public class DemandeController {
 
     private final DemandeService demandeService;
+    private final EmailAddressService emailAddressService;
     private final DemandeReceiptService demandeReceiptService;
     private final PublicDemandeViewService publicDemandeViewService;
 
     @PostMapping
     public ResponseEntity<DemandeResponse> create(@Valid @RequestBody DemandeRequest request) {
+        // Vérifiée ici et non dans le service : une demande déjà encaissée sans Internet ne doit pas être refusée pour cela.
+        emailAddressService.requireReachable(request.emailFidele());
         return new ResponseEntity<>(demandeService.create(request), HttpStatus.CREATED);
     }
 

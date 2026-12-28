@@ -111,6 +111,10 @@ export const profileService = {
       { auth: true }
     ),
 
+  /** Envoie un code à la nouvelle adresse, puis l’enregistre quand le code est recopié. */
+  sendEmailCode: (email) => apiClient(`${PROFILE_BASE}/email`, { method: 'POST', body: JSON.stringify({ email }) }, { auth: true }),
+  confirmEmail: (code) => apiClient(`${PROFILE_BASE}/email/confirm`, { method: 'POST', body: JSON.stringify({ code }) }, { auth: true }),
+
   changePassword: ({ currentPassword, newPassword }) =>
     apiClient(
       `${PROFILE_BASE}/password`,

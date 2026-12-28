@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
+import EmailInput from '../../../components/ui/EmailInput';
 import AppSelect from '../../../components/ui/AppSelect';
 import BankNameField from '../../../components/ui/BankNameField';
 import LoadError from '../../../components/ui/LoadError';
@@ -10,6 +11,8 @@ import PageHeader from '../../../components/ui/PageHeader';
 import { ROUTES } from '../../../constants/routes';
 import { useDeaneries, usePlatformSave } from '../../../hooks/queries/usePlatform';
 import { parishService } from '../../../services/parish.service';
+import { emailError } from '../../../utils/email';
+import { isMadeUpEmail } from '../../../utils/madeUpEmail';
 import { validateRibTogo } from '../../../utils/ribTogo';
 
 function ParishForm({ parish, deaneryId }) {
@@ -22,6 +25,7 @@ function ParishForm({ parish, deaneryId }) {
     nom: parish?.nom || '',
     adresse: parish?.adresse || '',
     telephone: parish?.telephone || '',
+    email: isMadeUpEmail(parish?.email) ? '' : parish?.email || '',
     doyennePublicId: parish?.doyennePublicId || deaneryId || '',
     nomBanque: parish?.nomBanque || '',
     titulaireCompte: parish?.titulaireCompte || '',
@@ -37,6 +41,7 @@ function ParishForm({ parish, deaneryId }) {
       [form.nom.trim().length < 2, 'Écrivez le nom de la paroisse.'],
       [!form.doyennePublicId, 'Choisissez le doyenné.'],
       [form.adresse.trim().length < 3, 'Écrivez l’adresse : le quartier et la ville suffisent.'],
+      [emailError(form.email), emailError(form.email)],
       [!rib.valid, rib.message],
     ].find(([test]) => test);
     setProblem(wrong ? wrong[1] : '');
@@ -44,7 +49,7 @@ function ParishForm({ parish, deaneryId }) {
     const values = {
       nom: form.nom.trim(),
       adresse: form.adresse.trim(),
-      email: parish?.email || null,
+      email: form.email.trim() || null,
       telephone: form.telephone.trim() || null,
       doyennePublicId: form.doyennePublicId,
       nomBanque: form.nomBanque.trim() || null,
@@ -53,7 +58,7 @@ function ParishForm({ parish, deaneryId }) {
     };
     save.mutate(() => (parish ? parishService.update(parish.publicId, values) : parishService.create(values)), (saved) => {
       queryClient.removeQueries({ queryKey: ['fiche', 'paroisse', saved.publicId] });
-      navigate(`${ROUTES.PARISHES}/${saved.publicId}`, { replace: true, state: { info: parish ? 'Modification enregistrée.' : `${saved.nom} est ajoutée. Son adresse e-mail est ${saved.email}.` } });
+      navigate(`${ROUTES.PARISHES}/${saved.publicId}`, { replace: true, state: { info: parish ? 'Modification enregistrée.' : `${saved.nom} est ajoutée.` } });
     });
   };
 
@@ -70,6 +75,7 @@ function ParishForm({ parish, deaneryId }) {
         <small id="parish-address-hint">Le quartier et la ville suffisent.</small>
       </div>
       <div className="form-field"><label htmlFor="parish-phone">Téléphone <span className="optional">(facultatif)</span></label><AppInput id="parish-phone" type="tel" maxLength={50} autoComplete="off" value={form.telephone} onChange={change('telephone')} /></div>
+      <EmailInput id="parish-email" optional autoComplete="off" value={form.email} onChange={(email) => set({ email })} hint="L’adresse que le secrétariat lit vraiment. La paroisse peut aussi l’ajouter elle-même." />
       <details className="more" open={Boolean(parish?.ibanOrRib)}>
         <summary>Compte bancaire, pour recevoir les virements</summary>
         <div className="dialog-form">
@@ -82,7 +88,6 @@ function ParishForm({ parish, deaneryId }) {
           </div>
         </div>
       </details>
-      <p className="muted">{parish?.email ? `L’adresse ${parish.email} a été créée avec la paroisse et ne change pas.` : 'Son adresse e-mail sera créée à partir de son nom.'}</p>
       {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
       <div className="button-row"><AppButton type="submit" loading={save.isPending}>{parish ? 'Enregistrer' : 'Ajouter la paroisse'}</AppButton></div>
     </form>

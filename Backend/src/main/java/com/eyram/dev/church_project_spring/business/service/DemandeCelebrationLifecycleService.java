@@ -14,6 +14,7 @@ import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.business.utils.FideleNameUtils;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class DemandeCelebrationLifecycleService {
     private final DemandePaymentProperties properties;
     private final AppMailService appMailService;
     private final Clock clock;
+    private final EmailAddressService emailAddressService;
 
     @Transactional
     public CelebrationIntentionResponse markCelebrated(UUID demandeDatePublicId) {
@@ -247,7 +249,8 @@ public class DemandeCelebrationLifecycleService {
 
     private void sendParishReminder(Demande demande, LocalDateTime celebrationAt) {
         Paroisse paroisse = demande.getParoisse();
-        if (paroisse == null || !StringUtils.hasText(paroisse.getEmail())) {
+        String to = emailAddressService.contactOf(paroisse);
+        if (to == null) {
             return;
         }
         String when = celebrationAt.toLocalDate().format(DATE_FORMAT)
@@ -272,7 +275,7 @@ public class DemandeCelebrationLifecycleService {
                 demande.getIntention() != null ? demande.getIntention() : "—",
                 when
         );
-        appMailService.sendTextAsync(paroisse.getEmail().trim(), subject, body);
+        appMailService.sendTextAsync(to, subject, body);
     }
 
     private String publicBase() {

@@ -32,6 +32,7 @@ import com.eyram.dev.church_project_spring.business.mappers.ParoisseAccessMapper
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseAccessRepository;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
+import com.eyram.dev.church_project_spring.business.service.email.EmailAddressService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.business.utils.exception.EntityNotFoundException;
 
@@ -51,7 +52,7 @@ public class EnhancedUserService {
     private final ParoisseAccessRepository paroisseAccessRepository;
     private final ParoisseAccessMapper paroisseAccessMapper;
     private final PasswordEncoder passwordEncoder;
-    private final ProfessionalEmailService professionalEmailService;
+    private final EmailAddressService emailAddressService;
 
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.AUTH_USER_DETAILS, allEntries = true)
@@ -72,6 +73,9 @@ public class EnhancedUserService {
             throw new BusinessRuleException("Le nom d'utilisateur est déjà pris");
         }
 
+        emailAddressService.requireReachable(request.email());
+        emailAddressService.requireFree(request.email(), null);
+
         User user = new User();
         user.setNom(request.nom());
         user.setPrenom(request.prenom());
@@ -83,17 +87,6 @@ public class EnhancedUserService {
         user.setIsGlobal(request.isGlobal());
         user.setIsActive(request.isActive());
         user.setStatusDel(false);
-
-        if (!Boolean.TRUE.equals(request.isGlobal())
-                && request.paroisses() != null
-                && !request.paroisses().isEmpty()) {
-            Paroisse firstParish = paroisseRepository
-                    .findByPublicIdAndStatusDelFalse(request.paroisses().get(0).getParoisseId())
-                    .orElse(null);
-            if (firstParish != null) {
-                professionalEmailService.assignToUser(user, firstParish);
-            }
-        }
 
         User savedUser = userRepository.save(user);
 
@@ -142,7 +135,7 @@ public class EnhancedUserService {
             // Identité, coordonnées et mot de passe n'appartiennent qu'au titulaire du compte.
             user.setNom(request.nom());
             user.setPrenom(request.prenom());
-            applyEmailUpdate(user, request.email());
+            requireSameEmail(user, request.email());
             user.setTelephone(request.telephone());
             if (request.password() != null && !request.password().isBlank()) {
                 user.setPassword(passwordEncoder.encode(request.password()));
@@ -789,17 +782,7 @@ public class EnhancedUserService {
     }
 
     private String normalizeEmail(String value) {
-        String normalized = normalizeOptional(
-                value, 150, "L'adresse e-mail ne doit pas dépasser 150 caractères"
-        );
-        if (normalized == null) {
-            return null;
-        }
-        normalized = normalized.toLowerCase(Locale.ROOT);
-        if (!normalized.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$")) {
-            throw new BusinessRuleException("L'adresse e-mail est invalide");
-        }
-        return normalized;
+        return emailAddressService.normalize(value);
     }
 
     private String normalizeRequired(
@@ -930,20 +913,13 @@ public class EnhancedUserService {
         return !collapseSpaces(requested).equals(collapseSpaces(current));
     }
 
-    /**
-     * E-mail professionnel généré à l'activation : immuable.
-     * Les adresses hors domaine plateforme restent librement modifiables.
-     */
-    private void applyEmailUpdate(User user, String requestedEmail) {
-        if (professionalEmailService.isProfessional(user.getEmail())) {
-            if (requestedEmail != null && differs(user.getEmail(), requestedEmail)) {
-                throw new BusinessRuleException(
-                        "L'e-mail professionnel de la paroisse ne peut pas être modifié."
-                );
-            }
-            return;
+    /** Une adresse ne change qu'avec le code reçu à la nouvelle adresse (EmailConfirmationService). */
+    private void requireSameEmail(User user, String requestedEmail) {
+        if (requestedEmail != null && !requestedEmail.equalsIgnoreCase(user.getEmail())) {
+            throw new BusinessRuleException(
+                    "Pour changer d'adresse e-mail, confirmez la nouvelle avec le code que nous y envoyons."
+            );
         }
-        user.setEmail(requestedEmail);
     }
 
     private String collapseSpaces(String value) {
@@ -963,7 +939,7 @@ public class EnhancedUserService {
         user.setPrenom(normalizeRequired(request.prenom(), 2, 150,
                 "Le prénom est obligatoire",
                 "Le prénom doit contenir entre 2 et 150 caractères"));
-        applyEmailUpdate(user, normalizeEmail(request.email()));
+        requireSameEmail(user, normalizeEmail(request.email()));
         user.setTelephone(normalizeOptional(
                 request.telephone(), 50, "Le téléphone ne doit pas dépasser 50 caractères"
         ));
@@ -1007,7 +983,8 @@ public class EnhancedUserService {
                 user.getTelephone(),
                 user.getRole() != null ? user.getRole().name() : null,
                 user.getIsActive(),
-                user.getIsGlobal()
+                user.getIsGlobal(),
+                user.getEmailVerifiedAt() != null
         );
     }
 }

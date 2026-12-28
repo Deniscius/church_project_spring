@@ -104,5 +104,9 @@ public final class ParishAdministration {
     }
     public JsonNode invite(JsonNode choir)throws Exception{verifyLivePermission("choir:invite");String id=choir.path("publicId").asText();UUID.fromString(id);return api.post("chorales/"+id+"/invitations",JSON.createObjectNode());}
     public JsonNode logo(java.nio.file.Path image)throws Exception{var m=all().stream().filter(x->x.id().equals("parish")).findFirst().orElseThrow();permit(m,true);return image==null?api.send("DELETE","paroisses/"+parish+"/logo",null):api.uploadLogo(parish,image);}
+    /** Changer d'adresse e-mail : un code part à la nouvelle adresse, puis l'adresse est gardée quand il est recopié. */
+    private String emailPath(String module)throws Exception{permit(all().stream().filter(x->x.id().equals(module)).findFirst().orElseThrow(),true);return module.equals("parish")?"paroisses/"+parish+"/email":"admin/profile/email";}
+    public JsonNode sendEmailCode(String module,String email)throws Exception{return api.post(emailPath(module),JSON.createObjectNode().put("email",email));}
+    public JsonNode confirmEmail(String module,String code)throws Exception{return api.post(emailPath(module)+"/confirm",JSON.createObjectNode().put("code",code));}
     public byte[] sampleReceipt()throws Exception{if(!allowed("parish:read")||api==null)throw new IllegalArgumentException("Connexion et permission de lecture de la paroisse nécessaires.");return api.binary("paroisses/"+parish+"/recu-modele.pdf");}
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import EmailChange from '../../../components/admin/EmailChange';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
 import LoadError from '../../../components/ui/LoadError';
@@ -85,6 +86,7 @@ function Password() {
 
 export default function ProfilePage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { data: profile, error, refetch } = useQuery({ queryKey: ['profil'], queryFn: profileService.get, refetchOnWindowFocus: false });
   return (
     <div className="stack">
@@ -98,7 +100,20 @@ export default function ProfilePage() {
             <h2>Connexion</h2>
             <dl className="facts">
               <div><dt>Identifiant</dt><dd>{profile.username}</dd></div>
-              {profile.email ? <div><dt>E-mail</dt><dd>{profile.email}</dd></div> : null}
+              <div>
+                <dt>E-mail</dt>
+                <dd>
+                  <EmailChange
+                    id="profile-email"
+                    current={profile.email}
+                    verified={profile.emailVerified}
+                    send={profileService.sendEmailCode}
+                    confirm={profileService.confirmEmail}
+                    onSaved={(updated) => queryClient.setQueryData(['profil'], updated)}
+                    hint="Votre adresse personnelle convient. Elle sert à vous connecter et à retrouver votre mot de passe."
+                  />
+                </dd>
+              </div>
             </dl>
             <details className="more"><summary>Changer le mot de passe</summary><Password /></details>
           </section>

@@ -1903,3 +1903,6 @@ a.btn-ghost:focus {
 .time-picker button:hover { border-color: var(--primary); }
 .time-picker button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .time-picker button:disabled { border-color: transparent; background: none; color: var(--muted); font-weight: 400; cursor: default; }
+
+.email-suggestion { margin: 6px 0 0; overflow-wrap: anywhere; }
+.email-suggestion .link-button { min-height: 44px; font-weight: 700; }

@@ -6,6 +6,7 @@ import IntentionField from '../../../components/public/demande/IntentionField';
 import DayStep from '../../../components/public/demande/DayStep';
 import AppInput from '../../../components/ui/AppInput';
 import AppDialog from '../../../components/ui/AppDialog';
+import EmailInput from '../../../components/ui/EmailInput';
 import PhoneField from '../../../components/ui/PhoneField';
 import { PublicDemandeDraftProvider, usePublicDemandeDraft } from '../../../contexts/publicDemandeDraft.context';
 import { useTypePaiementsPublicQuery } from '../../../hooks/queries/usePublicReferentiel';
@@ -149,20 +150,15 @@ function CounterRequest() {
                 />
               </div>
               {speciale ? (
-                <div className="form-field">
-                  <label htmlFor="fd-email">E-mail du fidèle</label>
-                  <AppInput
-                    id="fd-email"
-                    type="email"
-                    autoComplete="off"
-                    maxLength={150}
-                    required
-                    aria-describedby="fd-email-aide"
-                    value={draft.emailFidele}
-                    onChange={(event) => patch({ emailFidele: event.target.value })}
-                  />
-                  <small id="fd-email-aide" className="muted">La réponse de la paroisse y est envoyée.</small>
-                </div>
+                <EmailInput
+                  id="fd-email"
+                  label="E-mail du fidèle"
+                  autoComplete="off"
+                  required
+                  value={draft.emailFidele}
+                  onChange={(emailFidele) => patch({ emailFidele })}
+                  hint="La réponse de la paroisse y est envoyée."
+                />
               ) : null}
             </div>
           </div>

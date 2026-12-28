@@ -49,6 +49,14 @@ class GlobalExceptionHandlerAsyncTest {
         assertThat(output).doesNotContain("Unhandled exception", "ERROR", "WARN");
     }
 
+    @Test
+    void callerMistakesAreNotIncidents(CapturedOutput output) throws Exception {
+        mvc.perform(get("/unknown")).andExpect(status().isNotFound());
+        mvc.perform(get("/needs-day")).andExpect(status().isBadRequest());
+
+        assertThat(output).doesNotContain("Unhandled exception", "ERROR");
+    }
+
     @RestController
     static class FailingController {
         @GetMapping("/disconnected")
@@ -60,6 +68,15 @@ class GlobalExceptionHandlerAsyncTest {
         @GetMapping("/refused")
         void refused() {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        @GetMapping("/unknown")
+        void unknown() throws Exception {
+            throw new org.springframework.web.servlet.resource.NoResourceFoundException(org.springframework.http.HttpMethod.GET, "unknown");
+        }
+
+        @GetMapping("/needs-day")
+        void needsDay(@org.springframework.web.bind.annotation.RequestParam String day) {
         }
 
         @GetMapping("/broken")

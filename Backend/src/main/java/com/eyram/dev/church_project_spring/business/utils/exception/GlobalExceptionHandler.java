@@ -15,7 +15,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -225,6 +227,17 @@ public class GlobalExceptionHandler {
         log.debug("Too many requests on {}", request.getDescription(false));
         // Sans corps : le flux d'événements n'accepte pas de réponse JSON.
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+    }
+
+    /** Adresse inconnue ou paramètre oublié : une erreur de l'appelant, pas une panne à signaler. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorMessage> handleUnknownAddress(NoResourceFoundException ex, WebRequest request) {
+        return buildResponse(HttpStatus.NOT_FOUND, "Adresse introuvable", request);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorMessage> handleMissingParameter(MissingServletRequestParameterException ex, WebRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Il manque le paramètre '" + ex.getParameterName() + "'", request);
     }
 
     @ExceptionHandler(Exception.class)

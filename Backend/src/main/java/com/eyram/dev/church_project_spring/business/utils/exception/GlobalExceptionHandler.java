@@ -14,6 +14,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -215,6 +216,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void handleClientDisconnected(AsyncRequestNotUsableException ex, WebRequest request) {
         log.debug("Client disconnected on {}: {}", request.getDescription(false), ex.getMessage());
+    }
+
+    /** « Trop de connexions » est une limite voulue : le navigateur réessaie, ce n'est pas une panne. */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorMessage> handleResponseStatus(ResponseStatusException ex, WebRequest request) {
+        if (!HttpStatus.TOO_MANY_REQUESTS.equals(ex.getStatusCode())) return handleAllException(ex, request);
+        log.debug("Too many requests on {}", request.getDescription(false));
+        // Sans corps : le flux d'événements n'accepte pas de réponse JSON.
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
     }
 
     @ExceptionHandler(Exception.class)

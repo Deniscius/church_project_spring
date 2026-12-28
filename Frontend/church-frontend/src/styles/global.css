@@ -2088,7 +2088,8 @@ a.btn-ghost:focus {
 }
 
 .dialog-panel--sm { width: min(100%, 360px); }
-.dialog-panel--md { width: min(100%, 420px); }
+.dialog-panel--md { width: min(100%, 460px); }
+.dialog-panel--lg { width: min(100%, 600px); }
 
 .dialog-panel--success {
   border-color: color-mix(in srgb, var(--success) 35%, var(--border));
@@ -2113,9 +2114,11 @@ a.btn-ghost:focus {
   color: var(--success);
 }
 
+.dialog-actions .btn, .pdf-preview-head .btn { min-height: 44px; font-size: 1rem; }
+
 .dialog-title {
   margin: 0 0 0.65rem;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   color: var(--text);
 }
 

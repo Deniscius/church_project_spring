@@ -4,7 +4,7 @@ import { PERMISSIONS } from '../constants/roles';
 import { useAuth } from './useAuth';
 import { usePermissions } from './usePermissions';
 import { useTenant } from './useTenant';
-import { countToHandle, useParishDemandeStats } from './queries/useParishDemandes';
+import { useParishDemandeStats } from './queries/useParishDemandes';
 
 /** Menu de la personne connectée, avec le nombre de demandes à traiter. */
 export function useAdminNav() {
@@ -19,7 +19,7 @@ export function useAdminNav() {
   const nav = useMemo(() => adminNav({ has, isPlatformUser, isIntervening }), [has, isPlatformUser, isIntervening]);
   return {
     ...nav,
-    toHandle: countToHandle(stats),
+    toHandle: stats?.aTraiter ?? 0,
     placeName: inParish ? (activeParish?.name || 'Paroisse') : 'Espace plateforme',
   };
 }

@@ -10,7 +10,6 @@
 .find .btn { width: auto; flex: none; }
 .find small { color: var(--muted); font-size: 1rem; }
 
-.text-action { display: inline-flex; min-height: 44px; align-items: center; color: var(--primary); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 
 /* Sur téléphone, les intentions sont déjà dans la barre du bas. */
 @media (max-width: 960px) { .today .page-header-actions .btn-secondary { display: none; } }

@@ -58,7 +58,7 @@ function mock(path, authed) {
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
   if (path.includes('/programme')) return [{ date: day, creneaux: horaires.slice(0, 2) }];
   if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
-  if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
+  if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
   if (path.includes('/horaires')) return horaires;
   if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];
   if (path.includes('/type-demandes')) return [type];
@@ -68,6 +68,7 @@ function mock(path, authed) {
   if (path.includes('/paiements/quote')) return price('TMONEY', 54);
   if (path.includes('/paiements/frais')) return [price('TMONEY', 54), price('FLOOZ', 43), price('CARTE')];
   if (/\/demandes\/(code|d1)/.test(path)) return demande;
+  if (/\/demandes\/paroisse\/[^/]+\/liste/.test(path)) return { content: [demande, { ...demande, publicId: 'd2', statutDemande: 'VALIDEE' }, { ...demande, publicId: 'd3', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', dateDetailsPaiement: '2029-12-21T09:00:00' }], totalElements: 43, totalPages: 3, page: 0, size: 20 };
   if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
   return [];
 }
@@ -101,6 +102,8 @@ const SCREENS = [
   ['admin-demandes', '/admin/demandes', true],
   ['admin-demande-nouvelle', '/admin/demandes/nouvelle', true],
   ['admin-demande-detail', '/admin/demandes/d1', true],
+  ['admin-demande-jour', '/admin/demandes/d1/modifier', true],
+  ['admin-demandes-toutes', '/admin/demandes?vue=toutes', true],
   ['admin-feuille-intentions', '/admin/feuille-intentions', true],
   ['admin-paiements', '/admin/paiements', true],
   ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],

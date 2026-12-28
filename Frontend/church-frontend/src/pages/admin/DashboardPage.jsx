@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/ui/PageHeader';
 import Chevron from '../../components/ui/Chevron';
+import LoadError from '../../components/ui/LoadError';
 import { useAuth } from '../../hooks/useAuth';
 import { useTenant } from '../../hooks/useTenant';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -17,15 +18,6 @@ import { compareTimeAsc, formatHeure, formatTime } from '../../utils/formatTime'
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatFideleName } from '../../utils/personName';
 import './DashboardPage.css';
-
-function LoadError({ children, onRetry }) {
-  return (
-    <p className="alert-error" role="alert">
-      {children}{' '}
-      <button type="button" className="linkish" onClick={onRetry}>Réessayer</button>
-    </p>
-  );
-}
 
 function TodoRow({ to, title, detail }) {
   return (
@@ -57,7 +49,7 @@ function Todo({ parishId }) {
     <ul className="rows">
       {waiting ? (
         <TodoRow
-          to={`${ROUTES.REQUESTS}?statut=EN_ATTENTE`}
+          to={ROUTES.REQUESTS}
           title={`${canAnswer ? 'Répondre à ' : ''}${waiting} ${waiting > 1 ? 'messes spéciales' : 'messe spéciale'}${canAnswer ? '' : ` ${waiting > 1 ? 'attendent' : 'attend'} une réponse`}`}
           detail={canAnswer ? 'À accepter ou à refuser' : 'Le curé ou l’administrateur doit accepter ou refuser'}
         />
@@ -71,7 +63,7 @@ function Todo({ parishId }) {
         />
       ))}
       {more ? (
-        <TodoRow to={`${ROUTES.REQUESTS}?paiement=NON_PAYE`} title="Voir toutes les demandes non payées" detail="Les plus proches sont affichées ici" />
+        <TodoRow to={ROUTES.REQUESTS} title="Voir toutes les demandes non payées" detail="Les plus proches sont affichées ici" />
       ) : null}
     </ul>
   );

@@ -1,13 +1,21 @@
 package com.eyram.dev.church_project_spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.eyram.dev.church_project_spring.business.DTO.request.DemandeRequest;
+import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
+import com.eyram.dev.church_project_spring.business.enums.VueDemandesEnum;
 import com.eyram.dev.church_project_spring.business.repositories.DashboardUnpaidRepository;
+import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +26,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,8 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
 class DashboardUnpaidIntegrationTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired DashboardUnpaidRepository repository;
+  @Autowired DemandeListeRepository listeRepository;
   @Autowired DemandeService service;
   @Autowired Clock clock;
+  @Autowired ObjectMapper json;
   UUID parishPublicId;
   long parish, other, type, forfait, otherType, otherForfait;
   static final LocalDateTime START = LocalDateTime.of(2030, 6, 10, 10, 0);
@@ -289,5 +300,63 @@ class DashboardUnpaidIntegrationTest {
     assertThat(empty.totalElements()).isZero();
     assertThat(empty.totalPages()).isZero();
     assertThat(empty.last()).isTrue();
+  }
+
+  private List<UUID> liste(VueDemandesEnum vue, StatutPaiementEnum paiement, String q) {
+    return service
+        .getListe(parishPublicId, new DemandeListeRepository.Filtre(vue, null, paiement, null, q), 0, 50)
+        .content().stream().map(row -> row.publicId()).toList();
+  }
+
+  @Test
+  void workListsFilterSortAndStayInsideTheParish() {
+    LocalDateTime noon = LocalDateTime.now(clock).plusDays(1).with(LocalTime.NOON);
+    var far = demand(parish, noon.plusDays(20));
+    var later = demand(parish, noon.plusHours(2));
+    var soon = demand(parish, noon);
+    var special = demand(parish, noon.plusDays(30));
+    change(special, "statut_demande='EN_ATTENTE', statut_validation='EN_ATTENTE'");
+    var paid = demand(parish, noon.plusHours(1));
+    change(paid, "statut_paiement='PAYE', prenom_fidele='Afi', nom_fidele='Mensah', tel_fidele='+22890445566'");
+    var cancelled = demand(parish, noon);
+    change(cancelled, "statut_demande='ANNULEE'");
+    var archived = demand(parish, noon);
+    change(archived, "status_del=true");
+    demand(other, noon);
+
+    assertThat(liste(VueDemandesEnum.A_TRAITER, null, null)).containsExactly(soon, later, special);
+    assertThat(service.getParoisseStats(parishPublicId).aTraiter()).isEqualTo(3);
+    assertThat(liste(VueDemandesEnum.A_VENIR, null, null)).containsExactly(soon, paid, later, far, special);
+    assertThat(liste(VueDemandesEnum.TOUTES, null, null))
+        .containsExactlyInAnyOrder(far, later, soon, special, paid, cancelled);
+    assertThat(liste(VueDemandesEnum.TOUTES, StatutPaiementEnum.PAYE, null)).containsExactly(paid);
+    // Ce compte n'a pas le droit d'audit : les archives lui sont refusées, même si la requête les trouve.
+    assertThatThrownBy(() -> liste(VueDemandesEnum.ARCHIVEES, null, null))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThat(listeRepository.find(parish, DemandeListeRepository.Filtre.vue(VueDemandesEnum.ARCHIVEES),
+        noon, noon, 0, 10).content()).containsExactly(archived);
+    assertThat(liste(VueDemandesEnum.TOUTES, null, "mensah AFI")).containsExactly(paid);
+    assertThat(liste(VueDemandesEnum.TOUTES, null, "90 44 55 66")).containsExactly(paid);
+    assertThat(liste(VueDemandesEnum.TOUTES, null, paid.toString())).containsExactly(paid);
+    assertThat(liste(VueDemandesEnum.TOUTES, null, "introuvable")).isEmpty();
+  }
+
+  @Test
+  void movesAnUnpaidRequestToAnotherDayMoreThanOnce() throws Exception {
+    jdbc.update("UPDATE forfait_tarif SET heure_personnalise=true WHERE id=?", forfait);
+    LocalDateTime noon = LocalDateTime.now(clock).plusDays(5).with(LocalTime.NOON);
+    var id = demand(parish, noon);
+    var monday = LocalDateTime.now(clock).toLocalDate().plusDays(5).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    for (var date : List.of(monday, monday.plusDays(1), monday)) {
+      var request = java.util.Map.of(
+          "intention", "Pour la paix", "telFidele", "+22890000000",
+          "heurePersonnalisee", "18:00:00", "dateDebut", date.toString(),
+          "paroissePublicId", parishPublicId.toString(),
+          "typeDemandePublicId", jdbc.queryForObject("SELECT public_id FROM type_demande WHERE id=?", String.class, type),
+          "forfaitTarifPublicId", jdbc.queryForObject("SELECT public_id FROM forfait_tarif WHERE id=?", String.class, forfait),
+          "typePaiementPublicId", jdbc.queryForObject("SELECT public_id FROM type_paiement ORDER BY id LIMIT 1", String.class));
+      var moved = service.update(id, json.convertValue(request, DemandeRequest.class));
+      assertThat(moved.datesCelebration()).containsExactly(date);
+    }
   }
 }

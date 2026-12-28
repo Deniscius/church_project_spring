@@ -5,6 +5,7 @@ import com.eyram.dev.church_project_spring.business.DTO.request.DemandeRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.DemandeValidationRequest;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeParoisseStatsResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse;
+import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
@@ -62,6 +63,10 @@ public interface DemandeService {
             int size,
             boolean includeDeleted
     );
+
+    /** Liste de travail du secrétariat, filtrée et triée par la base. */
+    PageResponse<DemandeResponse> getListe(
+            UUID paroissePublicId, DemandeListeRepository.Filtre filtre, int page, int size);
 
     DemandeParoisseStatsResponse getParoisseStats(UUID paroissePublicId);
 

@@ -1,0 +1,16 @@
+.request { display: grid; gap: 24px; }
+.request-intention > p { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.request-panel { display: grid; align-content: start; gap: 12px; border-radius: 12px; background: var(--tint); padding: 22px; }
+.request-panel > p { margin: 0 0 -8px; color: var(--muted); }
+.request-panel > strong { font-size: 1.875rem; font-weight: 800; line-height: 1.15; }
+.request-panel > small { color: var(--muted); font-size: 1rem; }
+.request-panel > .btn { width: 100%; }
+.request-more h2 { margin: 28px 0 4px; }
+.request-masses summary { min-height: 28px; cursor: pointer; }
+.request-masses ul { margin: 8px 0 0; padding-left: 20px; font-weight: 400; }
+
+@media (min-width: 900px) {
+  .request { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 48px; }
+  .request-panel { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  .request-intention, .request-more { grid-column: 1; }
+}

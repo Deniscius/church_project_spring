@@ -39,25 +39,12 @@ export const requestService = {
     );
   },
 
-  /** Recherche serveur : code, demandeur ou téléphone, sur toute la paroisse. */
-  searchByParish: (paroissePublicId, options = {}) => {
-    const {
-      query = '',
-      page = 0,
-      size = 20,
-      includeDeleted = false,
-      signal,
-    } = options;
-    const params = new URLSearchParams();
-    params.set('q', query);
-    params.set('page', String(page));
-    params.set('size', String(size));
-    params.set('includeDeleted', includeDeleted ? 'true' : 'false');
-    return apiClient(
-      `/demandes/paroisse/${paroissePublicId}/recherche?${params.toString()}`,
-      {},
-      { auth: true, signal }
+  /** Liste de travail : vue (A_TRAITER, A_VENIR, TOUTES, ARCHIVEES), filtres et recherche. */
+  getListe: (paroissePublicId, { signal, ...filters } = {}) => {
+    const params = new URLSearchParams(
+      Object.entries(filters).filter(([, value]) => value !== '' && value != null)
     );
+    return apiClient(`/demandes/paroisse/${paroissePublicId}/liste?${params}`, {}, { auth: true, signal });
   },
 
   getParishStats: (paroissePublicId, options = {}) =>
@@ -144,7 +131,4 @@ export const requestService = {
     ),
 
   remove: (publicId) => apiClient(`/demandes/${publicId}`, { method: 'DELETE' }, { auth: true }),
-
-  getDeletedByParish: (paroissePublicId, options = {}) =>
-    apiClient(`/demandes/paroisse/${paroissePublicId}/supprimees`, {}, { auth: true, signal: options.signal }),
 };

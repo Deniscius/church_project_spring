@@ -1,376 +1,311 @@
-import React, { useEffect, useState } from 'react';
-import { useParishRevision } from '../../../hooks/useParishRevision';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
-import AppBadge from '../../../components/ui/AppBadge';
-import { requestService } from '../../../services/request.service';
-import { paymentService } from '../../../services/payment.service';
-import { formatCurrency } from '../../../utils/formatCurrency';
-import { formatDate } from '../../../utils/formatDate';
-import { formatCelebrationTime } from '../../../utils/formatTime';
-import { paymentStatusLabel } from '../../../utils/statusMapper';
-import { formatFideleName } from '../../../utils/personName';
-import { usePermissions } from '../../../hooks/usePermissions';
-import { PERMISSIONS } from '../../../constants/roles';
 import AppButton from '../../../components/ui/AppButton';
 import AppDialog from '../../../components/ui/AppDialog';
+import Chevron from '../../../components/ui/Chevron';
+import LoadError from '../../../components/ui/LoadError';
 import ReceiptPreviewButton from '../../../components/ui/ReceiptPreviewButton';
+import { PERMISSIONS } from '../../../constants/roles';
+import { ROUTES } from '../../../constants/routes';
+import { paymentModeLabel } from '../../../constants/paymentModes';
+import { useInvalidateParishDemandes } from '../../../hooks/queries/useParishDemandes';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { useTenant } from '../../../hooks/useTenant';
+import { paymentService } from '../../../services/payment.service';
+import { requestService } from '../../../services/request.service';
+import { celebrationsOf, demandeCelebration } from '../../../utils/celebrationText';
+import { demandeState } from '../../../utils/demandeState';
+import { formatCurrency } from '../../../utils/formatCurrency';
+import { formatDate, formatJour, majuscule } from '../../../utils/formatDate';
+import { formatHeure } from '../../../utils/formatTime';
+import { formatFideleName } from '../../../utils/personName';
+import { validateIntention } from '../../../utils/publicDemandeValidation';
+import './RequestDetailsPage.css';
 
+const messageOf = (error, fallback) => (error instanceof Error && error.message) || fallback;
+
+/** Ce qu’il faut faire maintenant, et rien d’autre. */
+function NextStep({ demande, canValidate, canCash, busy, onAccept, onRefuse, onCash }) {
+  const amount = formatCurrency(demande.montant);
+  const state = demandeState(demande);
+  const panel = (label, value, children) => (
+    <aside className="request-panel" aria-label="Prochaine étape">
+      <p>{label}</p>
+      <strong>{value}</strong>
+      {children}
+    </aside>
+  );
+
+  if (demande.statusDel || ['ANNULEE', 'REJETEE'].includes(demande.statutDemande)) {
+    return panel('Cette demande est', state.label.toLowerCase(), demande.validateBy && demande.statutDemande === 'REJETEE'
+      ? <small>Réponse donnée par {demande.validateBy}</small> : null);
+  }
+  if (demande.statutDemande === 'EN_ATTENTE' && demande.validationRequise) {
+    return panel('Messe spéciale', amount, canValidate ? (
+      <>
+        <AppButton onClick={onAccept} loading={busy}>Accepter la demande</AppButton>
+        <AppButton variant="secondary" onClick={onRefuse} disabled={busy}>Refuser</AppButton>
+        <small>{demande.emailFidele ? 'La réponse est envoyée au fidèle par e-mail. ' : ''}Il paie une fois la demande acceptée.</small>
+      </>
+    ) : <small>Le curé ou l’administrateur doit accepter ou refuser cette demande.</small>);
+  }
+  if (demande.statutPaiement === 'PAYE') {
+    return panel('Payé', amount, (
+      <>
+        {demande.codeSuivie ? <ReceiptPreviewButton codeSuivie={demande.codeSuivie} variant="primary" label="Imprimer le reçu" /> : null}
+        <small>
+          {[paymentModeLabel(demande.modePaiement, demande.typePaiementLibelle),
+            demande.dateDetailsPaiement ? `le ${formatDate(demande.dateDetailsPaiement)}` : ''].filter(Boolean).join(', ')}
+        </small>
+      </>
+    ));
+  }
+  const blocked = demande.paiementDisponible === false;
+  return panel('Reste à payer', amount, (
+    <>
+      {demande.statutPaiement === 'EN_ATTENTE' ? <small>Un paiement en ligne est en cours. Attendez son résultat avant de prendre des espèces.</small> : null}
+      {demande.statutPaiement === 'ECHOUE' ? <small>Le paiement en ligne n’a pas abouti.</small> : null}
+      {blocked ? <small>{demande.paiementIndisponibleMotif || 'Cette demande ne peut plus être payée.'}</small> : null}
+      {canCash && !blocked ? (
+        <>
+          <AppButton onClick={onCash} loading={busy}>Encaisser {amount}</AppButton>
+          <small>En espèces, à votre nom. Le reçu s’imprime ensuite.</small>
+        </>
+      ) : null}
+    </>
+  ));
+}
+
+function Masses({ demande }) {
+  const slots = celebrationsOf(demande);
+  if (slots.length < 2) return demandeCelebration(demande) || 'À fixer';
+  const done = slots.filter((slot) => slot.celebre).length;
+  return (
+    <details className="request-masses">
+      <summary>{demandeCelebration(demande)}{done ? `, dont ${done} déjà célébrée${done > 1 ? 's' : ''}` : ''}</summary>
+      <ul>
+        {slots.map((slot) => (
+          <li key={slot.date}>
+            {majuscule(formatJour(slot.date))}{slot.heure ? `, ${formatHeure(slot.heure)}` : ''}{slot.celebre ? ' (célébrée)' : ''}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const ActionLabel = ({ children }) => <><span><strong>{children}</strong></span><Chevron /></>;
 
 export default function RequestDetailsPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { state: arrival } = useLocation();
-  const revision = useParishRevision();
+  const { activeParish } = useTenant();
   const { has } = usePermissions();
-  const [request, setRequest] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateParishDemandes();
   const [info, setInfo] = useState(arrival?.info || null);
-  const [validating, setValidating] = useState(false);
-  const [editingIntention, setEditingIntention] = useState(false);
-  const [intentionDraft, setIntentionDraft] = useState('');
-  const [savingIntention, setSavingIntention] = useState(false);
-  const [encaissing, setEncaissing] = useState(false);
-  const [confirmCaisse, setConfirmCaisse] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState(null);
+  const [intention, setIntention] = useState('');
+  const [intentionError, setIntentionError] = useState('');
 
-  const canEdit = has(PERMISSIONS.DEMAND_EDIT);
-  const canValidate = has(PERMISSIONS.DEMAND_VALIDATE);
-  const canCash = has(PERMISSIONS.PAYMENT_MANAGE);
-  const unpaid = request && request.statutPaiement !== 'PAYE';
-  const validationLocked = ['ANNULEE', 'TERMINEE'].includes(request?.statutDemande);
-  const canReject = !validationLocked && request?.statutPaiement !== 'PAYE';
-  const validationRequired = request?.validationRequise
-    ?? request?.natureForfait === 'SPECIALE';
-  const paymentAvailable = request?.paiementDisponible !== false;
-  const paymentUnavailableReason = request?.paiementIndisponibleMotif || null;
+  const parishId = activeParish?.id;
+  const queryKey = ['demandes', 'paroisse', parishId, 'une', id];
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => requestService.getById(id, { signal }),
+    enabled: Boolean(id),
+  });
+  const demande = query.data;
 
-  const updateValidation = async (statut) => {
-    if (!id) return;
+  /** Une action à la fois ; l’écran garde la dernière version connue en cas d’échec. */
+  const run = async (action, success, fallback) => {
+    setBusy(true);
+    setError(null);
+    setInfo(null);
     try {
-      setValidating(true);
-      setError(null);
-      const updated = await requestService.updateValidation(id, statut);
-      setRequest(updated);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'La validation a échoué');
-    } finally {
-      setValidating(false);
-    }
-  };
-
-  const saveIntention = async () => {
-    if (!id) return;
-    const trimmed = intentionDraft.trim();
-    if (trimmed.length < 2) {
-      setError('Indiquez une intention claire.');
-      return;
-    }
-    try {
-      setSavingIntention(true);
-      setError(null);
-      const updated = await requestService.updateIntention(id, trimmed);
-      setRequest(updated);
-      setEditingIntention(false);
-      setInfo('Intention mise à jour.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Impossible de modifier l’intention');
-    } finally {
-      setSavingIntention(false);
-    }
-  };
-
-  const encaisserCaisse = async () => {
-    if (!id || !request) return;
-    try {
-      setEncaissing(true);
-      setError(null);
-      setConfirmCaisse(false);
-      await paymentService.encaisserCaisse(id);
-      const updated = await requestService.getById(id);
-      setRequest(updated);
-      setInfo('Paiement en espèces enregistré dans la caisse de la paroisse, à votre nom.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Encaissement impossible');
-    } finally {
-      setEncaissing(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await requestService.getById(id);
-        if (!cancelled) setRequest(data);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Erreur');
-      } finally {
-        if (!cancelled) setLoading(false);
+      const updated = await action();
+      if (updated) queryClient.setQueryData(queryKey, updated);
+      invalidate(parishId);
+      setInfo(success);
+      setDialog(null);
+      return true;
+    } catch (failure) {
+      const message = messageOf(failure, fallback);
+      // Un texte saisi ne se perd pas : la fenêtre reste ouverte avec l’erreur.
+      if (dialog === 'intention') setIntentionError(message);
+      else {
+        setError(message);
+        setDialog(null);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  // Changes are shared across the admin shell; never replace an intention draft.
-  useEffect(() => {
-    if (!id || !revision || loading || editingIntention || savingIntention || validating || encaissing || confirmCaisse) return undefined;
-    let cancelled = false;
-    requestService.getById(id).then((data) => {
-      if (!cancelled) setRequest(data);
-    }).catch(() => { /* Keep the screen through a temporary outage. */ });
-    return () => { cancelled = true; };
-  }, [id, revision, loading, editingIntention, savingIntention, validating, encaissing, confirmCaisse]);
+  const answer = (statut) => run(
+    () => requestService.updateValidation(id, statut),
+    statut === 'VALIDEE' ? 'Demande acceptée. Elle peut maintenant être payée.' : 'Demande refusée.',
+    'La réponse n’a pas pu être enregistrée.'
+  );
+  const collect = () => run(
+    async () => { await paymentService.encaisserCaisse(id); return requestService.getById(id); },
+    'Paiement en espèces enregistré à votre nom. Vous pouvez imprimer le reçu.',
+    'L’encaissement n’a pas pu être enregistré.'
+  );
+  const cancel = async () => {
+    const done = await run(() => requestService.remove(id), null, 'La demande n’a pas pu être annulée.');
+    if (done) navigate(ROUTES.REQUESTS, { replace: true, state: { info: 'Demande annulée. Une trace reste dans les archives.' } });
+  };
+  const saveIntention = () => {
+    const text = intention.trim();
+    const check = validateIntention({ intention: text });
+    setIntentionError(check.ok ? '' : check.errors[0]);
+    if (!check.ok) return;
+    run(() => requestService.updateIntention(id, text), 'Intention corrigée.', 'L’intention n’a pas pu être corrigée.');
+  };
 
-  const applicant = request
-    ? formatFideleName(request.prenomFidele, request.nomFidele)
-    : '—';
+  if (query.isLoading) return <p className="muted">Chargement…</p>;
+  if (!demande) {
+    return (
+      <div className="stack">
+        <PageHeader title="Demande de messe" />
+        <LoadError onRetry={query.refetch}>Impossible d’afficher cette demande.</LoadError>
+      </div>
+    );
+  }
+
+  const open = !demande.statusDel && !['ANNULEE', 'REJETEE', 'TERMINEE'].includes(demande.statutDemande);
+  const paid = demande.statutPaiement === 'PAYE';
+  const celebrated = celebrationsOf(demande).some((slot) => slot.celebre);
+  const amount = formatCurrency(demande.montant);
+  const canValidate = has(PERMISSIONS.DEMAND_VALIDATE);
+  const facts = [
+    ['Messe', <Masses key="messe" demande={demande} />],
+    ['Demande', [demande.typeDemandeLibelle, demande.forfaitTarifNom].filter(Boolean).join(', ')],
+    ['Téléphone', demande.telFidele ? <a href={`tel:${demande.telFidele}`}>{demande.telFidele}</a> : ''],
+    ['E-mail', demande.emailFidele ? <a href={`mailto:${demande.emailFidele}`}>{demande.emailFidele}</a> : ''],
+    ['Code de suivi', demande.codeSuivie],
+    ['Déposée', majuscule(formatJour(demande.createdAt))],
+    ['Réponse', demande.validationRequise && demande.validateBy ? `${demande.statutValidation === 'REJETEE' ? 'Refusée' : 'Acceptée'} par ${demande.validateBy}` : ''],
+    ['Transaction', demande.idTransaction],
+  ].filter(([, value]) => value);
 
   return (
     <div className="stack">
-      <PageHeader
-        title="Demande de messe"
-        subtitle={request ? `${request.codeSuivie} · ${applicant}` : undefined}
-      />
-      {loading ? <p className="muted">Chargement…</p> : null}
-      {error ? <div className="alert-danger" role="alert">{error}</div> : null}
-      {info ? <div className="alert-success" role="status">{info}</div> : null}
-      {request?.statusDel ? (
-        <div className="alert-danger" role="status">
-          Demande archivée
-          {request.deletedAt ? ` le ${formatDate(request.deletedAt)}` : ''}
-          {request.deletedByNom ? ` par ${request.deletedByNom}` : ''}.
-          Elle reste consultable pour garder une trace.
-        </div>
+      <PageHeader title={formatFideleName(demande.prenomFidele, demande.nomFidele)} backTo={arrival?.from} />
+      {error ? <p className="alert-error" role="alert">{error}</p> : null}
+      {info ? <p className="alert-success" role="status">{info}</p> : null}
+      {demande.statusDel ? (
+        <p className="alert-info">
+          Demande archivée{demande.deletedAt ? ` le ${formatDate(demande.deletedAt)}` : ''}{demande.deletedByNom ? ` par ${demande.deletedByNom}` : ''}. Elle reste consultable pour garder une trace.
+        </p>
       ) : null}
-      {request ? (
-        <div className="grid-2">
-          <AppCard
-            title="Intention de messe"
-            subtitle="Motif de la célébration — corrigeable par le secrétariat."
-          >
-            <p style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, lineHeight: 1.45 }}>
-              {request.intention || '—'}
-            </p>
-            {canEdit ? (
-              <div className="button-row" style={{ marginTop: 14 }}>
-                <AppButton
-                  variant="secondary"
-                  onClick={() => {
-                    setIntentionDraft(request.intention || '');
-                    setEditingIntention(true);
-                    setInfo(null);
-                  }}
-                >
-                  Corriger l’intention
-                </AppButton>
-              </div>
-            ) : null}
-          </AppCard>
 
-          <AppCard title="Célébration" subtitle="Jour(s) où la messe sera célébrée.">
-            <div className="info-list">
-              <div className="info-row">
-                <span>Date(s) de célébration</span>
-                <span>
-                  {Array.isArray(request.celebrationSlots) && request.celebrationSlots.length
-                    ? request.celebrationSlots.map((s) => {
-                      const d = formatDate(s.date);
-                      const h = s.heure ? String(s.heure).slice(0, 5) : null;
-                      return [d, h].filter(Boolean).join(' ');
-                    }).join(' · ')
-                    : Array.isArray(request.datesCelebration) && request.datesCelebration.length
-                      ? request.datesCelebration.map((d) => formatDate(d)).join(' · ')
-                      : '—'}
-                </span>
-              </div>
-              <div className="info-row">
-                <span>Heure de célébration</span>
-                <span>
-                  {Array.isArray(request.celebrationSlots) && request.celebrationSlots.length > 1
-                    ? `${request.celebrationSlots.length} créneaux (voir dates)`
-                    : formatCelebrationTime(request)}
-                </span>
-              </div>
-              <div className="info-row">
-                <span>Type</span>
-                <span>{request.typeDemandeLibelle || '—'}</span>
-              </div>
-              <div className="info-row">
-                <span>Forfait</span>
-                <span>{request.forfaitTarifNom || '—'}</span>
-              </div>
-            </div>
-          </AppCard>
-
-          <AppCard title="Demandeur">
-            <div className="info-list">
-              <div className="info-row">
-                <span>Code de suivi</span>
-                <strong>{request.codeSuivie}</strong>
-              </div>
-              <div className="info-row">
-                <span>Nom</span>
-                <span>{applicant}</span>
-              </div>
-              <div className="info-row">
-                <span>Contact</span>
-                <span>
-                  {request.telFidele || '—'} {request.emailFidele ? `· ${request.emailFidele}` : ''}
-                </span>
-              </div>
-              <div className="info-row">
-                <span>Montant</span>
-                <span>{formatCurrency(request.montant != null ? Number(request.montant) : 0)}</span>
-              </div>
-              <div className="info-row">
-                <span>Date de dépôt</span>
-                <span>{formatDate(request.createdAt)}</span>
-              </div>
-            </div>
-          </AppCard>
-
-          <AppCard title="Statut et paiement">
-            <div className="info-list">
-              <div className="info-row">
-                <span>Demande</span>
-                <AppBadge value={request.statutDemande} />
-              </div>
-              <div className="info-row">
-                <span>Validation</span>
-                {validationRequired ? (
-                  <AppBadge value={request.statutValidation} />
-                ) : (
-                  <span className="badge badge-success">Non requise</span>
-                )}
-              </div>
-              {request.validateBy ? (
-                <div className="info-row">
-                  <span>Traitée par</span>
-                  <span>{request.validateBy}</span>
-                </div>
-              ) : null}
-              <div className="info-row">
-                <span>Paiement</span>
-                <AppBadge
-                  value={request.statutPaiement}
-                  label={paymentStatusLabel(request.statutPaiement)}
-                />
-              </div>
-              <div className="info-row">
-                <span>Mode</span>
-                <span>{request.typePaiementLibelle || request.modePaiement || '—'}</span>
-              </div>
-              <div className="info-row">
-                <span>Réf. facture</span>
-                <span>
-                  {request.refFacture && request.facturePublicId ? (
-                    <Link to={`/admin/factures/${request.facturePublicId}`}>{request.refFacture}</Link>
-                  ) : (
-                    request.refFacture || '—'
-                  )}
-                </span>
-              </div>
-              <div className="info-row">
-                <span>Transaction</span>
-                <span>{request.idTransaction || '—'}</span>
-              </div>
-            </div>
-            <div className="button-row" style={{ marginTop: 18 }}>
-              {request.codeSuivie ? (
-                <ReceiptPreviewButton codeSuivie={request.codeSuivie} label="Aperçu / imprimer le reçu" />
-              ) : null}
-              {canValidate && validationRequired ? (
-                <>
-                  <AppButton
-                    disabled={
-                      validating
-                      || validationLocked
-                      || request.statutValidation === 'VALIDEE'
-                    }
-                    onClick={() => updateValidation('VALIDEE')}
-                  >
-                    {validating ? 'Traitement…' : 'Valider'}
-                  </AppButton>
-                  <AppButton
-                    variant="secondary"
-                    disabled={
-                      validating
-                      || !canReject
-                      || request.statutValidation === 'REJETEE'
-                    }
-                    onClick={() => updateValidation('REJETEE')}
-                  >
-                    Rejeter
-                  </AppButton>
-                </>
-              ) : null}
-              {canCash && unpaid ? (
-                <AppButton
-                  variant="secondary"
-                  disabled={encaissing || !paymentAvailable}
-                  title={!paymentAvailable ? paymentUnavailableReason || 'Paiement indisponible' : undefined}
-                  onClick={() => setConfirmCaisse(true)}
-                >
-                  {encaissing ? 'Encaissement…' : 'Encaisser en caisse'}
-                </AppButton>
-              ) : null}
-            </div>
-            {canCash && unpaid ? (
-              <p
-                className={!paymentAvailable ? 'text-red-600' : 'muted'}
-                style={{ marginTop: 10, marginBottom: 0 }}
-              >
-                {!paymentAvailable
-                  ? paymentUnavailableReason || 'Cette demande ne peut plus être encaissée.'
-                  : 'Les espèces restent dans la caisse de la paroisse : elles ne s’ajoutent pas au solde en ligne à reverser.'}
-              </p>
-            ) : null}
-          </AppCard>
+      <div className="request">
+        <div className="request-intention">
+          <p>{demande.intention || 'Aucune intention'}</p>
+          {has(PERMISSIONS.DEMAND_EDIT) && !demande.statusDel ? (
+            <button type="button" className="text-action" onClick={() => { setIntention(demande.intention || ''); setIntentionError(''); setDialog('intention'); }}>
+              Corriger l’intention
+            </button>
+          ) : null}
         </div>
-      ) : null}
+
+        <NextStep
+          demande={demande}
+          canValidate={canValidate}
+          canCash={has(PERMISSIONS.PAYMENT_MANAGE)}
+          busy={busy}
+          onAccept={() => answer('VALIDEE')}
+          onRefuse={() => setDialog('refuse')}
+          onCash={() => setDialog('cash')}
+        />
+
+        <div className="request-more">
+          <dl className="facts">
+            {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+
+          <h2>Autres actions</h2>
+          <ul className="rows">
+            {open && demande.statutPaiement !== 'EN_ATTENTE' && !paid && !celebrated && has(PERMISSIONS.DEMAND_EDIT) ? (
+              <li><Link className="row-link" to={`${ROUTES.REQUESTS}/${id}/modifier`}><ActionLabel>Changer le jour ou l’heure</ActionLabel></Link></li>
+            ) : null}
+            {demande.codeSuivie && !paid ? (
+              <li><ReceiptPreviewButton codeSuivie={demande.codeSuivie} asLinkClassName="row-link" label={<ActionLabel>Imprimer le récapitulatif</ActionLabel>} /></li>
+            ) : null}
+            {demande.facturePublicId && has(PERMISSIONS.INVOICE_READ) ? (
+              <li><Link className="row-link" to={`${ROUTES.INVOICES}/${demande.facturePublicId}`}><ActionLabel>Voir la facture {demande.refFacture}</ActionLabel></Link></li>
+            ) : null}
+            {canValidate && demande.validationRequise && demande.statutDemande === 'REJETEE' && !demande.statusDel ? (
+              <li><button type="button" className="row-link" disabled={busy} onClick={() => answer('VALIDEE')}><ActionLabel>Accepter finalement la demande</ActionLabel></button></li>
+            ) : null}
+            {canValidate && demande.validationRequise && demande.statutDemande === 'VALIDEE' && !paid && !demande.statusDel ? (
+              <li><button type="button" className="row-link" onClick={() => setDialog('refuse')}><ActionLabel>Refuser la demande</ActionLabel></button></li>
+            ) : null}
+            {has(PERMISSIONS.DEMAND_DELETE) && !demande.statusDel && !paid && !celebrated ? (
+              <li><button type="button" className="row-link" onClick={() => setDialog('cancel')}><ActionLabel>Annuler la demande</ActionLabel></button></li>
+            ) : null}
+          </ul>
+        </div>
+      </div>
 
       <AppDialog
-        open={editingIntention}
+        open={dialog === 'intention'}
         title="Corriger l’intention"
-        confirmLabel={savingIntention ? 'Enregistrement…' : 'Enregistrer'}
-        cancelLabel="Annuler"
-        busy={savingIntention}
+        confirmLabel="Enregistrer"
+        cancelLabel="Revenir"
+        busy={busy}
         size="lg"
-        promptLabel="Texte de l’intention"
-        promptValue={intentionDraft}
-        onPromptChange={setIntentionDraft}
+        promptLabel="Texte lu pendant la messe"
+        promptValue={intention}
+        onPromptChange={setIntention}
         promptRows={4}
-        promptPlaceholder="Ex. Pour le repos de l’âme de…"
-        onCancel={() => {
-          if (!savingIntention) {
-            setEditingIntention(false);
-            setIntentionDraft(request?.intention || '');
-          }
-        }}
+        onCancel={() => setDialog(null)}
         onConfirm={saveIntention}
-      />
-
-      <AppDialog
-        open={confirmCaisse}
-        title="Encaisser en caisse"
-        confirmLabel="Confirmer l’encaissement"
-        cancelLabel="Annuler"
-        busy={encaissing}
-        onCancel={() => setConfirmCaisse(false)}
-        onConfirm={encaisserCaisse}
       >
-        {request ? (
-          <p style={{ margin: 0 }}>
-            Encaisser {formatCurrency(Number(request.montant) || 0)} en espèces pour « {request.codeSuivie} » ?
-            Votre nom, la date et l’heure seront enregistrés.
-          </p>
-        ) : null}
+        {intentionError ? <p className="alert-error" role="alert">{intentionError}</p> : null}
+      </AppDialog>
+      <AppDialog
+        open={dialog === 'cash'}
+        title={`Encaisser ${amount} en espèces ?`}
+        confirmLabel="Oui, encaisser"
+        cancelLabel="Revenir"
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={collect}
+      >
+        <p>Votre nom, la date et l’heure sont enregistrés. Les espèces restent dans la caisse de la paroisse.</p>
+      </AppDialog>
+      <AppDialog
+        open={dialog === 'refuse'}
+        title="Refuser cette demande ?"
+        confirmLabel="Oui, refuser"
+        cancelLabel="Revenir"
+        danger
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => answer('REJETEE')}
+      >
+        <p>La messe ne sera pas célébrée à cette intention.</p>
+      </AppDialog>
+      <AppDialog
+        open={dialog === 'cancel'}
+        title="Annuler cette demande ?"
+        confirmLabel="Oui, annuler la demande"
+        cancelLabel="Revenir"
+        danger
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={cancel}
+      >
+        <p>Elle quitte les listes et l’intention ne sera pas lue. Une trace reste dans les archives, avec votre nom.</p>
       </AppDialog>
     </div>
   );

@@ -11,7 +11,11 @@ import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
+import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
+import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
+import com.eyram.dev.church_project_spring.business.enums.VueDemandesEnum;
+import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.business.service.DemandeReceiptService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
 import com.eyram.dev.church_project_spring.business.service.PublicDemandeViewService;
@@ -162,6 +166,22 @@ public class DemandeController {
         return ResponseEntity.ok(
                 demandeService.getByParoissePaged(paroissePublicId, safePage, safeSize, includeDeleted)
         );
+    }
+
+    @GetMapping("/paroisse/{paroissePublicId}/liste")
+    @PreAuthorize("hasAuthority('demand:read')")
+    public ResponseEntity<PageResponse<DemandeResponse>> getListe(
+            @PathVariable UUID paroissePublicId,
+            @RequestParam(defaultValue = "TOUTES") VueDemandesEnum vue,
+            @RequestParam(required = false) StatutDemandeEnum statut,
+            @RequestParam(required = false) StatutPaiementEnum paiement,
+            @RequestParam(required = false) ModePaiement mode,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(demandeService.getListe(
+                paroissePublicId, new DemandeListeRepository.Filtre(vue, statut, paiement, mode, q), page, size));
     }
 
     @GetMapping("/paroisse/{paroissePublicId}/statut/{statutDemande}")

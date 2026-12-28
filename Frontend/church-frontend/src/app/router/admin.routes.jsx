@@ -62,6 +62,7 @@ export function AdminRoutes() {
         <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DEMAND_EDIT]} />}>
           <Route element={<LazyOutlet />}>
             <Route path={ROUTES.REQUEST_CREATE} element={<CounterRequestPage />} />
+            <Route path={ROUTES.REQUEST_EDIT} element={<EditRequestPage />} />
           </Route>
         </Route>
         <Route element={<AdminLayout />}>
@@ -74,9 +75,6 @@ export function AdminRoutes() {
               <Route path={ROUTES.REQUESTS} element={<RequestsPage />} />
               <Route path={ROUTES.REQUEST_DETAILS} element={<RequestDetailsPage />} />
               <Route path={ROUTES.CELEBRATION_SHEET} element={<CelebrationSheetPage />} />
-            </Route>
-            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DEMAND_EDIT]} />}>
-              <Route path={ROUTES.REQUEST_EDIT} element={<EditRequestPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PAYMENT_READ]} />}>
               <Route path={ROUTES.PAYMENTS} element={<PaymentsPage />} />

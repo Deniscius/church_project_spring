@@ -17,6 +17,19 @@ const parentRoutes = [
   [/^\/(?:facture|paiement)\/[^/]+$/, '/suivi'],
 ];
 
+/** Nom de la page où l’on revient. */
+const parentNames = {
+  '/admin/demandes': 'Demandes',
+  '/admin/paiements': 'Paiements',
+  '/admin/factures': 'Factures',
+  '/admin/horaires': 'Horaires',
+  '/admin/types-demandes': 'Types de demandes',
+  '/admin/forfaits': 'Forfaits',
+  '/admin/equipe': 'Équipe',
+  '/admin/paroisses': 'Paroisses',
+  '/admin/utilisateurs': 'Utilisateurs',
+};
+
 function inferBackRoute(pathname) {
   return parentRoutes.find(([pattern]) => pattern.test(pathname))?.[1] || null;
 }
@@ -26,7 +39,7 @@ export default function PageHeader({
   subtitle,
   actions = null,
   backTo,
-  backLabel = 'Retour',
+  backLabel,
   /** 2 quand la page a déjà son titre principal (étapes d’un formulaire). */
   level = 1,
 }) {
@@ -37,7 +50,7 @@ export default function PageHeader({
   return (
     <div className="page-header">
       <div className="page-header-content">
-        {resolvedBackTo ? <BackButton to={resolvedBackTo} label={backLabel} /> : null}
+        {resolvedBackTo ? <BackButton to={resolvedBackTo} label={backLabel || parentNames[resolvedBackTo] || 'Retour'} /> : null}
         <div>
           <Heading className="page-title">{title}</Heading>
           {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}

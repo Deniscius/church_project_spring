@@ -41,3 +41,6 @@ Cinq personnes suffisent pour voir les gros problèmes. Donner la tâche, se tai
 3. (Secrétariat) « Une dame vient payer la messe de samedi en espèces. »
 
 Noter : terminé sans aide ou non, durée, erreurs. Demander ensuite « Qu'est-ce qui va se passer maintenant ? » : la réponse révèle si l'écran a été compris.
+- **Demandes** : trois listes au lieu de filtres à combiner. « À traiter » (réponse attendue, ou messe proche encore impayée) s'ouvre par défaut et porte le même nombre que le menu. Une recherche porte toujours sur toutes les demandes. Le tri, le filtre et le compte se font sur le serveur (`/demandes/paroisse/{id}/liste`).
+- **Une demande** : l'encadré ne montre que l'étape suivante (accepter, encaisser ou imprimer le reçu). Le reste est dans « Autres actions ». Changer le jour reprend le choix de messe du fidèle et n'est possible qu'avant le paiement.
+- **Réponse à une messe spéciale** : elle part par e-mail au fidèle, acceptée ou non.

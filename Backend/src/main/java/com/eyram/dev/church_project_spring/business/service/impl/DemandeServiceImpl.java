@@ -19,6 +19,7 @@ import com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutValidationEnum;
+import com.eyram.dev.church_project_spring.business.enums.VueDemandesEnum;
 import com.eyram.dev.church_project_spring.business.config.CacheConfig;
 import com.eyram.dev.church_project_spring.business.service.cache.ParishResponseCache;
 import com.eyram.dev.church_project_spring.business.config.DemandePaymentProperties;
@@ -107,6 +108,7 @@ public class DemandeServiceImpl implements DemandeService {
     private final DetailsPaiementRepository detailsPaiementRepository;
     private final DemandeDateRepository demandeDateRepository;
     private final DashboardUnpaidRepository dashboardUnpaidRepository;
+    private final DemandeListeRepository demandeListeRepository;
     private final TenantAccessService tenantAccessService;
     private final DemandeSchedulingPolicy demandeSchedulingPolicy;
     private final DemandePaymentEligibilityService demandePaymentEligibilityService;
@@ -450,6 +452,7 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         User validator = tenantAccessService.getCurrentUser();
+        boolean nouvelleReponse = demande.getStatutValidation() != request.statut();
         demande.setStatutValidation(request.statut());
         demande.setStatutDemande(
                 request.statut() == StatutValidationEnum.VALIDEE
@@ -460,6 +463,9 @@ public class DemandeServiceImpl implements DemandeService {
 
         Demande saved = demandeRepository.save(demande);
         auditDemand("DEMAND_VALIDATION_UPDATED", saved);
+        if (nouvelleReponse) {
+            sendAnswerEmail(saved);
+        }
         return buildDemandeResponse(saved);
     }
 
@@ -617,6 +623,35 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<DemandeResponse> getListe(
+            UUID paroissePublicId, DemandeListeRepository.Filtre filtre, int page, int size) {
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
+        tenantAccessService.checkParoisseAccess(paroisse);
+        if (filtre.vue() == VueDemandesEnum.ARCHIVEES) {
+            tenantAccessService.requireIncludeDeletedDemandes();
+        }
+
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        PageResponse<UUID> ids = demandeListeRepository.find(
+                paroisse.getId(), filtre, LocalDateTime.now(clock), limiteRappelImpaye(), safePage, safeSize);
+        Map<UUID, DemandeResponse> parId = ids.content().isEmpty()
+                ? Map.of()
+                : buildDemandeResponses(demandeRepository.findByParoisseAndPublicIdIn(paroisse, ids.content()))
+                        .stream().collect(Collectors.toMap(DemandeResponse::publicId, demande -> demande));
+        List<DemandeResponse> content = ids.content().stream()
+                .map(parId::get).filter(Objects::nonNull).toList();
+        return PageResponse.of(content, safePage, safeSize, ids.totalElements());
+    }
+
+    private LocalDateTime limiteRappelImpaye() {
+        return LocalDateTime.now(clock)
+                .plusDays(Math.max(1, demandePaymentProperties.getUnpaidReminderDaysBefore()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public DemandeParoisseStatsResponse getParoisseStats(UUID paroissePublicId) {
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
@@ -680,7 +715,10 @@ public class DemandeServiceImpl implements DemandeService {
                 stats.getVolumeMontant() != null ? stats.getVolumeMontant() : BigDecimal.ZERO,
                 recentes,
                 unpaid.totalElements(),
-                impayeesProches
+                impayeesProches,
+                demandeListeRepository.count(paroisse.getId(),
+                        DemandeListeRepository.Filtre.vue(VueDemandesEnum.A_TRAITER),
+                        LocalDateTime.now(clock), limiteRappelImpaye())
         );
     }
 
@@ -838,8 +876,7 @@ public class DemandeServiceImpl implements DemandeService {
     private PageResponse<UnpaidApproachingResponse> buildUnpaidApproachingPage(
             Paroisse paroisse, int page, int size) {
         LocalDateTime now = LocalDateTime.now(clock);
-        int daysBefore = Math.max(1, demandePaymentProperties.getUnpaidReminderDaysBefore());
-        return dashboardUnpaidRepository.findUpcoming(paroisse.getId(), now, now.plusDays(daysBefore), page, size);
+        return dashboardUnpaidRepository.findUpcoming(paroisse.getId(), now, limiteRappelImpaye(), page, size);
     }
 
     private LocalDateTime resolveCelebrationAt(Demande demande, DemandeDate firstDate) {
@@ -859,11 +896,56 @@ public class DemandeServiceImpl implements DemandeService {
         return LocalDateTime.of(firstDate.getDateCelebration(), celebrationTime);
     }
 
-    private void sendUnpaidReminderEmail(Demande demande, LocalDateTime celebrationAt) {
+    /** Réponse de la paroisse à une messe spéciale, avec la suite à donner. */
+    private void sendAnswerEmail(Demande demande) {
+        if (!StringUtils.hasText(demande.getEmailFidele())) {
+            return;
+        }
+        boolean accepted = demande.getStatutValidation() == StatutValidationEnum.VALIDEE;
+        String next;
+        if (!accepted) {
+            next = "Pour en parler ou choisir un autre jour, adressez-vous au secrétariat de la paroisse.";
+        } else if (demande.getStatutPaiement() == StatutPaiementEnum.PAYE) {
+            next = "Elle est déjà payée : vous n'avez plus rien à faire.";
+        } else {
+            next = "Il reste à payer " + demande.getMontant().toPlainString()
+                    + " F CFA, sur le site ou au secrétariat :\n" + trackingUrl(demande);
+        }
+        String body = """
+                Bonjour %s,
+
+                %s %s votre demande de messe.
+
+                Intention : %s
+                Code de suivi : %s
+
+                %s
+
+                Missanye
+                """.formatted(
+                FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele()),
+                demande.getParoisse().getNom(),
+                accepted ? "a accepté" : "n'a pas pu accepter",
+                demande.getIntention(),
+                demande.getCodeSuivie(),
+                next
+        );
+        appMailService.sendTextAsync(
+                demande.getEmailFidele().trim(),
+                (accepted ? "Votre demande de messe est acceptée" : "Réponse à votre demande de messe")
+                        + " (" + demande.getCodeSuivie() + ")",
+                body);
+    }
+
+    private String trackingUrl(Demande demande) {
         String base = StringUtils.hasText(demandePaymentProperties.getPublicBaseUrl())
                 ? demandePaymentProperties.getPublicBaseUrl().replaceAll("/+$", "")
                 : "http://localhost:5173";
-        String suiviUrl = base + "/suivi/resultat?code=" + demande.getCodeSuivie();
+        return base + "/suivi/resultat?code=" + demande.getCodeSuivie();
+    }
+
+    private void sendUnpaidReminderEmail(Demande demande, LocalDateTime celebrationAt) {
+        String suiviUrl = trackingUrl(demande);
         String paroisseNom = demande.getParoisse() != null ? demande.getParoisse().getNom() : "votre paroisse";
         String fidel = FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele());
 
@@ -1509,13 +1591,10 @@ public class DemandeServiceImpl implements DemandeService {
             TypeDemande typeDemande,
             ForfaitTarif forfaitTarif
     ) {
-        List<DemandeDate> anciennesDates =
-                demandeDateRepository.findByDemande_IdAndStatusDelFalse(demande.getId());
-
-        if (!anciennesDates.isEmpty()) {
-            anciennesDates.forEach(item -> item.setStatusDel(true));
-            demandeDateRepository.saveAll(anciennesDates);
-        }
+        // Une date archivée garderait son rang et sa journée, uniques par demande :
+        // la remplaçante serait refusée. Aucune n'est célébrée ni payée à ce stade.
+        demandeDateRepository.deleteAllInBatch(
+                demandeDateRepository.findByDemande_IdAndStatusDelFalse(demande.getId()));
 
         generateDemandeDates(demande, request, typeDemande, forfaitTarif);
     }

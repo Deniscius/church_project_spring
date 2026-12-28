@@ -134,7 +134,8 @@ La page **Aujourd’hui** montre ce qui vous attend, puis les messes du jour. Cl
 
 1. Ouvrez **Intentions à lire**.
 2. Choisissez le jour.
-3. Cliquez sur **Imprimer la journée**, ou sur **Imprimer** à côté d’une seule messe.
+3. À côté de la messe, cliquez sur **Imprimer la messe de…**. Les intentions de la même heure sont réunies sur sa feuille.
+4. Pour préparer tout le jour, cliquez sur **Imprimer toutes les messes** : vous obtenez une feuille par messe.
 
 <img src="images/admin-feuille-intentions.png" width="760" alt="">
 
@@ -170,7 +171,7 @@ Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes.
 ### Voir ou imprimer les intentions d’une messe
 
 1. Ouvrez **Intentions à lire** et choisissez le jour.
-2. Lisez sur votre téléphone, ou imprimez la feuille en grands caractères.
+2. Lisez sur votre téléphone, ou imprimez la feuille de la messe, en grands caractères.
 
 ### Préparer l’équipe d’une messe
 

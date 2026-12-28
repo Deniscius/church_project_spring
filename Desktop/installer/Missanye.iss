@@ -1,6 +1,6 @@
 ; Compile with scripts/installer.ps1 after building the jpackage app-image.
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "0.3.1"
 #endif
 #ifndef AppImage
   #define AppImage SourcePath + "..\target\distribution\Missanye"

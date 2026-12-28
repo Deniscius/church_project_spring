@@ -22,7 +22,7 @@ pas intégrées dans ce parcours.
 | Équipe | Réglages → Équipe | Identité et mot de passe initial à la création, rôle applicatif, fonction paroissiale, activation, rattachement à la paroisse courante ; modification du rôle/activation sans réinitialiser l’identité du titulaire |
 | Chorales | Vie de la paroisse → Chorales | Nom, description, modification/désactivation, invitation avec copie du jeton et date d’expiration |
 | Reçu et identité paroissiale | Réglages → Reçu | Nom et adresse consultables, e-mail changé par un code envoyé à la nouvelle adresse (connexion nécessaire), téléphone, banque avec choix et nom libre, titulaire, RIB/IBAN normalisé et vérifié, logo PNG/JPEG, retrait du logo, export du reçu modèle |
-| Feuille d’intentions | Aujourd’hui ou Intentions à lire → Imprimer les intentions | Date, sélection des messes, inclusion des intentions validées non payées, moteur PDF partagé avec le backend |
+| Feuille d’intentions | Aujourd’hui ou Intentions à lire → Imprimer les intentions | Date, choix d’une messe (la prochaine est proposée) ou de toutes, une feuille par messe, inclusion des intentions validées non payées, moteur PDF partagé avec le backend |
 | Factures / détail | Comptes et quêtes → Factures | Référence, fidèle, intention, date, montant, statut, mode et détail du règlement (frais, net, transaction) |
 | Paiements | Paiements | Demandes de la paroisse, coordonnées du fidèle, montant, statut et mode de paiement ; encaissement et rapprochement restent dans le parcours Demandes |
 | Journal de caisse | Comptes et quêtes → Trésorerie → Espèces au secrétariat | Totaux, jour/mois, nombre d’encaissements, date, encaisseur, code, fidèle, montant et recherche |

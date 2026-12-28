@@ -79,12 +79,12 @@ public class FeuilleCelebrationService {
         if(org.springframework.util.StringUtils.hasText(paroisse.getLogoPath()))try{logo=java.nio.file.Files.readAllBytes(storedFileService.resolveAbsolute(paroisse.getLogoPath()));}catch(Exception ignored){}
         var branding=new com.missanye.printing.CelebrationSheetPdf.Branding(paroisse.getNom(),paroisse.getEmail(),paroisse.getTelephone(),logo);
         var groups=messes.stream().map(m->new com.missanye.printing.CelebrationSheetPdf.Mass(m.heure(),m.libelleMesse(),m.intentions().stream().map(i->new com.missanye.printing.CelebrationSheetPdf.Intention(i.intention(),fullName(i.demandeurPrenom(),i.demandeurNom()),i.progressionLabel(),i.celebre())).toList())).toList();
-        return com.missanye.printing.CelebrationSheetPdf.render(branding,date,inclureNonPayees,heures==null?List.of():heures.stream().filter(java.util.Objects::nonNull).map(FeuilleCelebrationService::normalizeTime).distinct().sorted().toList(),groups);
+        return com.missanye.printing.CelebrationSheetPdf.render(branding,date,inclureNonPayees,groups);
     }
 
     /**
      * Restreint la feuille aux messes demandées. Une sélection vide vaut
-     * « toutes les heures » : le sacristain imprime la journée entière.
+     * « toutes les messes » du jour, une feuille pour chacune.
      */
     private List<CelebrationMesseGroupResponse> retainSelectedHours(
             List<CelebrationMesseGroupResponse> messes,

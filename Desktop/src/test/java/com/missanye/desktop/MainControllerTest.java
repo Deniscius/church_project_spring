@@ -547,6 +547,15 @@ class MainControllerTest {
                 button(v.root,"offerToggle").fire();v.plan.getSelectionModel().select(2);assertEquals(8,v.extraDates.getItems().size());sharp(v.root,"bureau-04-neuvaine.png");
                 answerNextDialog(javafx.scene.control.ButtonBar.ButtonData.NO);v.fresh.fire();assertTrue(v.intention.getText().isEmpty());assertFalse(v.actionVisible("offerBox"));assertEquals(1,v.plan.getValue().data().path("nombreCelebration").asInt());
                 button(v.root,"navDemands").fire();v.demandFilter.setValue(WorkbenchView.ALL);v.demands.getSelectionModel().select(1);assertTrue(v.cash.isVisible());assertTrue(v.cash.getText().startsWith("Encaisser 2"));sharp(v.root,"bureau-05-demandes.png");
+                inDialog(pane->{
+                    var print=pane.lookupButton(pane.getButtonTypes().stream().filter(b->b.getButtonData()==javafx.scene.control.ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow());
+                    var masses=(javafx.scene.control.ListView<?>)pane.lookup("#sheetMasses");((javafx.scene.control.CheckBox)pane.lookup(".check-box")).setSelected(true);
+                    ((javafx.scene.control.DatePicker)pane.lookup(".date-picker")).setValue(java.time.LocalDate.now().minusYears(2));assertTrue(masses.getItems().isEmpty());assertTrue(print.isDisabled(),"Rien à imprimer ce jour-là");
+                    ((javafx.scene.control.DatePicker)pane.lookup(".date-picker")).setValue(java.time.LocalDate.parse(v.demandRows.get(0).data().path("datesCelebration").get(0).asText()));
+                    assertFalse(masses.getItems().isEmpty());assertNotNull(masses.getSelectionModel().getSelectedItem(),"Une messe est déjà choisie");assertFalse(print.isDisabled());
+                    if(masses.getItems().size()>1)assertNotEquals(masses.getItems().size()-1,masses.getSelectionModel().getSelectedIndex(),"Par défaut, une seule messe");
+                    sharp(pane,"bureau-06b-imprimer.png");press(pane,javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);});
+                v.printIntention.fire();
             });
             var pictures=new java.util.LinkedHashMap<String,String>();pictures.put("navCelebrations","06-intentions-a-lire");pictures.put("navPayments","07-paiements");pictures.put("navTreasury","08-tresorerie");pictures.put("navInvoices","10-factures");pictures.put("navChoirs","15-chorales");pictures.put("navCalendar","16-horaires");pictures.put("navCatalog","18-demandes-proposees");pictures.put("navTeam","21-equipe");
             for(var picture:pictures.entrySet()){

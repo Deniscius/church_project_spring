@@ -30,9 +30,10 @@ function nextDays(days, chosen) {
 
 /**
  * Une messe : un jour dans le calendrier, puis une heure. Le premier jour possible est déjà ouvert.
+ * price : écrit un montant (tarif seul au secrétariat, frais compris en ligne).
  * quick : les prochaines messes se choisissent d’un seul toucher ; « Autre jour » ouvre le calendrier.
  */
-export default function MassDays({ formule, horaires, quick = false }) {
+export default function MassDays({ formule, horaires, quick = false, price = formatCurrency }) {
   const { draft, patch } = usePublicDemandeDraft();
   const { forfaits, type, speciale } = formule;
   const delay = type.delaiMinimumHeures;
@@ -75,27 +76,29 @@ export default function MassDays({ formule, horaires, quick = false }) {
       ? [{ iso: draft.dateDebut, slots: slotsForDate({ iso: draft.dateDebut, ...rules }) }].filter((d) => d.slots.length)
       : [];
     const rows = nextDays([...upcoming, ...chosenDay], draft.dateDebut);
-    const amounts = new Set(rows.flatMap((row) => row.slots.map(({ forfait }) => forfait.montantForfait)));
     return (
       <>
-        <ul className="day-list">
-          {rows.map(({ iso, slots: hours }) => (
-            <DayRow key={iso} iso={iso}>
-              {hours.map(({ slot, forfait }) => (
-                <button
-                  key={slot.publicId}
-                  type="button"
-                  className="slot"
-                  aria-pressed={draft.dateDebut === iso && draft.horairePublicId === slot.publicId}
-                  onClick={() => patch(celebrationFields({ iso, slot, forfait }))}
-                >
-                  {formatHeure(slot.heureCelebration)}
-                  {slot.dateSpecifique && slot.libelle ? <small>{slot.libelle}</small> : null}
-                  {amounts.size > 1 ? <small>{formatCurrency(forfait.montantForfait)}</small> : null}
-                </button>
-              ))}
-            </DayRow>
-          ))}
+        <ul className="day-list day-list--prices">
+          {rows.map(({ iso, slots: hours }) => {
+            const sameDay = new Set(hours.map(({ forfait }) => forfait.montantForfait)).size === 1;
+            return (
+              <DayRow key={iso} iso={iso} price={sameDay ? price(hours[0].forfait.montantForfait) : ''}>
+                {hours.map(({ slot, forfait }) => (
+                  <button
+                    key={slot.publicId}
+                    type="button"
+                    className="slot"
+                    aria-pressed={draft.dateDebut === iso && draft.horairePublicId === slot.publicId}
+                    onClick={() => patch(celebrationFields({ iso, slot, forfait }))}
+                  >
+                    {formatHeure(slot.heureCelebration)}
+                    {slot.dateSpecifique && slot.libelle ? <small>{slot.libelle}</small> : null}
+                    {!sameDay ? <small>{price(forfait.montantForfait)}</small> : null}
+                  </button>
+                ))}
+              </DayRow>
+            );
+          })}
         </ul>
         <button type="button" className="line-link" onClick={() => setCalendar(true)}>
           <span>Autre jour</span>
@@ -113,7 +116,7 @@ export default function MassDays({ formule, horaires, quick = false }) {
         <section className="times" ref={timesRef} aria-label={`Heures, ${formatJour(day)}`}>
           <div className="times-head">
             <h3>{majuscule(formatJour(day))}</h3>
-            {prices.length === 1 ? <span>{formatCurrency(prices[0])}</span> : null}
+            {prices.length === 1 ? <span>{price(prices[0])}</span> : null}
           </div>
           <div className="times-list">
             {slots.map(({ slot, forfait }) => (
@@ -129,7 +132,7 @@ export default function MassDays({ formule, horaires, quick = false }) {
               >
                 <strong>{formatHeure(slot.heureCelebration)}</strong>
                 <small>{slot.libelle || momentDuJour(slot.heureCelebration)}</small>
-                {prices.length > 1 ? <small>{formatCurrency(forfait.montantForfait)}</small> : null}
+                {prices.length > 1 ? <small>{price(forfait.montantForfait)}</small> : null}
               </button>
             ))}
             {custom && slots.length ? (

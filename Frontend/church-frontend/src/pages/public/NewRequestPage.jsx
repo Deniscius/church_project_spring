@@ -153,6 +153,11 @@ export default function NewRequestPage() {
     ? `${total.same ? '' : 'À partir de '}${formatCurrency(total.amount)}, frais compris`
     : `${formatCurrency(draft.forfaitMontant)}, plus les frais de paiement`;
 
+  let note = null;
+  if (chosen) note = <p className="step-chosen" role="status">{chosen}<br />{price}</p>;
+  // Avant que le numéro donne le réseau, le bouton n’a pas de montant : le prix de départ reste visible.
+  else if (step === TOTAL && !speciale && !draft.typePaiementMode) note = <p className="step-chosen">{price}</p>;
+
   const fee = fees?.[draft.typePaiementMode];
   let actionLabel = 'Continuer';
   if (step === TOTAL) {
@@ -168,7 +173,7 @@ export default function NewRequestPage() {
       title={stepTitle(step, !speciale)}
       onBack={step > 1 ? () => goTo(1) : null}
       errors={errors}
-      note={chosen ? <p className="step-chosen" role="status">{chosen}<br />{price}</p> : null}
+      note={note}
       actionLabel={actionLabel}
       onAction={next}
       busy={mutation.isPending || mutation.isSuccess}

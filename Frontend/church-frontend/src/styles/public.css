@@ -314,6 +314,10 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .day-date span { display: block; color: var(--muted); font-size: 1rem; text-transform: capitalize; }
 .day-date strong { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
 .day-date small { margin-left: 5px; font-size: 1rem; font-weight: 600; }
+.day-date .day-price { display: block; margin: 4px 0 0; font-size: 0.875rem; white-space: nowrap; }
+.day-list--prices .day-row { grid-template-columns: 112px 1fr; }
+.day-list--prices .slot { min-height: 52px; min-width: 88px; font-size: 1.125rem; }
+.day-note { margin: 0 0 4px; }
 .day-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .slot {
@@ -485,6 +489,8 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
   .site-width, .step-width { padding-inline: 18px; }
   .week-picker { margin-inline: -18px; padding-inline: 18px; }
   .day-row { grid-template-columns: 78px 1fr; }
+  .day-list--prices .day-row { grid-template-columns: 104px 1fr; gap: 8px; }
+  .day-list--prices .slot { min-width: 76px; padding-inline: 8px; }
   .review-line { grid-template-columns: 1fr auto; }
   .review-line dt { grid-column: 1 / -1; }
   .page .review-line dt { grid-column: auto; }

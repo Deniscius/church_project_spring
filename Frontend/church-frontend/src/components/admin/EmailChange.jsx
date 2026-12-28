@@ -16,10 +16,17 @@ export default function EmailChange({ id, current, verified, send, confirm, onSa
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState('');
-  const sending = useMutation({ mutationFn: () => send(email.trim()), onSuccess: () => setCode('') });
+  // Le message s’affiche sous le champ : le ramener à l’écran, hors de la barre du bas sur téléphone.
+  const showField = (fieldId) => () => {
+    const field = document.getElementById(fieldId);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center' });
+  };
+  const sending = useMutation({ mutationFn: () => send(email.trim()), onSuccess: () => setCode(''), onError: showField(id) });
   const confirming = useMutation({
     mutationFn: () => confirm(code),
     onSuccess: (saved) => { setOpen(false); sending.reset(); onSaved(saved); },
+    onError: showField(`${id}-code`),
   });
   const sent = sending.isSuccess ? sending.data : null;
 
@@ -50,6 +57,7 @@ export default function EmailChange({ id, current, verified, send, confirm, onSa
     );
   }
   if (sent) {
+    const codeProblem = problem || confirming.error?.message;
     return (
       <form className="email-steps" onSubmit={finish} noValidate>
         <p role="status">Un code vient de partir à <strong>{sent.email}</strong>. Regardez aussi dans les indésirables.</p>
@@ -62,13 +70,14 @@ export default function EmailChange({ id, current, verified, send, confirm, onSa
             autoComplete="one-time-code"
             autoFocus
             maxLength={7}
-            aria-describedby={`${id}-code-aide`}
+            aria-describedby={codeProblem ? `${id}-code-aide ${id}-code-erreur` : `${id}-code-aide`}
+            aria-invalid={Boolean(codeProblem)}
             value={code}
             onChange={(event) => { setProblem(''); confirming.reset(); setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); }}
           />
+          {codeProblem ? <p id={`${id}-code-erreur`} className="field-error" role="alert">{codeProblem}</p> : null}
           <small id={`${id}-code-aide`}>6 chiffres, valables {sent.expiresInMinutes} minutes</small>
         </div>
-        {problem || confirming.error || sending.error ? <p className="alert-error" role="alert">{problem || (confirming.error || sending.error).message}</p> : null}
         <div className="button-row">
           <AppButton type="submit" loading={confirming.isPending}>Confirmer l’adresse</AppButton>
           <button type="button" className="text-action" onClick={() => { setProblem(''); confirming.reset(); sending.reset(); }}>Corriger l’adresse ou recevoir un autre code</button>
@@ -78,8 +87,7 @@ export default function EmailChange({ id, current, verified, send, confirm, onSa
   }
   return (
     <form className="email-steps" onSubmit={askCode} noValidate>
-      <EmailInput id={id} label="Adresse e-mail" value={email} hint={hint} problem={problem} autoFocus onChange={(value) => { setProblem(''); sending.reset(); setEmail(value); }} />
-      {sending.error ? <p className="alert-error" role="alert">{sending.error.message}</p> : null}
+      <EmailInput id={id} label="Adresse e-mail" value={email} hint={hint} problem={problem || sending.error?.message} autoFocus onChange={(value) => { setProblem(''); sending.reset(); setEmail(value); }} />
       <div className="button-row">
         <AppButton type="submit" loading={sending.isPending}>Recevoir le code</AppButton>
         <button type="button" className="text-action" onClick={() => setOpen(false)}>Annuler</button>

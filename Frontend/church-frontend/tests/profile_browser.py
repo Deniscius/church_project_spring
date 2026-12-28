@@ -81,6 +81,10 @@ async def main():
             await field.fill('afi@paroise.zz')
             await page.get_by_role('button', name='Recevoir le code').click()
             await expect(page.get_by_text('ne reçoit pas d’e-mails')).to_be_visible()
+            assert await page.evaluate('''() => {
+                const message = document.getElementById('profile-email-erreur').getBoundingClientRect();
+                return document.elementFromPoint(message.left + 4, message.bottom - 4)?.id === 'profile-email-erreur';
+            }'''), 'message caché'
             await shot('2-domaine-inconnu')
             await field.fill('afi.mensah@gmial.com')
             await field.press('Tab')
@@ -94,6 +98,7 @@ async def main():
             await code.fill('111 111')
             await page.get_by_role('button', name='Confirmer l’adresse').click()
             await expect(page.get_by_text('Code incorrect')).to_be_visible()
+            await shot('6-mauvais-code')
             await code.fill('482 913')
             await shot('4-code')
             await page.get_by_role('button', name='Confirmer l’adresse').click()

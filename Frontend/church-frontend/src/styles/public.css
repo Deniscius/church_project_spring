@@ -1,4 +1,4 @@
-/* Pages publiques : couleurs du logo, une colonne, grands caractères.
+/* Pages publiques : couleurs du logo, adoucies, une colonne, grands caractères.
    Les jetons sont posés sur <html> pour couvrir aussi les fenêtres (AppDialog, listes). */
 
 html[data-site="public"] {
@@ -7,24 +7,20 @@ html[data-site="public"] {
   --bg-atmosphere: #ffffff;
   --surface: #ffffff;
   --surface-alt: #f3f6fb;
-  --text: #14233f;
-  --muted: #54627c;
-  --primary: #163a70;
-  --primary-hover: #0e2950;
-  --primary-light: #e8eef7;
+  --text: #22304a;
+  --muted: #596579;
+  --primary: #34527d;
+  --primary-hover: #28436a;
+  --primary-light: #edf1f6;
   --on-primary: #ffffff;
   --border: #d9e0ea;
   --control-h: 3.25rem;
   --shadow-sm: none;
   --shadow: none;
-  --logo-walls: #163a70;
+  --logo-walls: #34527d;
   --field: #78869e;
-  --blue: #163a70;
-  --on-blue-muted: #ccd8ea;
-  --gold: #e0a636;
-  --gold-hover: #edb950;
-  --gold-ink: #14233f;
-  --gold-line: #d79b2d;
+  --tint: #f1f4f8;
+  --gold-line: #c6a665;
 }
 
 html[data-site="public"][data-theme="dark"] {
@@ -34,12 +30,13 @@ html[data-site="public"][data-theme="dark"] {
   --surface-alt: #18243a;
   --text: #eef3fb;
   --muted: #a9b7ce;
-  --primary: #a3c3f0;
+  --primary: #a9c0e0;
   --primary-hover: #c3d8f7;
   --primary-light: #1d2f4e;
   --on-primary: #0d1626;
   --border: #2b3b56;
-  --logo-walls: #ffffff;
+  --logo-walls: #dbe4f1;
+  --tint: #152136;
   --field: #7f90ad;
 }
 
@@ -61,7 +58,7 @@ html[data-site="public"][data-theme="dark"] {
 
 .step-width { max-width: 608px; }
 .site-main { flex: 1; }
-.site--blue .site-main { display: flex; flex-direction: column; }
+.site--tint .site-main { display: flex; flex-direction: column; }
 .site :where(p, ul, ol, dl, dd, fieldset) { margin: 0; padding: 0; }
 .site :where(fieldset) { min-width: 0; border: 0; }
 
@@ -99,14 +96,6 @@ html[data-site="public"][data-theme="dark"] {
 
 .site .btn-secondary:hover:not(:disabled) { background: var(--primary-light); }
 
-.site .btn-gold,
-.site .btn-gold:hover {
-  border: 0;
-  background: var(--gold);
-  color: var(--gold-ink);
-}
-
-.site .btn-gold:hover { background: var(--gold-hover); }
 
 .text-button {
   display: inline-flex;
@@ -250,14 +239,11 @@ html[data-site="public"][data-theme="dark"] {
 
 .site-menu a:last-child { border-bottom: 0; }
 .site-menu a[aria-current="page"], .site-nav a[aria-current="page"] { color: var(--primary); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
-.site--blue .site-header { background: var(--blue); }
-.site--blue .site-brand, .site--blue .site-menu-button, .site--blue .site-nav a { color: #ffffff; }
-.site--blue :is(.site-header, .home-top, .done) :focus-visible { outline-color: #ffffff; }
-.site--blue .site-menu a:focus-visible { outline-color: var(--primary); }
+.site--tint .site-header { background: var(--tint); }
 
 /* Pied de page */
 .site-footer { margin-top: 64px; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; }
-.site--blue .site-footer { margin-top: 0; background: var(--bg); }
+.site--tint .site-footer { margin-top: 0; background: var(--bg); }
 .site-footer-bar { display: grid; gap: 12px; padding-block: 20px 28px; justify-items: start; }
 .site-footer nav { display: flex; flex-wrap: wrap; column-gap: 28px; }
 .site-footer a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); }
@@ -273,12 +259,12 @@ html[data-site="public"][data-theme="dark"] {
 
 /* Accueil */
 .home { background: var(--bg); }
-.home-top { position: relative; overflow: hidden; background: var(--blue); color: #ffffff; }
+.home-top { position: relative; overflow: hidden; background: var(--tint); }
 .home-title { padding-top: 14px; }
 .home-lead { display: none; }
 .home-action { margin-top: 20px; text-align: center; }
 .home-action .btn { width: 100%; }
-.home-action p { margin-top: 10px; color: var(--on-blue-muted); font-size: 1rem; }
+.home-action p { margin-top: 10px; color: var(--muted); font-size: 1rem; }
 .home-church { width: auto; height: clamp(250px, 42svh, 360px); margin: 10px auto -2px; }
 .home-next { padding-top: 20px; }
 .home-next span { display: block; }
@@ -441,8 +427,8 @@ html[data-site="public"][data-theme="dark"] {
 .copy-code strong { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em; overflow-wrap: anywhere; }
 
 /* Confirmation */
-.site--blue .site-main:has(.done) { background: var(--blue); }
-.done { max-width: 480px; padding-block: 12px 40px; color: #ffffff; }
+.site--tint .site-main:has(.done) { background: var(--tint); }
+.done { max-width: 480px; padding-block: 12px 40px; }
 .done--empty { display: grid; gap: 18px; }
 .done-ticket { margin-top: 14px; }
 .done h1 span { display: block; }
@@ -452,7 +438,7 @@ html[data-site="public"][data-theme="dark"] {
 .done-when { font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
 .done-paper .copy-code { margin-top: 16px; border-bottom: 0; }
 .done-actions { display: grid; gap: 14px; margin-top: 22px; }
-.done-actions .text-button { justify-self: center; color: #ffffff; }
+.done-actions .text-button { justify-self: center; }
 
 @media (min-width: 720px) {
   .page { padding-top: 44px; }
@@ -472,12 +458,11 @@ html[data-site="public"][data-theme="dark"] {
   .site-nav { display: flex; gap: 32px; }
   .site-nav a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); font-weight: 600; }
   .site-nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
-  .site--blue .site-nav a { color: #ffffff; }
 
   .home-top { min-height: min(600px, calc(100svh - 190px)); display: flex; align-items: center; }
   .home-title { max-width: 560px; padding-top: 0; }
   .site .home-title h1 { font-size: 3.75rem; line-height: 1.05; }
-  .home-lead { display: block; max-width: 24em; margin-top: 22px; color: var(--on-blue-muted); font-size: 1.3125rem; }
+  .home-lead { display: block; max-width: 24em; margin-top: 22px; color: var(--muted); font-size: 1.3125rem; }
   .home-grid { padding-bottom: 32px; }
   .home-action { display: inline-block; margin-top: 32px; }
   .home-action .btn { width: 280px; min-height: 64px; }

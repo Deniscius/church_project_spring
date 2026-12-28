@@ -1,7 +1,7 @@
 import React from 'react';
 import { LOGO_HALO, LOGO_ROOF, LOGO_TOWER, LOGO_WALLS } from './logoPaths';
 
-const GOLD = '#d79b2d';
+const GOLD = 'var(--gold-line, #d79b2d)';
 
 /** Logo Missanye. tone « clair » : murs blancs, pour un fond bleu ou sombre. */
 export default function BrandLogo({ size = 40, className = '', alt = 'Missanye', tone = 'couleur' }) {

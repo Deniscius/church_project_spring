@@ -46,7 +46,7 @@ export function applyThemeToDocument(resolved, preference = 'system') {
 
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   if (themeColorMeta) {
-    themeColorMeta.setAttribute('content', resolved === 'dark' ? '#0d1626' : '#163a70');
+    themeColorMeta.setAttribute('content', resolved === 'dark' ? '#0d1626' : '#f1f4f8');
   }
 }
 

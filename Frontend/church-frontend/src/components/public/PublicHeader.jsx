@@ -14,7 +14,7 @@ const PARISH_LINKS = [
   { to: '/telechargement', label: 'Application Windows' },
 ];
 
-export default function PublicHeader({ blue = false }) {
+export default function PublicHeader() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const toggleRef = useRef(null);
@@ -43,7 +43,7 @@ export default function PublicHeader({ blue = false }) {
     <header className="site-header" ref={rootRef}>
       <div className="site-width site-bar">
         <Link to="/" className="site-brand" onClick={close}>
-          <BrandLogo size={46} alt="" tone={blue ? 'clair' : 'couleur'} />
+          <BrandLogo size={46} alt="" />
           Missanye
         </Link>
 

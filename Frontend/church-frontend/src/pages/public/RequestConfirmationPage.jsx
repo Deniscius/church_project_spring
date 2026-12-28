@@ -53,7 +53,7 @@ export default function RequestConfirmationPage() {
       <div className="site-width done done--empty">
         <h1>Aucune demande à afficher</h1>
         <p>Cherchez-la avec votre téléphone ou votre code.</p>
-        <Link className="btn btn-gold" to="/suivi">Retrouver ma demande</Link>
+        <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
       </div>
     );
   }
@@ -82,11 +82,11 @@ export default function RequestConfirmationPage() {
       <div className="done-actions">
         {state.next ? <p>{state.next}</p> : null}
         {state.pay ? (
-          <AppButton className="btn-gold" onClick={() => goToPayment(navigate, code)}>Payer maintenant</AppButton>
+          <AppButton onClick={() => goToPayment(navigate, code)}>Payer maintenant</AppButton>
         ) : (
           <ReceiptPreviewButton
             codeSuivie={code}
-            className="btn-gold"
+            variant="primary"
             label={state.paid ? 'Télécharger le reçu' : 'Voir le récapitulatif'}
           />
         )}

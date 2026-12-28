@@ -41,7 +41,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="home-action">
-            <Link className="btn btn-gold" to="/demande">Faire une demande</Link>
+            <Link className="btn btn-primary" to="/demande">Faire une demande</Link>
             <p>Sans créer de compte</p>
           </div>
         </div>

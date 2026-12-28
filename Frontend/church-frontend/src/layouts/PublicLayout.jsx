@@ -4,12 +4,12 @@ import PublicHeader from '../components/public/PublicHeader';
 import PublicFooter from '../components/public/PublicFooter';
 import '../styles/public.css';
 
-/** Pages sur fond bleu : l’accueil et la confirmation. */
-const BLUE_PAGES = ['/', '/demande/confirmation'];
+/** Pages sur fond teinté : l’accueil et la confirmation. */
+const TINTED_PAGES = ['/', '/demande/confirmation'];
 
 export default function PublicLayout() {
   const { pathname } = useLocation();
-  const blue = BLUE_PAGES.includes(pathname);
+  const tinted = TINTED_PAGES.includes(pathname);
   // La demande a son propre cadre : une question par écran, sans menu autour.
   const focused = pathname === '/demande';
 
@@ -20,13 +20,13 @@ export default function PublicLayout() {
   }, []);
 
   return (
-    <div className={`site${blue ? ' site--blue' : ''}`}>
+    <div className={`site${tinted ? ' site--tint' : ''}`}>
       <a className="skip-link" href="#contenu-principal">
         Aller au contenu
       </a>
       {focused ? <Outlet /> : (
         <>
-          <PublicHeader key={pathname} blue={blue} />
+          <PublicHeader key={pathname} />
           <main id="contenu-principal" className="site-main">
             <Outlet />
           </main>

@@ -49,7 +49,7 @@ function timeline(demande, slots) {
   const done = slots.filter((slot) => slot.celebre).length;
 
   let paymentDetail = `${amount}, ${online ? 'en ligne' : 'au secrétariat'}`;
-  if (paid) paymentDetail = `${amount}, ${mode.charAt(0).toLowerCase()}${mode.slice(1)}`;
+  if (paid) paymentDetail = `${amount}, ${mode.replace(/^(Carte|En)/, (word) => word.toLowerCase())}`;
   if (pending && online) paymentDetail = `${amount}, en cours de vérification`;
 
   const steps = [

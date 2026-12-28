@@ -110,7 +110,7 @@ function Entry({ parishId, month, entry, categories, closed }) {
       {groupLines(entry.lines).map((group) => (
         <section key={group.key}>
           <div className="section-head"><h2>{groupName(group)}</h2><span className="muted">{group.place}</span></div>
-          <dl className="facts">
+          <dl className="facts facts--amounts">
             {group.lines.map((line, index) => (
               <div key={`${line.categoryCode}-${index}`}>
                 <dt>{categories.find((category) => category.code === line.categoryCode)?.label || line.categoryCode}</dt>

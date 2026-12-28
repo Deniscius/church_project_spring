@@ -185,6 +185,7 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .facts { margin: 0; }
 .facts > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; border-bottom: 1px solid var(--border); padding: 12px 0; }
 .facts dt { color: var(--muted); }
+.facts--amounts > div { grid-template-columns: minmax(0, 1fr) auto; }
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (min-width: 720px) { .filter-line { grid-template-columns: minmax(0, 1fr) 260px; align-items: start; } }
 
@@ -195,7 +196,7 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
   .row-link--wide .row-side { width: auto; grid-row: 2; text-align: left; }
   .row-link--wide .chevron { grid-column: 3; grid-row: 1 / span 2; }
 }
-@media (max-width: 480px) { .facts > div { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 480px) { .facts:not(.facts--amounts) > div { grid-template-columns: 1fr; gap: 0; } }
 
 /* Changer de mois, de jour */
 .month-nav { display: flex; align-items: center; gap: 12px; }

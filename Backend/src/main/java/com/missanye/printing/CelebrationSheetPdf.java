@@ -1,28 +1,22 @@
 package com.missanye.printing;
 
-import com.lowagie.text.Chunk;
+import static com.missanye.printing.PaperStyle.*;
+
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
-import com.lowagie.text.Font;
-import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
-import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
-import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.ColumnText;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfPageEventHelper;
+import com.lowagie.text.pdf.PdfTemplate;
 import com.lowagie.text.pdf.PdfWriter;
-import java.awt.Color;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -34,14 +28,12 @@ public final class CelebrationSheetPdf {
     public record Intention(String text, String faithful, String progression, boolean celebrated) {}
     public record Mass(LocalTime time, String label, List<Intention> intentions) {}
 
-    private static final Color INK = new Color(31, 42, 55);
-    private static final Color BLUE = new Color(51, 82, 125);
-    private static final Color MUTED = new Color(92, 102, 120);
-    private static final Color LINE = new Color(208, 213, 221);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
+    private static final float SIDE = 46;
+    private static final float WIDTH = PageSize.A4.getWidth() - 2 * SIDE;
+    private static final float TOP = 40;
+    private static final float BOTTOM = 56;
 
-    private final BaseFont regular = font("DejaVuSans.ttf");
-    private final BaseFont bold = font("DejaVuSans-Bold.ttf");
+    private final PaperStyle style = new PaperStyle();
 
     private CelebrationSheetPdf() throws Exception {}
 
@@ -55,7 +47,7 @@ public final class CelebrationSheetPdf {
 
     private byte[] create(Branding branding, LocalDate date, boolean includeUnpaid, List<LocalTime> hours, List<Mass> masses) throws Exception {
         var bytes = new ByteArrayOutputStream();
-        var document = new Document(PageSize.A4, 48, 48, 44, 54);
+        var document = new Document(PageSize.A4, SIDE, SIDE, TOP, BOTTOM);
         var writer = PdfWriter.getInstance(document, bytes);
         String day = day(date);
         String parish = blank(branding.name()) ? "Paroisse" : branding.name();
@@ -66,10 +58,13 @@ public final class CelebrationSheetPdf {
         try {
             document.add(header(branding, parish, day, scope(includeUnpaid, hours)));
             if (masses.isEmpty()) {
-                document.add(new Paragraph("Aucune intention à lire ce jour-là.", f(13, false, INK)));
+                document.add(new Paragraph(style.text("Aucune intention à lire ce jour-là.", 14, false, INK)));
             }
             for (var mass : masses) {
-                document.add(table(mass));
+                var table = table(mass);
+                // Une messe qui tient sur une page n'est pas coupée en deux.
+                table.setKeepTogether(table.getTotalHeight() + 20 < PageSize.A4.getHeight() - TOP - BOTTOM);
+                document.add(table);
             }
         } finally {
             document.close();
@@ -79,98 +74,99 @@ public final class CelebrationSheetPdf {
 
     /** Ce que la feuille ne montre pas par défaut : une sélection d'heures ou des demandes impayées. */
     private static String scope(boolean includeUnpaid, List<LocalTime> hours) {
-        String selected = hours.isEmpty() ? "" : "Messe de " + hours.stream().sorted().map(CelebrationSheetPdf::time).collect(Collectors.joining(", "));
+        String selected = hours.isEmpty() ? "" : "Messe de " + hours.stream().sorted().map(PaperStyle::time).collect(Collectors.joining(", "));
         String unpaid = includeUnpaid ? "Avec les demandes pas encore payées" : "";
         return selected.isEmpty() || unpaid.isEmpty() ? selected + unpaid : selected + ". " + unpaid;
     }
 
     private PdfPTable header(Branding branding, String parish, String day, String scope) throws Exception {
-        Image logo = null;
-        try {
-            if (branding.logo() != null && branding.logo().length > 0) {
-                logo = Image.getInstance(branding.logo());
-                logo.scaleToFit(54, 54);
-            }
-        } catch (Exception unreadable) {
-            logo = null;
-        }
-        var table = logo == null ? new PdfPTable(1) : new PdfPTable(new float[] {1f, 7f});
+        var logo = logo(branding.logo(), 58);
+        var table = new PdfPTable(logo == null ? new float[] {1} : new float[] {1f, 6.6f});
         table.setWidthPercentage(100);
-        table.setSpacingAfter(10);
-        if (logo != null) {
-            var image = new PdfPCell(logo, false);
-            image.setBorder(Rectangle.NO_BORDER);
-            image.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            table.addCell(image);
-        }
-        var text = new PdfPCell();
-        text.setBorder(Rectangle.NO_BORDER);
-        text.setPadding(0);
-        text.addElement(new Paragraph(parish, f(11, false, MUTED)));
-        var title = new Paragraph("Intentions du " + day, f(19, true, INK));
-        title.setSpacingBefore(4);
-        text.addElement(title);
+        table.setSpacingAfter(8);
+        if (logo != null) table.addCell(logoCell(logo));
+        var text = new PdfPTable(1);
+        text.addCell(style.cell(parish, 11.5f, false, MUTED));
+        var title = style.cell("Intentions de messe", 24, true, INK);
+        title.setPaddingTop(5);
+        text.addCell(title);
+        var when = style.cell(day.substring(0, 1).toUpperCase() + day.substring(1), 14, true, BLUE);
+        when.setPaddingTop(5);
+        text.addCell(when);
         if (!scope.isEmpty()) {
-            var note = new Paragraph(scope, f(10, false, MUTED));
-            note.setSpacingBefore(4);
-            text.addElement(note);
+            var note = style.cell(scope, 10.5f, false, MUTED);
+            note.setPaddingTop(5);
+            text.addCell(note);
         }
-        table.addCell(text);
+        var cell = plain(new PdfPCell(text));
+        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        table.addCell(cell);
         return table;
     }
 
-    private PdfPTable table(Mass mass) throws Exception {
-        var table = new PdfPTable(new float[] {0.7f, 11f});
-        table.setWidthPercentage(100);
+    private PdfPTable table(Mass mass) {
+        var table = new PdfPTable(new float[] {0.8f, 11f});
+        table.setTotalWidth(WIDTH);
+        table.setLockedWidth(true);
         table.setSpacingBefore(14);
         // Une messe qui continue page suivante y rappelle son heure ; une intention n'est jamais coupée.
         table.setHeaderRows(1);
         table.setSplitLate(true);
-        var heading = new Phrase();
-        heading.add(new Chunk(mass.time() == null ? "Heure à fixer" : time(mass.time()), f(16, true, BLUE)));
-        String name = name(mass);
-        if (!name.isEmpty()) {
-            heading.add(new Chunk("   " + name, f(11, false, MUTED)));
-        }
-        var head = new PdfPCell(heading);
+        var band = new PdfPTable(new float[] {1.7f, 6f, 2.3f});
+        band.addCell(middle(style.cell(mass.time() == null ? "Heure à fixer" : time(mass.time()), mass.time() == null ? 12 : 19, true, BLUE)));
+        band.addCell(middle(style.cell(name(mass), 12, false, INK)));
+        int count = mass.intentions().size();
+        var total = middle(style.cell(count + (count > 1 ? " intentions" : " intention"), 10.5f, false, MUTED));
+        total.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        band.addCell(total);
+        var head = plain(new PdfPCell(band));
         head.setColspan(2);
-        head.setBorder(Rectangle.BOTTOM);
-        head.setBorderWidth(1.4f);
-        head.setBorderColor(BLUE);
-        head.setPadding(0);
-        head.setPaddingBottom(8);
+        head.setBackgroundColor(SOFT);
+        head.setPadding(10);
+        head.setPaddingLeft(12);
+        head.setPaddingRight(12);
+        head.setBorder(Rectangle.LEFT);
+        head.setBorderWidthLeft(3);
+        head.setBorderColorLeft(GOLD);
         table.addCell(head);
         int rank = 1;
         for (var intention : mass.intentions()) {
-            table.addCell(line(new Paragraph(rank++ + ".", f(11, false, MUTED)), 12));
-            var text = line(new Paragraph(intention.text(), f(13, false, INK)), 9);
-            String about = about(intention);
-            if (!about.isEmpty()) {
-                var small = new Paragraph(about, f(9, false, MUTED));
-                small.setSpacingBefore(3);
-                text.addElement(small);
-            }
-            table.addCell(text);
+            boolean last = rank == count;
+            table.addCell(line(style.cell(String.valueOf(rank++), 14, true, BLUE), last));
+            var text = new PdfPTable(1);
+            text.addCell(style.cell(intention.text(), 14, false, INK));
+            var small = style.cell(about(intention), 10, false, MUTED);
+            small.setPaddingTop(4);
+            text.addCell(small);
+            table.addCell(line(plain(new PdfPCell(text)), last));
         }
         return table;
     }
 
-    private static PdfPCell line(Paragraph content, float top) {
-        content.setLeading(0, 1.25f);
-        var cell = new PdfPCell();
-        cell.setBorder(Rectangle.BOTTOM);
-        cell.setBorderColor(LINE);
-        cell.setPadding(0);
-        cell.setPaddingTop(top - 6);
-        cell.setPaddingBottom(9);
-        cell.addElement(content);
+    private static PdfPCell line(PdfPCell cell, boolean last) {
+        cell.setPaddingTop(11);
+        cell.setPaddingBottom(11);
+        if (!last) {
+            cell.setBorder(Rectangle.BOTTOM);
+            cell.setBorderWidth(0.7f);
+            cell.setBorderColor(LINE);
+        }
         return cell;
     }
 
+    private static PdfPCell middle(PdfPCell cell) {
+        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        return cell;
+    }
+
+    /** « Neuvaine — 3e célébration sur 9 (2 déjà célébrées) » se lit « Neuvaine, 3e messe sur 9 ». */
     private static String about(Intention intention) {
         String faithful = blank(intention.faithful()) ? "Un(e) chrétien(ne)" : intention.faithful();
-        String progression = blank(intention.progression()) ? (intention.celebrated() ? "Célébrée" : "") : intention.progression();
-        return progression.isEmpty() ? faithful : faithful + ". " + progression;
+        String progression = blank(intention.progression()) ? "" : intention.progression()
+                .replaceFirst(" \\(\\d+ déjà célébrées?\\)", "").replaceFirst(" — terminée$", "")
+                .replaceFirst(" — (\\d+)(?:ère|e) célébration sur ", ", $1e messe sur ").replace(", 1e messe", ", 1re messe");
+        if (intention.celebrated() && !progression.equals("Célébrée")) progression = progression.isEmpty() ? "Célébrée" : progression + ", célébrée";
+        return progression.isEmpty() ? faithful : faithful + "  ·  " + progression;
     }
 
     /** Le nom de la messe sans son heure, déjà écrite devant. */
@@ -180,41 +176,31 @@ public final class CelebrationSheetPdf {
         return "Messe".equals(name) ? "" : name;
     }
 
-    private static String day(LocalDate date) {
-        return date.format(DAY).replace(" 1 ", " 1er ");
-    }
-
-    private static String time(LocalTime time) {
-        return time.getHour() + " h" + (time.getMinute() == 0 ? "" : String.format(" %02d", time.getMinute()));
-    }
-
-    private Font f(int size, boolean strong, Color color) {
-        return new Font(strong ? bold : regular, size, Font.NORMAL, color);
-    }
-
-    private static boolean blank(String value) {
-        return value == null || value.isBlank();
-    }
-
-    private static BaseFont font(String name) throws Exception {
-        try (var in = CelebrationSheetPdf.class.getResourceAsStream("/com/missanye/printing/fonts/" + name)) {
-            if (in == null) throw new IOException("Police du document absente");
-            return BaseFont.createFont(name, BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, in.readAllBytes(), null);
-        }
-    }
-
     private final class Footer extends PdfPageEventHelper {
         private final String text;
+        private PdfTemplate pages;
 
         private Footer(String text) {
             this.text = text;
         }
 
         @Override
+        public void onOpenDocument(PdfWriter writer, Document document) {
+            pages = writer.getDirectContent().createTemplate(40, 14);
+        }
+
+        @Override
         public void onEndPage(PdfWriter writer, Document document) {
             var canvas = writer.getDirectContent();
-            ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT, new Phrase(text, f(8, false, MUTED)), document.left(), 30, 0);
-            ColumnText.showTextAligned(canvas, Element.ALIGN_RIGHT, new Phrase("Page " + writer.getPageNumber(), f(8, false, MUTED)), document.right(), 30, 0);
+            ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT, style.text(text, 8.5f, false, MUTED), document.left(), 30, 0);
+            ColumnText.showTextAligned(canvas, Element.ALIGN_RIGHT, style.text("Page " + writer.getPageNumber() + " sur", 8.5f, false, MUTED), document.right() - 13, 30, 0);
+            canvas.addTemplate(pages, document.right() - 11, 26);
+        }
+
+        /** Le nombre de pages n'est connu qu'à la fin. */
+        @Override
+        public void onCloseDocument(PdfWriter writer, Document document) {
+            ColumnText.showTextAligned(pages, Element.ALIGN_LEFT, style.text(String.valueOf(writer.getPageNumber() - 1), 8.5f, false, MUTED), 0, 4, 0);
         }
     }
 }

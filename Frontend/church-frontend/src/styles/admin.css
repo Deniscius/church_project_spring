@@ -98,6 +98,27 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .check-line { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 12px; cursor: pointer; }
 .check-line input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
 
+.check-line small { display: block; color: var(--muted); font-size: 1rem; }
+
+/* Formulaire sur une page */
+.page-form { display: grid; max-width: 640px; gap: 26px; }
+.page-form h2, .page-form p { margin: 0; }
+.page-form .form-label { display: block; margin-bottom: 8px; font-size: 1rem; font-weight: 700; }
+.page-form .field-hint { margin-top: 8px; color: var(--muted); font-size: 0.9375rem; }
+.page-form .more { margin-top: -6px; }
+.page-form .more[open] > :not(summary) { margin-top: 20px; }
+.choice-list { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
+.choice-list legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.choice-list label { display: flex; min-height: 48px; align-items: center; gap: 12px; border: 1.5px solid var(--border); border-radius: 9px; padding: 10px 14px; cursor: pointer; }
+.choice-list label:has(:checked) { border-color: var(--primary); background: var(--primary-light); }
+.choice-list input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--primary); }
+.choice-list span { font-weight: 600; }
+.choice-list small { display: block; color: var(--muted); font-size: 1rem; font-weight: 400; }
+
+.offer + .offer { margin-top: 18px; }
+.offer > p { margin: 0; }
+.offer .section-head { margin-bottom: 0; }
+
 .due { color: var(--warning); }
 .text-action.danger { color: var(--danger); }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; margin-bottom: 10px; }

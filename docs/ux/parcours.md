@@ -33,6 +33,12 @@ Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au 
 - **Équipes liturgiques** : le mois, puis une page par messe où chaque service a sa liste de noms. Une personne absente ou déjà prise est grisée avec la raison. Changer une équipe déjà formée demande un motif.
 - Rôles et permissions : `constants/roles.js`, `docs/ROLES_TENANTS.md`. Tester l'écran avec chaque rôle concerné ; un menu vide ou un bouton interdit est un défaut.
 
+### Réglages
+- **Horaires** : la semaine se lit d'un coup d'œil, on touche une messe pour la changer. Une même messe s'ajoute à plusieurs jours à la fois. Les fêtes ont une date précise et peuvent remplacer les messes du jour.
+- **Messes et tarifs** : une seule page pour ce que les fidèles demandent et les prix. Une demande a au plus trois tarifs : semaine, dimanche, messe spéciale. Sans tarif, elle reste invisible ; après sa création on passe donc directement au prix. Un tarif supprimé peut être recréé avec le même nom.
+- **Équipe** : le rôle se choisit avec une phrase qui dit ce que la personne pourra faire. L'identifiant et le mot de passe se remettent en main propre, ils ne s'affichent qu'une fois. Ensuite, seuls le rôle et l'accès changent ici ; le reste appartient à la personne, dans son profil.
+- **Vie pastorale** : agenda, personnes, groupes, années. L'année se déduit de la date. Le secrétariat prépare, le curé ou l'administrateur confirme.
+
 ## Plateforme
 
 « Intervenir » dans une paroisse agit sur des données réelles : le bandeau d'intervention reste toujours visible et nomme la paroisse.

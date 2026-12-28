@@ -1,0 +1,9 @@
+.week { margin: 10px 0 0; }
+.week > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding: 10px 0; }
+.week dt { font-weight: 700; }
+.week dd { display: flex; min-height: 44px; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.mass { display: grid; min-height: 52px; min-width: 104px; align-content: center; border-radius: 9px; background: var(--tint); padding: 6px 14px; color: var(--primary); font-size: 1.125rem; font-weight: 800; line-height: 1.25; }
+.mass small { color: var(--muted); font-size: 0.9375rem; font-weight: 500; }
+a.mass:hover { background: var(--primary-light); }
+.mass--off { background: none; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+@media (max-width: 560px) { .week > div { grid-template-columns: 1fr; gap: 4px; } }

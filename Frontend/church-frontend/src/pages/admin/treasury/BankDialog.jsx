@@ -9,8 +9,6 @@ export default function BankDialog({ parish, busy, error, onClose, onSubmit }) {
     titulaireCompte: parish?.titulaireCompte || '',
     nomBanque: parish?.nomBanque || '',
     ibanOrRib: parish?.ibanOrRib || '',
-    email: parish?.email || '',
-    telephone: parish?.telephone || '',
   }));
   const [checked, setChecked] = useState(false);
   const change = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
@@ -24,7 +22,14 @@ export default function BankDialog({ parish, busy, error, onClose, onSubmit }) {
   const submit = () => {
     setChecked(true);
     if (Object.values(problems).some(Boolean)) return;
-    onSubmit(Object.fromEntries(Object.entries({ ...draft, ibanOrRib: rib.normalized }).map(([key, value]) => [key, value.trim()])));
+    onSubmit({
+      titulaireCompte: draft.titulaireCompte.trim(),
+      nomBanque: draft.nomBanque.trim(),
+      ibanOrRib: rib.normalized,
+      // Le serveur enregistre ces cinq champs ensemble.
+      email: parish?.email || '',
+      telephone: parish?.telephone || '',
+    });
   };
 
   return (
@@ -44,16 +49,6 @@ export default function BankDialog({ parish, busy, error, onClose, onSubmit }) {
           <label htmlFor="bank-rib">RIB ou IBAN</label>
           <AppInput id="bank-rib" maxLength={80} spellCheck={false} autoComplete="off" value={draft.ibanOrRib} aria-invalid={Boolean(shown('ibanOrRib'))} aria-describedby="bank-rib-hint" onChange={change('ibanOrRib')} />
           <small id="bank-rib-hint" className={shown('ibanOrRib') ? 'field-error' : ''}>{shown('ibanOrRib') || 'Commence par TG, 24 ou 28 caractères. Les espaces ne comptent pas.'}</small>
-        </div>
-        <div className="field-pair">
-          <div className="form-field">
-            <label htmlFor="bank-email">E-mail de la paroisse</label>
-            <AppInput id="bank-email" type="email" maxLength={150} value={draft.email} onChange={change('email')} />
-          </div>
-          <div className="form-field">
-            <label htmlFor="bank-phone">Téléphone</label>
-            <AppInput id="bank-phone" type="tel" maxLength={50} value={draft.telephone} onChange={change('telephone')} />
-          </div>
         </div>
         {error ? <p className="alert-error" role="alert">{error}</p> : null}
       </div>

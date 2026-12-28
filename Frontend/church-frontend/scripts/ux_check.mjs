@@ -49,8 +49,23 @@ const demande = {
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
   dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
+
+const members = [
+  { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
+  { publicId: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', isActive: true, email: 'akouvi@paroisse.test' },
+];
+const card = (id, values) => ({ id, version: 1, values });
+const pastoral = {
+  years: [card('y1', { name: '2029-2030', startsOn: '2020-09-01', endsOn: '2040-08-31', zone: 'Africa/Lome' })],
+  people: [card('i1', { name: 'Père Jean Amouzou', kind: 'PRIEST', phone: '90 11 22 33' }), card('i2', { name: 'Afi Lawson', kind: 'PERSON' })],
+  structures: [card('s1', { name: 'Conseil pastoral', kind: 'CPP', active: true }), card('s2', { name: 'Commission liturgie', kind: 'COMMISSION', active: true })],
+  mandates: [card('m1', { participantId: 'i2', structureId: 's1', responsibility: 'Présidente', startsOn: '2024-01-01', endsOn: null })],
+  activities: [card('a1', { title: 'Réunion du conseil pastoral', yearId: 'y1', structureId: 's1', startsOn: '2030-01-05', time: '18:00:00', durationMinutes: 60, frequency: 'ONCE', place: 'Salle paroissiale', state: 'DRAFT' }), card('a2', { title: 'Pèlerinage', yearId: 'y1', startsOn: null, durationMinutes: 480, frequency: 'ONCE', place: 'Togoville', state: 'DRAFT' })],
+  occurrences: [{ activityId: 'a1', title: 'Réunion du conseil pastoral', date: '2030-01-05', startsAt: '2030-01-05T18:00:00', endsAt: '2030-01-05T19:00:00', place: 'Salle paroissiale', state: 'DRAFT', timing: 'Heure fixe' }],
+  choirs: [], celebrations: [], contactsVisible: true,
+};
 
 function mock(path, authed) {
   if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
@@ -78,8 +93,16 @@ function mock(path, authed) {
   if (path.includes('/programme')) return [{ date: path.match(/debut=([\d-]+)/)?.[1] || day, creneaux: horaires.slice(0, 2) }];
   if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
   if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
-  if (path.includes('/horaires')) return horaires;
+  if (path.includes('/horaires/h')) return horaires[1];
+  if (path.includes('/horaires')) return [...horaires, { ...horaires[0], publicId: 'hx', libelle: 'Solennité de Marie', dateSpecifique: '2031-05-24', jourSemaine: 'SAMEDI', natureHonoraire: 'SPECIALE', uniqueSurParoisse: true }];
+  if (path.includes('/admin/users/u2')) return members[1];
+  if (path.includes('/admin/users')) return members;
+  if (path.includes('/admin/profile')) return members[0];
+  if (path.includes('/chorales')) return [{ publicId: 'ch1', nom: 'Chorale Sainte-Cécile', description: 'Messe de 9 h' }, { publicId: 'ch2', nom: 'Chœur des jeunes' }];
+  if (path.includes('/pastoral')) return pastoral;
+  if (/\/paroisses\/p1$/.test(path)) return { ...parish, email: 'contact@paroisse.test', telephone: '+22890112233', logoPresent: false, statutTenant: 'ACTIVE' };
   if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];
+  if (path.includes('/type-demandes/t')) return type;
   if (path.includes('/type-demandes')) return [type];
   if (path.includes('/forfait-tarifs')) return [forfait('f1', 'NORMALE', 2000, 1), forfait('f2', 'DOMINICALE', 5000, 1), forfait('f9', 'NORMALE', 18000, 9)];
   if (path.includes('/type-paiement')) return [{ publicId: 'tm', libelle: 'TMoney', mode: 'TMONEY' }, { publicId: 'fl', libelle: 'Flooz', mode: 'FLOOZ' }, { publicId: 'es', libelle: 'Au comptant', mode: 'ESPECES' }];
@@ -137,7 +160,23 @@ const SCREENS = [
   ['admin-factures', '/admin/factures', true],
   ['admin-facture', '/admin/factures/f1', true],
   ['admin-paiements', '/admin/paiements', true],
+  ['admin-horaires', '/admin/horaires', true],
   ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],
+  ['admin-horaire-date', '/admin/horaires/nouveau', true, null, next('À une date précise')],
+  ['admin-horaire', '/admin/horaires/h01/modifier', true],
+  ['admin-tarifs', '/admin/types-demandes', true],
+  ['admin-type-nouveau', '/admin/types-demandes/nouveau', true],
+  ['admin-tarif', '/admin/forfaits/f9/modifier', true],
+  ['admin-equipe', '/admin/equipe', true],
+  ['admin-equipe-ajout', '/admin/equipe/nouveau', true],
+  ['admin-equipe-membre', '/admin/equipe/u2/modifier', true],
+  ['admin-recu', '/admin/recu', true],
+  ['admin-profil', '/admin/profil', true],
+  ['admin-chorales', '/admin/chorales', true],
+  ['admin-pastorale', '/admin/pastorale', true],
+  ['admin-pastorale-ajout', '/admin/pastorale', true, null, next('Ajouter une activité')],
+  ['admin-pastorale-personnes', '/admin/pastorale', true, null, next('Personnes')],
+  ['admin-pastorale-groupes', '/admin/pastorale', true, null, next('Groupes')],
 ].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));
 
 const VIEWS = [

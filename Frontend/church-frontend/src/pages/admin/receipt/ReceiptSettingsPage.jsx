@@ -1,333 +1,133 @@
-import React, { useEffect, useState } from 'react';
-import PageHeader from '../../../components/ui/PageHeader';
-import AppAlert from '../../../components/ui/AppAlert';
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
-import AppCard from '../../../components/ui/AppCard';
-import AppInput from '../../../components/ui/AppInput';
+import LoadError from '../../../components/ui/LoadError';
+import PageHeader from '../../../components/ui/PageHeader';
 import PdfPreviewModal from '../../../components/ui/PdfPreviewModal';
 import PhoneField from '../../../components/ui/PhoneField';
-import { FieldLabel } from '../../../components/ui/HelpTip';
 import { useTenant } from '../../../hooks/useTenant';
-import { usePermissions } from '../../../hooks/usePermissions';
-import { useToast } from '../../../contexts/toast.context';
 import { parishService } from '../../../services/parish.service';
-import { PERMISSIONS } from '../../../constants/roles';
-import {
-  DEFAULT_PHONE_COUNTRY_ISO,
-  parseStoredPhone,
-  toE164,
-  validatePhoneForCountry,
-} from '../../../utils/phone';
+import { DEFAULT_PHONE_COUNTRY_ISO, parseStoredPhone, toE164, validatePhoneForCountry } from '../../../utils/phone';
+import './receipt.css';
 
-const ARCHIDIOCESE = 'ARCHIDIOCÈSE DE LOMÉ';
+const FILE_NAME = 'recu-modele.pdf';
+const LOGO_TYPES = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
+const LOGO_LIMIT = 2 * 1024 * 1024;
 
-export default function ReceiptSettingsPage() {
-  const toast = useToast();
-  const { activeParish } = useTenant();
-  const { has } = usePermissions();
-  const paroisseId = activeParish?.publicId || activeParish?.id;
-  const canEdit = has(PERMISSIONS.RECEIPT_MANAGE);
+const readImage = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
 
-  const [parish, setParish] = useState(null);
-  const [telCountryIso, setTelCountryIso] = useState(DEFAULT_PHONE_COUNTRY_ISO);
-  const [telNational, setTelNational] = useState('');
-  const [logoPreview, setLogoPreview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const [pdfOpen, setPdfOpen] = useState(false);
-  const [pdfBlob, setPdfBlob] = useState(null);
-  const [pdfLoading, setPdfLoading] = useState(false);
-  const [pdfError, setPdfError] = useState(null);
+/** Un logo illisible ne doit pas bloquer la page. */
+async function loadReceipt(parishId) {
+  const parish = await parishService.getById(parishId);
+  const logo = parish?.logoPresent ? await parishService.fetchLogoBlob(parishId).then(readImage).catch(() => null) : null;
+  return { parish, logo };
+}
 
-  const statut = parish?.statutTenant;
-  const unlocked = statut === 'ACTIVE' || statut === 'EN_TOLERANCE';
-  const phoneCheck = validatePhoneForCountry(telCountryIso, telNational);
-  const displayPhone = toE164(telCountryIso, telNational) || parish?.telephone || '';
-  const contactLine = [parish?.email, displayPhone].filter(Boolean).join(' · ') || 'Contact paroisse';
+function Settings({ parishId, parish, logo }) {
+  const queryClient = useQueryClient();
+  const [phone, setPhone] = useState(() => {
+    const stored = parseStoredPhone(parish.telephone || '', DEFAULT_PHONE_COUNTRY_ISO);
+    return { countryIso: stored.iso || DEFAULT_PHONE_COUNTRY_ISO, national: stored.national || '' };
+  });
+  const [preview, setPreview] = useState(false);
+  const [message, setMessage] = useState(null);
+  const number = toE164(phone.countryIso, phone.national);
+  const sample = useMutation({ mutationFn: () => parishService.fetchReceiptSamplePdf(parishId) });
+  const save = useMutation({
+    mutationFn: ({ action }) => action(),
+    onSuccess: async (_, { done }) => {
+      await queryClient.invalidateQueries({ queryKey: ['recu', parishId] });
+      setMessage({ ok: true, text: done });
+    },
+    onError: (error) => setMessage({ text: error.message }),
+  });
 
-  async function load() {
-    if (!paroisseId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const p = await parishService.getById(paroisseId);
-      setParish(p);
-      const parsed = parseStoredPhone(p?.telephone || '', DEFAULT_PHONE_COUNTRY_ISO);
-      setTelCountryIso(parsed.iso || DEFAULT_PHONE_COUNTRY_ISO);
-      setTelNational(parsed.national || '');
-      if (p?.logoPresent) {
-        try {
-          const blob = await parishService.fetchLogoBlob(paroisseId);
-          const url = URL.createObjectURL(blob);
-          setLogoPreview((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
-            return url;
-          });
-        } catch {
-          setLogoPreview(null);
-        }
-      } else {
-        setLogoPreview((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return null;
-        });
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Chargement impossible');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    setPdfOpen(false);
-    setPdfBlob(null);
-    setPdfError(null);
-    load();
-    return () => {
-      setLogoPreview((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paroisseId]);
-
-  async function openPdfSample() {
-    if (!paroisseId) return;
-    setPdfLoading(true);
-    setPdfError(null);
-    setPdfBlob(null);
-    setPdfOpen(true);
-    try {
-      const blob = await parishService.fetchReceiptSamplePdf(paroisseId);
-      setPdfBlob(blob);
-    } catch (e) {
-      const raw = e instanceof Error ? e.message : String(e || '');
-      setPdfError(
-        /failed to fetch|networkerror|load failed/i.test(raw)
-          ? 'Impossible de charger le reçu (réseau / API). Réessayez ou ouvrez-le dans un onglet.'
-          : (raw || 'Aperçu PDF impossible')
-      );
-      setPdfBlob(null);
-    } finally {
-      setPdfLoading(false);
-    }
-  }
-
-  function downloadPdfSample() {
-    if (!pdfBlob) return;
-    const url = URL.createObjectURL(pdfBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'recu-modele.pdf';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
-  function openPdfSampleInTab() {
-    if (!pdfBlob) return;
-    const url = URL.createObjectURL(pdfBlob);
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const pickLogo = (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > LOGO_LIMIT) { setMessage({ text: 'Cette image est trop lourde. Choisissez-en une de 2 Mo au plus.' }); return; }
+    save.mutate({ action: () => parishService.uploadLogo(parishId, file), done: 'Logo enregistré.' });
+  };
+  const savePhone = (event) => {
+    event.preventDefault();
+    const check = phone.national.trim() ? validatePhoneForCountry(phone.countryIso, phone.national) : { ok: true };
+    if (!check.ok) { setMessage({ text: check.message || 'Vérifiez le numéro.' }); return; }
+    save.mutate({
+      action: () => parishService.updateCoordonnees(parishId, {
+        email: parish.email || '', telephone: number || '', nomBanque: parish.nomBanque || '', titulaireCompte: parish.titulaireCompte || '', ibanOrRib: parish.ibanOrRib || '',
+      }),
+      done: 'Téléphone enregistré.',
+    });
+  };
+  const withFile = (open) => {
+    const url = URL.createObjectURL(sample.data);
+    open(url);
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-
-  async function saveContact(e) {
-    e.preventDefault();
-    if (!paroisseId || !canEdit) return;
-    if (telNational.trim() && !phoneCheck.ok) {
-      setError(phoneCheck.message || 'Numéro de téléphone invalide.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await parishService.updateCoordonnees(paroisseId, {
-        email: parish?.email || '',
-        telephone: toE164(telCountryIso, telNational) || telNational.trim(),
-        nomBanque: parish?.nomBanque || '',
-        titulaireCompte: parish?.titulaireCompte || '',
-        ibanOrRib: parish?.ibanOrRib || '',
-      });
-      toast.success('Contact mis à jour pour l’en-tête du reçu.');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Enregistrement impossible');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onLogoChange(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !paroisseId || !canEdit) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Logo trop volumineux (max 2 Mo).');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await parishService.uploadLogo(paroisseId, file);
-      toast.success('Logo enregistré.');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload impossible');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeLogo() {
-    if (!paroisseId || !canEdit) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await parishService.removeLogo(paroisseId);
-      toast.success('Logo retiré.');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Suppression impossible');
-    } finally {
-      setBusy(false);
-    }
-  }
+  };
 
   return (
-    <div className="stack">
-      <PageHeader
-        title="Personnalisation du reçu"
-        subtitle="Le logo et le contact imprimés sur les reçus remis aux fidèles."
-        actions={(
-          unlocked && paroisseId ? (
-            <AppButton type="button" variant="primary" onClick={openPdfSample} disabled={pdfLoading}>
-              {pdfLoading ? 'Préparation…' : 'Simuler le reçu PDF'}
-            </AppButton>
-          ) : null
-        )}
-      />
-
-      {error ? <AppAlert variant="danger">{error}</AppAlert> : null}
-      {loading ? <p className="muted">Chargement…</p> : null}
-
-      {!loading && paroisseId && !unlocked ? (
-        <AppAlert variant="info">
-          La personnalisation du reçu sera disponible dès que le compte paroisse
-          sera validé et activé par la plateforme.
-        </AppAlert>
-      ) : null}
-
-      {!loading && unlocked ? (
-        <div className="receipt-layout">
-          <AppCard
-            title="Aperçu rapide"
-            subtitle="En-tête tel qu’il apparaîtra. Utilisez « Simuler le reçu PDF » pour le rendu exact."
-          >
-            <div className="receipt-single-preview" aria-label="Aperçu reçu">
-              <div className="receipt-preview">
-                {logoPreview ? (
-                  <img src={logoPreview} alt="" className="receipt-preview-logo" />
-                ) : (
-                  <div className="receipt-preview-logo receipt-preview-logo--placeholder" aria-hidden="true">
-                    Logo
-                  </div>
-                )}
-                <div className="receipt-preview-text">
-                  <strong>{ARCHIDIOCESE}</strong>
-                  <div className="receipt-preview-parish">
-                    {parish?.nom || activeParish?.name || 'Nom de la paroisse'}
-                  </div>
-                  <p className="receipt-preview-contact">{contactLine}</p>
-                  <div className="receipt-preview-meta">
-                    Code · Montant · Dépôt · Intention
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="button-row" style={{ marginTop: 14 }}>
-              <AppButton type="button" variant="secondary" onClick={openPdfSample} disabled={pdfLoading}>
-                Simuler le reçu PDF
-              </AppButton>
-            </div>
-          </AppCard>
-
-          <AppCard title="Logo de la paroisse" subtitle="Optionnel. JPEG, PNG ou WebP — 2 Mo max (optimisé côté serveur).">
-            {canEdit ? (
-              <div className="button-row">
-                <label className={`btn btn-secondary${busy ? ' is-disabled' : ''}`}>
-                  {logoPreview ? 'Remplacer le logo' : 'Ajouter un logo'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                    hidden
-                    disabled={busy}
-                    onChange={onLogoChange}
-                  />
-                </label>
-                {logoPreview ? (
-                  <AppButton type="button" variant="danger" disabled={busy} onClick={removeLogo}>
-                    Retirer
-                  </AppButton>
-                ) : null}
-              </div>
-            ) : (
-              <p className="muted" style={{ margin: 0 }}>
-                Votre compte ne peut pas modifier le logo.
-              </p>
-            )}
-          </AppCard>
-
-          <AppCard
-            title="Contact affiché"
-            subtitle="L’e-mail professionnel est géré par la plateforme. Vous pouvez ajuster le téléphone."
-          >
-            <form className="stack" onSubmit={saveContact} style={{ gap: 16 }}>
-              <div className="form-field">
-                <FieldLabel htmlFor="receipt-email">E-mail (reçu)</FieldLabel>
-                <AppInput id="receipt-email" value={parish?.email || ''} disabled readOnly />
-              </div>
-              <div className="form-field">
-                <FieldLabel htmlFor="receipt-phone-national" required={false}>
-                  Téléphone / contact
-                </FieldLabel>
-                <PhoneField
-                  id="receipt-phone"
-                  countryIso={telCountryIso}
-                  national={telNational}
-                  disabled={!canEdit || busy}
-                  onChange={({ countryIso, national }) => {
-                    setTelCountryIso(countryIso);
-                    setTelNational(national);
-                  }}
-                />
-              </div>
-              {canEdit ? (
-                <div className="button-row">
-                  <AppButton type="submit" disabled={busy}>
-                    {busy ? 'Enregistrement…' : 'Enregistrer le contact'}
-                  </AppButton>
-                </div>
-              ) : null}
-            </form>
-          </AppCard>
+    <>
+      <section>
+        <h2>En-tête du reçu</h2>
+        <div className="receipt-head">
+          {logo ? <img src={logo} alt="Logo de la paroisse" /> : <span className="receipt-nologo">Sans logo</span>}
+          <p><small>Archidiocèse de Lomé</small><strong>{parish.nom}</strong>{[parish.email, number || parish.telephone].filter(Boolean).join(', ')}</p>
         </div>
-      ) : null}
-
+        <div className="button-row">
+          <AppButton onClick={() => { setPreview(true); sample.mutate(); }}>Voir le reçu entier</AppButton>
+          <label className={`btn btn-secondary${save.isPending ? ' is-disabled' : ''}`}>
+            {logo ? 'Changer le logo' : 'Ajouter un logo'}
+            <input className="sr-only" type="file" accept={LOGO_TYPES} disabled={save.isPending} onChange={pickLogo} />
+          </label>
+          {logo ? <button type="button" className="text-action" disabled={save.isPending} onClick={() => save.mutate({ action: () => parishService.removeLogo(parishId), done: 'Logo retiré.' })}>Retirer le logo</button> : null}
+        </div>
+      </section>
+      {message ? <p className={message.ok ? 'alert-success' : 'alert-error'} role={message.ok ? 'status' : 'alert'}>{message.text}</p> : null}
+      <form className="page-form" onSubmit={savePhone}>
+        <div className="form-field">
+          <label htmlFor="receipt-phone-national">Téléphone de la paroisse</label>
+          <PhoneField id="receipt-phone" countryIso={phone.countryIso} national={phone.national} disabled={save.isPending} onChange={(next) => { setMessage(null); setPhone(next); }} />
+        </div>
+        <div className="button-row"><AppButton type="submit" variant="secondary" loading={save.isPending}>Enregistrer le téléphone</AppButton></div>
+      </form>
       <PdfPreviewModal
-        open={pdfOpen}
-        title="Simulation du reçu PDF"
-        pdfBlob={pdfBlob}
-        fileName="recu-modele.pdf"
-        loading={pdfLoading}
-        error={pdfError}
-        onClose={() => setPdfOpen(false)}
-        onDownload={downloadPdfSample}
-        onOpenInTab={openPdfSampleInTab}
+        open={preview}
+        title="Exemple de reçu"
+        pdfBlob={sample.data}
+        fileName={FILE_NAME}
+        loading={sample.isPending}
+        error={sample.error ? 'Le reçu n’a pas pu être préparé. Fermez puis réessayez.' : null}
+        onClose={() => setPreview(false)}
+        onDownload={sample.data ? () => withFile((url) => { const link = document.createElement('a'); link.href = url; link.download = FILE_NAME; link.click(); }) : undefined}
+        onOpenInTab={sample.data ? () => withFile((url) => window.open(url, '_blank', 'noopener,noreferrer')) : undefined}
       />
+    </>
+  );
+}
+
+export default function ReceiptSettingsPage() {
+  const { activeParish } = useTenant();
+  const parishId = activeParish?.publicId || activeParish?.id;
+  const { data, error, refetch } = useQuery({
+    queryKey: ['recu', parishId],
+    queryFn: () => loadReceipt(parishId),
+    enabled: Boolean(parishId),
+    refetchOnWindowFocus: false,
+  });
+  const open = ['ACTIVE', 'EN_TOLERANCE'].includes(data?.parish?.statutTenant);
+  return (
+    <div className="stack">
+      <PageHeader title="Reçu" subtitle="Le papier remis au fidèle après sa demande" />
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher le reçu.</LoadError> : null}
+      {!data && !error ? <p className="muted">Chargement…</p> : null}
+      {data && !open ? <p role="status">Vous pourrez ajouter votre logo dès que l’inscription de la paroisse sera validée.</p> : null}
+      {data && open ? <Settings key={parishId} parishId={parishId} parish={data.parish} logo={data.logo} /> : null}
     </div>
   );
 }

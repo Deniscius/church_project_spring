@@ -52,19 +52,6 @@ export function mapDemandeToRequestRow(d) {
   };
 }
 
-export function mapDemandeToPaymentRow(d) {
-  return {
-    id: d.publicId,
-    trackingCode: d.codeSuivie,
-    applicant: formatFideleName(d.prenomFidele, d.nomFidele),
-    type: d.typePaiementLibelle || d.modePaiement || '—',
-    amount: d.montant != null ? Number(d.montant) : null,
-    status: d.statutPaiement,
-    paidAt: d.dateDetailsPaiement,
-    transactionId: d.idTransaction || '—',
-  };
-}
-
 export function mapFactureToInvoiceRow(f) {
   const reglement = f.reglement || null;
   const objet = [f.typeDemandeLibelle, f.forfaitNom].filter(Boolean).join(' — ');

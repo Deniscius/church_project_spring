@@ -73,16 +73,10 @@ export default function CatalogueModelePage() {
           </div>
 
           <div className="card-grid">
-            <AppCard title="Types de demande">
-              <p className="muted">Intention, triduum, neuvaine, trentaine…</p>
+            <AppCard title="Messes et tarifs">
+              <p className="muted">Intention, triduum, neuvaine, trentaine, et leurs prix.</p>
               <button type="button" className="btn btn-secondary" disabled={!ready} onClick={() => openSection('/admin/types-demandes')}>
-                Modifier les types
-              </button>
-            </AppCard>
-            <AppCard title="Forfaits / tarifs">
-              <p className="muted">Montants normale, dominicale, spéciale…</p>
-              <button type="button" className="btn btn-secondary" disabled={!ready} onClick={() => openSection('/admin/forfaits')}>
-                Modifier les forfaits
+                Modifier les tarifs
               </button>
             </AppCard>
             <AppCard title="Horaires">

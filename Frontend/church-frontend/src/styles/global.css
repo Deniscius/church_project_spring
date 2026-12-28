@@ -756,30 +756,26 @@ body.sidebar-open {
 }
 
 .week-day-chip {
-  border: 1px solid var(--border);
+  min-height: 48px;
+  border: 1.5px solid var(--field);
+  border-radius: 9px;
   background: var(--surface);
   color: var(--text);
-  border-radius: 999px;
   padding: 8px 14px;
-  font-size: 13px;
+  font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
-.week-day-chip.is-active {
+.week-day-chip[aria-pressed="true"] {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
 }
 
 .week-day-chip:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.week-day-chip.is-disabled:not(.is-active) {
   opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .nature-selector {

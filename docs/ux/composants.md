@@ -23,6 +23,12 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ;
 | Tableau | `AppTable` | Devient des fiches sur mobile via `data-label`. Garder peu de colonnes. |
 | Choisir une liste | `ViewTabs` | Quatre choix au plus. Le nombre ne s'affiche que s'il appelle une action. |
 | Liste d'éléments à ouvrir | `.rows` et `.row-link` | Une ligne = un lien. À la place d'un tableau dès qu'il s'agit de choisir. `.row-link--wide` range la date et l'état sous le nom sur téléphone. |
+| Un choix à expliquer | `ChoiceList` | Boutons radio, une phrase sous chaque choix. Pour deux ou trois mots sans explication : `ViewTabs`. |
+| Une option oui / non | `CheckLine` | Toute la ligne se touche. |
+| Jours de la semaine | `WeekDaySelector` | Du lundi au dimanche. Pour les écrire : `describeDays` (« du lundi au samedi »). |
+| Formulaire sur une page | `.page-form` | 640 px de large, un bouton en bas, le rare dans `<details className="more">`. |
+| Passer d'un mois à l'autre | `MonthNav` | |
+| Un montant important | `.sum`, plusieurs `.sums` | |
 | Passer d'une page à l'autre | `Pager` | Invisible quand tout tient sur une page. |
 | Erreur de chargement | `LoadError` | Toujours avec « Réessayer ». |
 | Statut | `AppBadge` | Traduit les statuts connus ; un code absent de `statusMapper.js` s'affiche tel quel. Paiement : passer `label`. |

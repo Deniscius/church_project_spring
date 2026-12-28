@@ -1,119 +1,118 @@
-import { useCallback, useEffect, useState } from 'react';
-import PageHeader from '../../../components/ui/PageHeader';
-import AppDialog from '../../../components/ui/AppDialog';
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
-import AppCard from '../../../components/ui/AppCard';
+import AppDialog from '../../../components/ui/AppDialog';
 import AppInput from '../../../components/ui/AppInput';
+import LoadError from '../../../components/ui/LoadError';
+import PageHeader from '../../../components/ui/PageHeader';
+import { PERMISSIONS } from '../../../constants/roles';
+import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
-import { useToast } from '../../../contexts/toast.context';
 import { choirService } from '../../../services/choir.service';
 import { copyText } from '../../../utils/clipboard';
+import { formatJour } from '../../../utils/formatDate';
+
+function ChoirDialog({ choir, save, onClose, onSubmit, onRemove }) {
+  const [name, setName] = useState(choir?.nom || '');
+  const [description, setDescription] = useState(choir?.description || '');
+  const [problem, setProblem] = useState('');
+  const submit = () => {
+    if (name.trim().length < 2) { setProblem('Écrivez le nom de la chorale.'); return; }
+    setProblem('');
+    onSubmit({ nom: name.trim(), description: description.trim() || null });
+  };
+  return (
+    <AppDialog open title={choir ? 'Modifier la chorale' : 'Ajouter une chorale'} confirmLabel={choir ? 'Enregistrer' : 'Ajouter'} cancelLabel="Revenir" busy={save.isPending} onCancel={onClose} onConfirm={submit}>
+      <div className="dialog-form">
+        <div className="form-field"><label htmlFor="choir-name">Nom</label><AppInput id="choir-name" maxLength={150} value={name} onChange={(event) => setName(event.target.value)} /></div>
+        <div className="form-field"><label htmlFor="choir-text">Description <span className="optional">(facultatif)</span></label><AppInput id="choir-text" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
+        {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
+        {onRemove ? <button type="button" className="text-action danger" onClick={onRemove}>Retirer cette chorale</button> : null}
+      </div>
+    </AppDialog>
+  );
+}
+
+function InvitationDialog({ invitation, onClose }) {
+  const [copied, setCopied] = useState('');
+  return (
+    <AppDialog
+      open
+      title={`Inviter ${invitation.name}`}
+      confirmLabel="Copier le code"
+      cancelLabel="Fermer"
+      onCancel={onClose}
+      onConfirm={async () => setCopied((await copyText(invitation.token)) ? 'Code copié.' : 'La copie n’a pas marché : sélectionnez le code et copiez-le.')}
+    >
+      <div className="dialog-form">
+        <p>Envoyez ce code au responsable, en privé. Il sert une seule fois, jusqu’au {formatJour(invitation.expiresAt)}.</p>
+        <div className="form-field"><label htmlFor="choir-code">Code d’invitation</label><AppInput id="choir-code" readOnly value={invitation.token} onFocus={(event) => event.target.select()} /></div>
+        <p role="status">{copied}</p>
+      </div>
+    </AppDialog>
+  );
+}
 
 export default function ChoirsPage() {
   const { activeParish } = useTenant();
-  const toast = useToast();
-  const [choirs, setChoirs] = useState([]);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [invitation, setInvitation] = useState(null);
-  const [toDisable, setToDisable] = useState(null);
-  const [disabling, setDisabling] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!activeParish?.id) return;
-    try {
-      setChoirs(await choirService.list(activeParish.id));
-    } catch (error) {
-      toast.error(error?.message || 'Impossible de charger les chorales.');
-    }
-  }, [activeParish?.id, toast]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function create(event) {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      await choirService.create(activeParish.id, { nom: name.trim(), description: description.trim() || null });
-      setName(''); setDescription('');
-      toast.success('La chorale a été ajoutée à la paroisse.');
-      await load();
-    } catch (error) {
-      toast.error(error?.message || 'Impossible d’ajouter la chorale.');
-    } finally { setBusy(false); }
-  }
-
-  async function generate(choir) {
-    try {
-      const result = await choirService.invite(choir.publicId);
-      setInvitation({ ...result, choirName: choir.nom });
-      toast.success('Invitation générée. Copiez-la maintenant.');
-    } catch (error) {
-      toast.error(error?.message || 'Impossible de générer l’invitation.');
-    }
-  }
-
-  async function remove(choir) {
-    setDisabling(true);
-    try {
-      await choirService.remove(choir.publicId);
-      toast.success('La chorale a été désactivée.');
-      await load();
-    } catch (error) { toast.error(error?.message || 'Désactivation impossible.'); }
-    finally { setDisabling(false); setToDisable(null); }
-  }
+  const { has } = usePermissions();
+  const queryClient = useQueryClient();
+  const [dialog, setDialog] = useState(null);
+  const [info, setInfo] = useState('');
+  const parishId = activeParish?.id;
+  const canEdit = has(PERMISSIONS.CHOIR_MANAGE);
+  const canInvite = has(PERMISSIONS.CHOIR_INVITE);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['chorales', parishId],
+    queryFn: async () => (await choirService.list(parishId)) || [],
+    enabled: Boolean(parishId),
+  });
+  const save = useMutation({
+    mutationFn: ({ action }) => action(),
+    onSuccess: async (result, { done, choir }) => {
+      await queryClient.invalidateQueries({ queryKey: ['chorales', parishId] });
+      setInfo(done || '');
+      setDialog(choir ? { type: 'invitation', invitation: { ...result, name: choir.nom } } : null);
+    },
+  });
+  const open = (next) => { save.reset(); setInfo(''); setDialog(next); };
 
   return (
-    <div>
-      <PageHeader title="Chorales" subtitle={`Chorales rattachées à ${activeParish?.name || 'la paroisse'}.`} />
-      <AppCard title="Ajouter une chorale">
-        <form onSubmit={create} className="form-grid">
-          <label className="form-group">Nom de la chorale
-            <AppInput value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={150} required />
-          </label>
-          <label className="form-group">Description facultative
-            <AppInput value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
-          </label>
-          <AppButton type="submit" loading={busy}>Ajouter la chorale</AppButton>
-        </form>
-      </AppCard>
-
-      {invitation && (
-        <AppCard title={`Invitation — ${invitation.choirName}`} subtitle={`Valable jusqu’au ${new Date(invitation.expiresAt).toLocaleString('fr-FR')}. Usage unique.`}>
-          <div className="form-row">
-            <AppInput value={invitation.token} readOnly aria-label="Invitation Chorale-Management" />
-            <AppButton onClick={async () => {
-              const copied = await copyText(invitation.token);
-              copied ? toast.success('Invitation copiée.') : toast.error('Copie impossible.');
-            }}>Copier</AppButton>
-          </div>
-          <p className="muted">Transmettez cette invitation uniquement au responsable de la chorale, dans un canal privé.</p>
-        </AppCard>
-      )}
-
-      <AppCard title="Chorales enregistrées">
-        {choirs.length === 0 ? <p className="muted">Aucune chorale enregistrée.</p> : (
-          <div className="table-card"><table className="app-table"><thead><tr><th>Nom</th><th>Description</th><th>Actions</th></tr></thead><tbody>
-            {choirs.map((choir) => <tr key={choir.publicId}><td data-label="Nom">{choir.nom}</td><td data-label="Description" className={choir.description ? undefined : 'is-empty'}>{choir.description || '—'}</td><td data-label="Actions"><div className="button-row">
-              <AppButton size="sm" variant="secondary" onClick={() => generate(choir)}>Inviter le responsable</AppButton>
-              <AppButton size="sm" variant="danger" onClick={() => setToDisable(choir)}>Désactiver</AppButton>
-            </div></td></tr>)}
-          </tbody></table></div>
-        )}
-      </AppCard>
-
-      <AppDialog
-        open={Boolean(toDisable)}
-        title="Désactiver la chorale"
-        confirmLabel="Désactiver"
-        danger
-        busy={disabling}
-        onCancel={() => setToDisable(null)}
-        onConfirm={() => remove(toDisable)}
-      >
-        <p style={{ margin: 0 }}>Désactiver « {toDisable?.nom} » ? Elle n’apparaîtra plus dans la liste des chorales de la paroisse.</p>
-      </AppDialog>
+    <div className="stack">
+      <PageHeader title="Chorales" actions={canEdit ? <AppButton onClick={() => open({ type: 'form' })}>Ajouter une chorale</AppButton> : null} />
+      {info ? <p className="alert-success" role="status">{info}</p> : null}
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher les chorales.</LoadError> : null}
+      {save.error && !dialog ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
+      {isLoading ? <p className="muted">Chargement…</p> : null}
+      {data && !data.length ? <p className="muted" role="status">Aucune chorale pour l’instant.</p> : null}
+      <ul className="rows">
+        {(data || []).map((choir) => (
+          <li key={choir.publicId} className="row-item">
+            <div><p><strong>{choir.nom}</strong></p>{choir.description ? <small>{choir.description}</small> : null}</div>
+            {canInvite ? <button type="button" className="text-action" aria-label={`Inviter le responsable, ${choir.nom}`} disabled={save.isPending} onClick={() => { open(null); save.mutate({ action: () => choirService.invite(choir.publicId), choir }); }}>Inviter le responsable</button> : null}
+            {canEdit ? <button type="button" className="text-action" aria-label={`Modifier ${choir.nom}`} onClick={() => open({ type: 'form', choir })}>Modifier</button> : null}
+          </li>
+        ))}
+      </ul>
+      {dialog?.type === 'form' ? (
+        <ChoirDialog
+          choir={dialog.choir}
+          save={save}
+          onClose={() => setDialog(null)}
+          onRemove={dialog.choir ? () => open({ type: 'remove', choir: dialog.choir }) : null}
+          onSubmit={(values) => save.mutate({
+            action: () => (dialog.choir ? choirService.update(dialog.choir.publicId, values) : choirService.create(parishId, values)),
+            done: dialog.choir ? 'Chorale modifiée.' : 'Chorale ajoutée.',
+          })}
+        />
+      ) : null}
+      {dialog?.type === 'remove' ? (
+        <AppDialog open title={`Retirer « ${dialog.choir.nom} » ?`} confirmLabel="Oui, retirer" cancelLabel="Revenir" danger busy={save.isPending} onCancel={() => setDialog(null)} onConfirm={() => save.mutate({ action: () => choirService.remove(dialog.choir.publicId), done: 'Chorale retirée.' })}>
+          <p>Elle n’apparaîtra plus dans la liste de la paroisse.</p>
+          {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
+        </AppDialog>
+      ) : null}
+      {dialog?.type === 'invitation' ? <InvitationDialog invitation={dialog.invitation} onClose={() => setDialog(null)} /> : null}
     </div>
   );
 }

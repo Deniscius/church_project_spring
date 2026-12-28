@@ -35,8 +35,7 @@ const PARISH = {
       label: 'Réglages',
       items: [
         { to: ROUTES.SCHEDULES, label: 'Horaires', permission: P.SCHEDULE_READ },
-        { to: ROUTES.REQUEST_TYPES, label: 'Types de demandes', permission: P.REQUEST_TYPE_READ },
-        { to: ROUTES.PRICING, label: 'Forfaits', permission: P.PRICING_READ },
+        { to: ROUTES.REQUEST_TYPES, label: 'Messes et tarifs', permission: P.REQUEST_TYPE_READ },
         { to: ROUTES.RECEIPT, label: 'Reçu', permission: P.RECEIPT_MANAGE },
         { to: ROUTES.TEAM, label: 'Équipe', permission: P.USER_MANAGE },
       ],

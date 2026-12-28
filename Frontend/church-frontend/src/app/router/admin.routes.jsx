@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Outlet, Route } from 'react-router-dom';
+import { Navigate, Outlet, Route } from 'react-router-dom';
 import AdminLayout from '../../layouts/AdminLayout';
 import ProtectedGuard from '../guards/ProtectedGuard';
 import TenantGuard from '../guards/TenantGuard';
@@ -26,19 +26,14 @@ const PaymentsPage = lazy(() => import('../../pages/admin/payments/PaymentsPage'
 const PaymentDetailsPage = lazy(() => import('../../pages/admin/payments/PaymentDetailsPage'));
 const InvoicesPage = lazy(() => import('../../pages/admin/invoices/InvoicesPage'));
 const InvoiceDetailsPage = lazy(() => import('../../pages/admin/invoices/InvoiceDetailsPage'));
+const SchedulePage = lazy(() => import('../../pages/admin/schedules/SchedulePage'));
+const OffersPage = lazy(() => import('../../pages/admin/offers/OffersPage'));
+const RequestTypePage = lazy(() => import('../../pages/admin/offers/RequestTypePage'));
+const TariffPage = lazy(() => import('../../pages/admin/offers/TariffPage'));
+const TeamMemberPage = lazy(() => import('../../pages/admin/users/TeamMemberPage'));
 const SchedulesPage = lazy(() => import('../../pages/admin/schedules/SchedulesPage'));
-const CreateSchedulePage = lazy(() => import('../../pages/admin/schedules/CreateSchedulePage'));
-const EditSchedulePage = lazy(() => import('../../pages/admin/schedules/EditSchedulePage'));
-const RequestTypesPage = lazy(() => import('../../pages/admin/request-types/RequestTypesPage'));
-const CreateRequestTypePage = lazy(() => import('../../pages/admin/request-types/CreateRequestTypePage'));
-const EditRequestTypePage = lazy(() => import('../../pages/admin/request-types/EditRequestTypePage'));
-const PricingPage = lazy(() => import('../../pages/admin/pricing/PricingPage'));
-const CreatePricingPage = lazy(() => import('../../pages/admin/pricing/CreatePricingPage'));
-const EditPricingPage = lazy(() => import('../../pages/admin/pricing/EditPricingPage'));
 const ProfilePage = lazy(() => import('../../pages/admin/profile/ProfilePage'));
 const UsersPage = lazy(() => import('../../pages/admin/users/UsersPage'));
-const CreateTeamMemberPage = lazy(() => import('../../pages/admin/users/CreateTeamMemberPage'));
-const EditTeamMemberPage = lazy(() => import('../../pages/admin/users/EditTeamMemberPage'));
 const ParishTreasuryPage = lazy(() => import('../../pages/admin/treasury/ParishTreasuryPage'));
 const ReceiptSettingsPage = lazy(() => import('../../pages/admin/receipt/ReceiptSettingsPage'));
 const ChoirsPage = lazy(() => import('../../pages/admin/choirs/ChoirsPage'));
@@ -95,27 +90,27 @@ export function AdminRoutes() {
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>
               <Route path="/admin/liturgie/nouvel-office" element={<NewOfficePage />} />
-              <Route path={ROUTES.SCHEDULE_CREATE} element={<CreateSchedulePage />} />
-              <Route path={ROUTES.SCHEDULE_EDIT} element={<EditSchedulePage />} />
+              <Route path={ROUTES.SCHEDULE_CREATE} element={<SchedulePage />} />
+              <Route path={ROUTES.SCHEDULE_EDIT} element={<SchedulePage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.REQUEST_TYPE_READ]} />}>
-              <Route path={ROUTES.REQUEST_TYPES} element={<RequestTypesPage />} />
+              <Route path={ROUTES.REQUEST_TYPES} element={<OffersPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.REQUEST_TYPE_MANAGE]} />}>
-              <Route path={ROUTES.REQUEST_TYPE_CREATE} element={<CreateRequestTypePage />} />
-              <Route path={ROUTES.REQUEST_TYPE_EDIT} element={<EditRequestTypePage />} />
+              <Route path={ROUTES.REQUEST_TYPE_CREATE} element={<RequestTypePage />} />
+              <Route path={ROUTES.REQUEST_TYPE_EDIT} element={<RequestTypePage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PRICING_READ]} />}>
-              <Route path={ROUTES.PRICING} element={<PricingPage />} />
+              <Route path={ROUTES.PRICING} element={<Navigate to={ROUTES.REQUEST_TYPES} replace />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PRICING_MANAGE]} />}>
-              <Route path={ROUTES.PRICING_CREATE} element={<CreatePricingPage />} />
-              <Route path={ROUTES.PRICING_EDIT} element={<EditPricingPage />} />
+              <Route path={ROUTES.PRICING_CREATE} element={<TariffPage />} />
+              <Route path={ROUTES.PRICING_EDIT} element={<TariffPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.USER_MANAGE]} />}>
               <Route path={ROUTES.TEAM} element={<UsersPage />} />
-              <Route path={ROUTES.TEAM_CREATE} element={<CreateTeamMemberPage />} />
-              <Route path={ROUTES.TEAM_EDIT} element={<EditTeamMemberPage />} />
+              <Route path={ROUTES.TEAM_CREATE} element={<TeamMemberPage />} />
+              <Route path={ROUTES.TEAM_EDIT} element={<TeamMemberPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.CHOIR_READ]} />}>
               <Route path={ROUTES.CHOIRS} element={<ChoirsPage />} />

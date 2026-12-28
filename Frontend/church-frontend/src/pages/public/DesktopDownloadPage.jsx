@@ -30,8 +30,8 @@ export default function DesktopDownloadPage() {
       <section className="page-part">
         <h2>Déjà installé ?</h2>
         <p>
-          Dans l’application, ouvrez Paramètres, puis « Application et mises à jour », puis
-          « Rechercher une mise à jour ». Vous pouvez aussi relancer l’installation depuis cette page.
+          Dans l’application, ouvrez Réglages, puis « Cet ordinateur », puis
+          « Chercher une mise à jour ». Vous pouvez aussi relancer l’installation depuis cette page.
         </p>
         <Link to="/admin/login">Ouvrir l’espace paroisse sur le web</Link>
       </section>

@@ -1,16 +1,35 @@
-# React + Vite
+# Site Missanye
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Site public, espace paroisse et espace plateforme. React 19, React Router, TanStack Query et Vite.
 
-Currently, two official plugins are available:
+## Lancer
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Le serveur doit tourner sur le port 8081 (voir le [README principal](../../README.md)).
 
-## React Compiler
+```bash
+cp .env.example .env
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm ci && npm run dev
+```
 
-## Expanding the ESLint configuration
+`VITE_API_BASE_URL=/api` passe par le relais de Vite en local. En ligne, donner l’adresse complète du serveur.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Où trouver quoi
+
+| Dossier de `src/` | Contenu |
+| --- | --- |
+| `pages/public`, `pages/admin`, `pages/superadmin` | Un fichier par écran |
+| `components/ui` | Boutons, champs, dialogues communs |
+| `components/admin/adminNav.js` | Menus et permissions |
+| `app/router`, `constants/routes.js` | Adresses des pages |
+| `services` | Appels au serveur |
+
+## Avant de proposer un changement
+
+```bash
+npm run lint && npm run build
+```
+
+`scripts/ux_check.mjs` ouvre les écrans avec des données simulées et mesure contraste, taille des boutons et débordements, sur ordinateur et téléphone. Les essais de navigateur sont décrits dans [tests/README.md](tests/README.md). Les règles d’interface sont dans [docs/ux](../../docs/ux/README.md).

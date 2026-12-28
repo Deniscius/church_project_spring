@@ -1,599 +1,107 @@
-# 🌐 ARCHITECTURE COMPLÈTE - VUE D'ENSEMBLE SYSTÈME WEB
-## Système de Gestion des Demandes de Messes
+# Missanye
 
-## Règles métier actuellement implémentées
+Missanye permet aux fidèles de demander une messe en ligne, et aux paroisses de gérer les demandes, les paiements, les quêtes et leur équipe.
 
-- Un **doyenné** regroupe plusieurs paroisses ; chaque paroisse appartient à un doyenné.
-- Chaque type de demande définit un délai minimum, en heures, avant la première célébration (24 h par défaut).
-- Le backend contrôle ensemble la date, l'heure et le fuseau `Africa/Lome` : une célébration passée ou trop proche est refusée.
-- Le paiement **au comptant** correspond au mode `ESPECES` et s'effectue uniquement à la paroisse : le secrétariat enregistre la demande (`/admin/demandes/nouvelle` ou Desktop) et reçoit l'argent. Le site public ne propose que le paiement en ligne et l'API refuse `ESPECES` sans compte habilité.
-- Après le dépôt, le fidèle peut télécharger un reçu PDF via `GET /demandes/code/{codeSuivie}/recu.pdf`.
+**Vous voulez utiliser Missanye ?** Lisez le [guide d’utilisation](docs/guide/README.md) : une partie par personne, avec des images.
 
----
+## Ce que fait Missanye
 
-## 📊 1. ARCHITECTURE GLOBALE DU SYSTÈME
+| Pour | L’essentiel |
+| --- | --- |
+| Les fidèles | Demander une messe en deux étapes, sans compte. Payer en ligne, frais compris dans le total affiché. Retrouver la demande et le reçu. |
+| Le secrétariat | Enregistrer et encaisser une demande sur une page. Imprimer les reçus et les intentions. Compter les quêtes. |
+| Le curé | Accepter ou refuser les messes spéciales. Préparer les équipes. Contrôler les quêtes. |
+| Le comptable | Suivre l’argent en ligne et les espèces, contrôler et clôturer le mois. |
+| L’administrateur | Régler les horaires, les tarifs, le reçu, les quêtes et l’équipe. Demander un virement. |
+| L’équipe Missanye | Accueillir les paroisses, suivre les abonnements, les virements, les gains et les pannes. |
 
-```mermaid
-flowchart LR
-  W[Web React / Vite] --> API[Backend Spring Boot]
-  D[Desktop JavaFX] --> API
-  API --> DB[(PostgreSQL + Flyway)]
-  API --> C[Cache Caffeine local]
-  API --> S[SasPay : checkout hébergé]
-  S -->|webhook signé| API
-  API --> M[Outbox PostgreSQL / e-mails SMTP]
+## Règles à connaître
+
+- Un fidèle n’a pas de compte. Son code de suivi ou son téléphone suffit.
+- Les espèces se reçoivent seulement à la paroisse : le secrétariat enregistre la demande et encaisse.
+- Une messe spéciale attend la réponse de la paroisse avant tout paiement. Les autres demandes sont acceptées d’office.
+- Par défaut, une demande se fait au moins 24 heures avant la messe. Impayée, elle est annulée 6 heures avant.
+- La plateforme reçoit 150 F CFA par demande payée en ligne, en plus de l’offrande. Rien n’est pris sur les espèces.
+- Une personne a une seule paroisse active. Un départ ou une nomination coupe aussitôt l’ancien accès.
+- Une adresse e-mail de compte ou de paroisse est enregistrée après la saisie d’un code reçu à cette adresse.
+- On ne valide pas une quête que l’on a comptée soi-même.
+
+## Organisation du dépôt
+
+| Dossier | Contenu |
+| --- | --- |
+| `Backend/` | Serveur : Java 17, Spring Boot 3.5, PostgreSQL, Flyway |
+| `Frontend/church-frontend/` | Site : React 19, Vite |
+| `Desktop/` | Application Windows : JavaFX 17, utilisable sans Internet |
+| `docs/` | Documentation |
+| `k6/`, `performance/` | Essais de charge |
+
+Le site et l’application Windows parlent au même serveur. Lui seul accède à la base de données.
+
+## Lancer en local
+
+Il faut Java 17, Node.js 22 et PostgreSQL 16.
+
+1. Créer la base :
+
+```bash
+createdb church_project_db
 ```
 
-Le backend s'exécute sur Render ; la base actuelle est sur Neon. Le navigateur
-et Desktop ne contiennent aucune clé de paiement. Les modes réseau disponibles
-sont choisis sur la page SasPay. Le load balancing multi-instance reste à préparer.
+2. Copier la configuration, puis remplir `Backend/.env`. `JWT_SECRET` et le mot de passe de la base sont obligatoires. `APP_ADMIN_SEED_PASSWORD` est celui du premier compte, `admin`.
 
-Le backend est structuré en cinq modules fermés vérifiés par Spring Modulith :
-`business`, `audit`, `notifications`, `documents` et `shared`.
-Voir le [guide des modules et des tests d’architecture](docs/SPRING_MODULITH.md).
-
-
----
-
-## 🎯 2. TROIS INTERFACES WEB DISTINCTES
-
-### **A. Interface Publique Fidèles (Web Responsive)**
-
-```
-┌────────────────────────────────────────────────────────────┐
-│                    SITE PUBLIC FIDÈLES                      │
-│                    https://messes.paroisse.tg               │
-└────────────────────────────────────────────────────────────┘
-
-📱 PAGES PRINCIPALES :
-├── 🏠 Accueil
-│   ├── Présentation du système
-│   ├── [Faire une demande de messe]
-│   └── [Suivre ma demande]
-│
-├── 📋 Nouvelle Demande
-│   ├── Étape 1 : Sélection paroisse
-│   ├── Étape 2 : Type de messe
-│   ├── Étape 3 : Dates et horaire
-│   ├── Étape 4 : Informations fidèle
-│   ├── Étape 5 : Récapitulatif
-│   └── Étape 6 : Paiement en ligne
-│
-├── 🔍 Suivi de Demande
-│   ├── Recherche par code suivi
-│   ├── Détails de la demande
-│   └── Statut en temps réel
-│
-└── 📞 Contact
-    └── Informations paroisses
-
-🎨 CARACTÉRISTIQUES :
-✅ Design moderne et responsive
-✅ Processus en étapes (stepper)
-✅ Paiement SasPay par checkout hébergé (réseaux disponibles selon le marchand)
-✅ Pas de compte requis
-✅ Multilingue (Français/Éwé)
+```bash
+cp Backend/.env.example Backend/.env
 ```
 
-### **B. Dashboard Secrétaire (Backoffice)**
+3. Lancer le serveur, sur le port 8081. Il crée les tables tout seul.
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                  DASHBOARD SECRÉTAIRE                       │
-│                  https://admin.messes.paroisse.tg           │
-└────────────────────────────────────────────────────────────┘
-
-🔐 ACCÈS : Login + Password
-
-📊 VUE D'ENSEMBLE :
-├── 📈 Dashboard
-│   ├── Statistiques du jour
-│   ├── Demandes récentes
-│   └── Revenus du jour
-│
-├── ➕ Enregistrement Sur Place
-│   ├── Formulaire simplifié
-│   ├── Saisie informations fidèle
-│   ├── Réception paiement espèces
-│   └── Impression reçu instantané
-│
-├── 📋 Gestion Demandes
-│   ├── Liste toutes demandes
-│   ├── Filtres (date, statut)
-│   ├── Recherche rapide
-│   └── Export Excel/PDF
-│
-├── 🎨 Types de Demande
-│   ├── Créer nouveau type
-│   ├── Modifier type existant
-│   ├── Gérer forfaits
-│   └── Activer/Désactiver
-│
-├── 🕐 Horaires
-│   ├── Horaires hebdomadaires
-│   └── Horaires spéciaux
-│
-└── 👤 Mon Compte
-    └── Profil + Paramètres
-
-🎯 FONCTIONNALITÉS CLÉS :
-✅ Interface simple et rapide
-✅ Impression directe
-✅ Hors ligne (Progressive Web App)
-✅ Notifications navigateur
+```bash
+cd Backend && set -a && . ./.env && set +a && ./mvnw spring-boot:run
 ```
 
-### **C. Dashboard Curé (Administration)**
+4. Dans un autre terminal, lancer le site, puis ouvrir `http://localhost:5173` :
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                    DASHBOARD CURÉ                           │
-│                    https://admin.messes.paroisse.tg         │
-└────────────────────────────────────────────────────────────┘
-
-🔐 ACCÈS : Login + Password + 2FA (optionnel)
-
-📊 VUE D'ENSEMBLE :
-├── 📈 Dashboard Avancé
-│   ├── Métriques globales
-│   ├── Graphiques revenus
-│   ├── Tendances mensuelles
-│   └── Prévisions
-│
-├── ⚠️ Validation Messes Spéciales
-│   ├── File d'attente
-│   ├── Détails demande
-│   ├── Contact fidèle (clic-to-call)
-│   ├── Historique contact
-│   ├── Notes privées
-│   ├── Notes publiques (fidèle)
-│   └── [Valider] [Refuser]
-│
-├── 📋 Gestion Demandes (Vue Complète)
-│   ├── Toutes les demandes
-│   ├── Filtres avancés
-│   ├── Édition manuelle
-│   └── Historique complet
-│
-├── 📊 Statistiques & Rapports
-│   ├── Revenus par période
-│   ├── Types de messes populaires
-│   ├── Taux de validation
-│   ├── Fidèles récurrents
-│   └── Export comptable
-│
-├── 👥 Gestion Équipe
-│   ├── Liste admins
-│   ├── Créer secrétaire/gérant
-│   ├── Permissions
-│   └── Historique activités
-│
-├── ⚙️ Configuration Paroisse
-│   ├── Informations générales
-│   ├── Types de demande
-│   ├── Forfaits tarifaires
-│   └── Horaires
-│
-└── 📧 Communication
-    ├── Envoyer SMS groupé
-    └── Modèles de messages
-
-🎯 FONCTIONNALITÉS CLÉS :
-✅ Tableau de bord analytique
-✅ Workflow validation optimisé
-✅ Rapports exportables
-✅ Gestion d'équipe complète
-✅ Audit trail complet
+```bash
+cd Frontend/church-frontend && cp .env.example .env && npm ci && npm run dev
 ```
 
----
+5. Au besoin, lancer l’application de bureau :
 
-## 🔄 3. FLUX DE DONNÉES PRINCIPAUX
-
-### **Flux 1 : Création Demande par Fidèle (Web)**
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  ÉTAPE 1 : SÉLECTION PAROISSE                                │
-└─────────────────────────────────────────────────────────────┘
-Fidèle (Navigateur)
-    │
-    ├─> GET /api/paroisses
-    │   (Liste des paroisses avec leur doyenné)
-    │
-    └─> Sélection : Cathédrale Sacré-Cœur
-
-┌─────────────────────────────────────────────────────────────┐
-│  ÉTAPE 2 : CHOIX TYPE DE MESSE                              │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├─> GET /api/paroisses/{id}/types-demande
-    │   (Types disponibles : normale/dominicale/spéciale)
-    │
-    └─> Sélection : Messe spéciale
-
-┌─────────────────────────────────────────────────────────────┐
-│  ÉTAPE 3 : DATES ET HORAIRE                                 │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├─> GET /api/paroisses/{id}/horaires
-    │   (Horaires disponibles par jour)
-    │
-    ├─> Sélection dates : 15/12/2024
-    ├─> Choix horaire : Personnalisé 15h30
-    │
-    └─> POST /api/calcul-tarif
-        Request: {
-          type_demande_id,
-          date_debut,
-          date_fin,
-          horaire_personnalisee
-        }
-        Response: {
-          montant: 5000,
-          details_calcul: {...}
-        }
-
-┌─────────────────────────────────────────────────────────────┐
-│  ÉTAPE 4 : INFORMATIONS FIDÈLE                              │
-└─────────────────────────────────────────────────────────────┘
-    │
-    └─> Saisie :
-        - Nom : KOFI
-        - Prénom : Amavi
-        - Téléphone : +228 90 12 34 56
-        - Email : kofi@example.com (OPTIONNEL)
-        - Intention : "Anniversaire de mariage"
-
-┌─────────────────────────────────────────────────────────────┐
-│  ÉTAPE 5 : CONFIRMATION & PAIEMENT                          │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├─> POST /api/demandes
-    │   Request: {
-    │     id_paroisse,
-    │     id_type_demande,
-    │     fidele: {...},
-    │     dates: {...},
-    │     intention
-    │   }
-    │   Response: {
-    │     demande_id,
-    │     code_suivie: "DEM20241203ABCD",
-    │     montant: 5000,
-    │     statut: "en_attente_paiement"
-    │   }
-    │
-    ├─> POST /paiements/checkout/{codeSuivie} vers le backend
-    │   Backend ──> SasPay POST /checkout-sessions/
-    │   Backend <── checkout_url (aucun secret envoyé au client)
-    │
-    ├─> Fidèle ouvre le checkout hébergé et choisit le réseau disponible
-    │   SasPay ──> retour navigateur /paiement/retour?r=<jeton signé>
-    │   Web ──> POST /paiements/retour/resoudre
-    │
-    ├─> SasPay ──> webhook signé POST /webhooks/saspay
-    │   Notification persistée puis dédupliquée, sans crédit immédiat
-    │
-    ├─> Backend relit /checkout-sessions/{id}/status/
-    │   puis /payments/{payment_id}/verify/
-    │   Seul SUCCESS avec ID, devise, montant et net attendus valide le règlement
-    │   Reçu payé et crédit paroissial après validation ; aucun doublon au rejeu
-    │
-    └─> 🔔 NOTIFICATION POP-UP (sur la page web)
-        ┌──────────────────────────────────────────┐
-        │  ✅ DEMANDE CRÉÉE AVEC SUCCÈS !          │
-        │                                          │
-        │  📋 Code de suivi : DEM20241203ABCD      │
-        │  💰 Montant : 5 000 FCFA                 │
-        │  ✅ Paiement : Confirmé                   │
-        │                                          │
-        │  ⚠️ IMPORTANT : Notez votre code de suivi│
-        │  Vous en aurez besoin pour consulter    │
-        │  votre demande.                          │
-        │                                          │
-        │  📧 Un email de confirmation a été envoyé│
-        │  (si vous avez fourni votre email)      │
-        │                                          │
-        │  [📄 Télécharger le reçu PDF]            │
-        │  [🔍 Suivre ma demande]                  │
-        │  [✕ Fermer]                              │
-        └──────────────────────────────────────────┘
-        
-        + Option : Copier le code dans le presse-papier
-        + Option : Envoyer par email (si fourni)
-        + Option : Imprimer le reçu
+```bash
+cd Desktop && mvn javafx:run -Ddesktop.api.url=http://localhost:8081
 ```
 
-### **Flux 2 : Validation par Curé (Dashboard)**
+## Vérifier
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  CURÉ SE CONNECTE                                            │
-└─────────────────────────────────────────────────────────────┘
-Curé (Dashboard)
-    │
-    ├─> POST /api/auth/login
-    │   Request: {
-    │     username: "pere.mensah",
-    │     password: "***"
-    │   }
-    │   Response: {
-    │     access_token: "eyJ...",
-    │     refresh_token: "...",
-    │     user: {...},
-    │     user: "CURE"
-    │   }
-    │
-    └─> Redirection : /dashboard
-
-┌─────────────────────────────────────────────────────────────┐
-│  DASHBOARD CHARGÉ                                           │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├─> GET /api/admin/dashboard
-    │   Header: Authorization: Bearer {token}
-    │   Response: {
-    │     stats: {
-    │       demandes_en_attente: 3,
-    │       validees_mois: 142,
-    │       revenus_mois: 340000
-    │     },
-    │     demandes_urgentes: [...]
-    │   }
-    │
-    └─> Badge notification : "3 demandes à valider"
-
-┌─────────────────────────────────────────────────────────────┐
-│  VALIDATION D'UNE DEMANDE                                   │
-└─────────────────────────────────────────────────────────────┘
-    │
-    ├─> GET /api/admin/demandes?statut=en_attente
-    │   Response: {
-    │     demandes: [
-    │       {
-    │         id: "...",
-    │         code_suivie: "DEM20241203ABCD",
-    │         fidele: {
-    │           nom: "KOFI",
-    │           prenom: "Amavi",
-    │           tel: "+22890123456",
-    │           email: "kofi@example.com"
-    │         },
-    │         type_messe: "Messe spéciale",
-    │         date: "15/12/2024 15h30",
-    │         intention: "Anniversaire de mariage",
-    │         montant: 5000,
-    │         paye: true
-    │       }
-    │     ]
-    │   }
-    │
-    ├─> Curé clique sur demande
-    │   Modal s'ouvre avec détails complets
-    │
-    ├─> Curé appelle le fidèle
-    │   Clic-to-call : +22890123456
-    │
-    ├─> PUT /api/admin/demandes/{id}/contact
-    │   Request: {
-    │     contact_effectue: true,
-    │     date_contact: "2024-12-04T10:30:00"
-    │   }
-    │
-    ├─> Curé valide après vérification
-    │
-    └─> PUT /api/admin/demandes/{id}/valider
-        Request: {
-          notes_admin: "Confirmé avec le fidèle",
-          notes_publiques: "Votre messe est confirmée..."
-        }
-        
-        Backend traite :
-        ├─> UPDATE demande SET statut_validation='validee'
-        ├─> INSERT audit_log (traçabilité)
-        ├─> Envoyer EMAIL au fidèle (si email fourni)
-        │   Objet: "Demande DEM20241203ABCD validée"
-        │   Contenu: Confirmation + Détails + Notes publiques
-        │
-        └─> Envoyer EMAIL au curé
-            Objet: "Confirmation de validation"
-            Contenu: Récapitulatif de l'action
-        
-        Response: {
-          success: true,
-          message: "Demande validée"
-        }
-    
-    ├─> 🔔 NOTIFICATION POP-UP (Dashboard curé)
-    │   "Demande DEM20241203ABCD validée avec succès"
-    │
-    └─> Mise à jour automatique de la liste
-        Demande disparaît de "En attente"
+```bash
+cd Backend && ./mvnw verify
 ```
 
-### **Flux 3 : Enregistrement Sur Place (Secrétaire)**
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  FIDÈLE SE PRÉSENTE À LA PAROISSE                           │
-└─────────────────────────────────────────────────────────────┘
-Secrétaire (Dashboard)
-    │
-    ├─> Clic : [Nouvelle demande sur place]
-    │
-    ├─> Formulaire simplifié s'affiche
-    │   - Informations fidèle (nom, prénom, tél)
-    │   - Type de messe
-    │   - Dates
-    │   - Intention
-    │
-    ├─> Calcul automatique montant
-    │
-    ├─> Fidèle paie en espèces
-    │
-    └─> POST /api/admin/demandes/sur-place
-        Request: {
-          paroisse_id: "...", (auto depuis session)
-          fidele: {...},
-          type_demande_id,
-          dates: {...},
-          intention,
-          paiement: {
-            type: "especes",
-            montant: 5000,
-            reference: "ESP-20241203-001"
-          }
-        }
-        
-        Backend traite :
-        ├─> INSERT demande
-        ├─> INSERT facture
-        ├─> INSERT details_paiement
-        ├─> Génération code_suivie
-        │
-        ├─> Si email fidèle fourni:
-        │   └─> Envoyer EMAIL récapitulatif
-        │
-        └─> Envoyer EMAIL à la paroisse
-            Objet: "Nouvelle demande enregistrée"
-            Destinataire: contact@paroisse.tg
-        
-        Response: {
-          success: true,
-          code_suivie: "DEM20241203WXYZ",
-          recu_url: "/recu/download/..."
-        }
-    
-    ├─> 🔔 NOTIFICATION POP-UP (Dashboard secrétaire)
-    │   ┌──────────────────────────────────────────┐
-    │   │  ✅ DEMANDE ENREGISTRÉE !                │
-    │   │                                          │
-    │   │  📋 Code : DEM20241203WXYZ               │
-    │   │  💰 Montant : 5 000 FCFA                 │
-    │   │  ✅ Paiement : Espèces reçues            │
-    │   │                                          │
-    │   │  [📄 Imprimer le reçu]                   │
-    │   │  [✕ Fermer]                              │
-    │   └──────────────────────────────────────────┘
-    │
-    └─> [Imprimer reçu] (automatique)
-        Impression directe du reçu
+```bash
+cd Desktop && mvn verify
 ```
 
----
-
-## 🗄️ 4. ARCHITECTURE DE DONNÉES
-
-### **Modèle de Données Simplifié**
-
-```
-┌────────────────┐
-│  TYPE_DEMANDE  │ 1
-└────────────────┘
-        │
-        │ N
-        ▼
-┌────────────────┐         ┌──────────────┐
-│    DEMANDE     │ N ────→ 1│   PAROISSE   │
-└────────────────┘         └──────────────┘
-        │                          │
-        │ 1                        │ N
-        ▼                          ▼
-┌────────────────┐         ┌──────────────┐
-│    FACTURE     │         │   HORAIRE    │
-└────────────────┘         └──────────────┘
-        │
-        │ 1
-        ▼
-┌────────────────┐
-│DETAILS_PAIEMENT│
-└────────────────┘
-
-CLÉS :
-• demande.fidele_tel = IDENTIFIANT UNIQUE du fidèle
-• demande.code_suivie = Recherche publique
-• admin_paroisse.id_paroisse = Scope des données
+```bash
+cd Frontend/church-frontend && npm run lint && npm run build
 ```
 
----
+GitHub relance ces contrôles à chaque proposition de changement. Les tests du serveur qui demandent PostgreSQL y utilisent une base jetable.
 
-## 🔐 5. SÉCURITÉ & AUTHENTIFICATION
+## Mettre en ligne
 
-### **Trois Niveaux de Sécurité**
+Le serveur est prévu pour [Render](docs/RENDER.md), la base pour Neon ou Render, le site pour Vercel ou Render. Les migrations s’exécutent au démarrage du serveur.
 
-```
-┌────────────────────────────────────────────────────┐
-│  NIVEAU 1 : FIDÈLES (Public)                       │
-│  • Pas d'authentification                          │
-│  • Recherche par code_suivie uniquement            │
-│  • Rate limiting : 10 req/min par IP               │
-└────────────────────────────────────────────────────┘
+Les secrets se règlent sur l’hébergeur, jamais dans le dépôt. Sans service d’e-mails (SMTP), ni les codes, ni les liens de mot de passe, ni les rappels ne partent. Pour les paiements, voir [SasPay](docs/SASPAY.md).
 
-┌────────────────────────────────────────────────────┐
-│  NIVEAU 2 : SECRÉTAIRE (Backoffice)                │
-│  • Login + Password                                │
-│  • JWT Token (expire 8h)                           │
-│  • Scope : SA paroisse uniquement                  │
-│  • Permissions limitées                            │
-└────────────────────────────────────────────────────┘
+## Documentation
 
-┌────────────────────────────────────────────────────┐
-│  NIVEAU 3 : CURÉ (Administration)                  │
-│  • Login + Password                                │
-│  • JWT Token (expire 4h)                           │
-│  • 2FA optionnel (SMS)                             │
-│  • Scope : SA paroisse + Validation                │
-│  • Audit log complet                               │
-└────────────────────────────────────────────────────┘
-```
-
----
-
-## 🚀 6. STACK TECHNIQUE (actuel)
-
-```yaml
-Frontend (une app Vite) :
-  - React 19 + React Router 7
-  - TanStack Query
-  - Build: Vite 8
-  - Auth navigateur: cookie HttpOnly (pas de JWT en localStorage)
-
-Backend API:
-  - Spring Boot 3.5 / Java 17
-  - PostgreSQL + Flyway
-  - Spring Security + JWT cookie (AES-GCM optionnel)
-  - Multi-tenant Hibernate filter
-  - Paiements: SasPay (checkout hébergé, retour signé, webhook HMAC)
-
-Infrastructure:
-  - Render: Postgres + API Docker + static site (render.yaml)
-  - CI: GitHub Actions (.github/workflows/ci.yml)
-  - Dependabot: Maven + npm
-  - Docs ops: docs/RENDER.md, docs/SASPAY.md, docs/SCALING.md
-```
-
----
-
-## 📦 7. DÉPLOIEMENT
-
-**Cible actuelle : Render** — procédure dans [`docs/RENDER.md`](docs/RENDER.md), blueprint [`render.yaml`](render.yaml).
-
-```
-[Render]
-├─ missanye-web   → Static Vite (CSP + rewrite SPA)
-├─ missanye-api   → Docker Spring Boot (health /actuator/health)
-└─ missanye-db    → PostgreSQL managé + disque uploads API
-
-[Sécurité prod]
-├─ SPRING_PROFILES_ACTIVE=prod
-├─ JWT cookie Secure + SameSite=Lax
-├─ SMTP obligatoire (app.mail.fail-closed)
-├─ CORS = URL front exacte
-└─ Webhook SasPay → /webhooks/saspay
-```
-
-
-### Configuration paiement
-
-Configurer `SASPAY_ENABLED`, `SASPAY_API_KEY`, `SASPAY_WEBHOOK_SECRET`, `APP_URL`, `SASPAY_COUNTRY` et `SASPAY_API_BASE_URL` **sur le backend uniquement**. Les clés et secrets sont des champs `sync: false` dans les Blueprints ; aucun secret n'est committé. La valeur `SASPAY_API_BASE_URL=auto` choisit selon la clé : `https://sandbox-api.saspay.me/api/v1` en test, `https://api.saspay.me/api/v1` en live. Une URL explicite incompatible est refusée avant appel. Voir [SasPay](docs/SASPAY.md), [la recette sandbox](docs/SASPAY_TESTS.md) et [Render](docs/RENDER.md). Aucun paiement sandbox réel n'est validé par les tests automatisés.
+| Sujet | Document |
+| --- | --- |
+| Utiliser Missanye | [Guide d’utilisation](docs/guide/README.md) |
+| Rôles, paroisses, nominations | [ROLES_TENANTS](docs/ROLES_TENANTS.md) |
+| Écrans, vocabulaire, parcours | [Référentiel d’interface](docs/ux/README.md) |
+| Paiement en ligne | [SasPay](docs/SASPAY.md), [tests](docs/SASPAY_TESTS.md) |
+| Trouver la cause d’une panne | [Suivi technique](docs/SUIVI_TECHNIQUE.md) |
+| Application Windows | [Présentation](Desktop/README.md), [par paroisse](docs/DESKTOP_PAROISSE.md), [sans Internet](docs/DESKTOP_HORS_CONNEXION.md), [comparaison avec le site](docs/DESKTOP_PARITE_WEB.md) |
+| Organisation du serveur | [Modules](docs/SPRING_MODULITH.md), [montée en charge](docs/SCALING.md) |

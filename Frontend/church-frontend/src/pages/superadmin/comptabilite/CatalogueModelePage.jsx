@@ -1,93 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import Chevron from '../../../components/ui/Chevron';
+import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
-import { comptabiliteService } from '../../../services/inscription.service';
+import { ROUTES } from '../../../constants/routes';
 import { useTenant } from '../../../hooks/useTenant';
+import { comptabiliteService } from '../../../services/inscription.service';
 import { mapParoisseToTenant } from '../../../utils/apiMappers';
 
-/**
- * Point d'entrée pour le catalogue plateforme par défaut.
- * Épingle le support technique système comme contexte de travail,
- * puis renvoie vers les écrans types / forfaits / horaires.
- */
+const NAME = 'Modèle des nouvelles paroisses';
+const SECTIONS = [
+  { to: ROUTES.REQUEST_TYPES, label: 'Messes et tarifs', hint: 'Intention, triduum, neuvaine, trentaine, et leurs prix' },
+  { to: ROUTES.SCHEDULES, label: 'Horaires', hint: 'Les messes de la semaine' },
+];
+
+/** Le modèle est une paroisse à part : on l’ouvre, puis on règle les mêmes écrans que pour une paroisse. */
 export default function CatalogueModelePage() {
   const navigate = useNavigate();
   const { setActiveParish } = useTenant();
-  const [template, setTemplate] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await comptabiliteService.getCatalogueModele();
-        if (cancelled) return;
-        setTemplate(data);
-        const tenant = mapParoisseToTenant({
-          ...data,
-          nom: 'Catalogue plateforme',
-        });
-        setActiveParish({
-          ...tenant,
-          name: 'Catalogue plateforme',
-          raw: { ...data, nom: 'Catalogue plateforme', isActive: true, active: true, isSystem: true },
-        });
-        setReady(true);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Catalogue plateforme introuvable');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-    // Chargement unique au montage.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const openSection = (path) => {
-    if (!ready) return;
-    navigate(path);
+  const { data, error, refetch } = useQuery({ queryKey: ['plateforme', 'modele'], queryFn: comptabiliteService.getCatalogueModele });
+  const open = (to) => {
+    const raw = { ...data, nom: NAME, isActive: true, active: true, isSystem: true };
+    setActiveParish({ ...mapParoisseToTenant(raw), raw });
+    navigate(to);
   };
-
   return (
     <div className="stack">
-      <PageHeader
-        title="Catalogue par défaut"
-        subtitle="Les types, forfaits et horaires que reçoit chaque nouvelle paroisse. Elle peut ensuite les adapter."
-        backTo="/admin/abonnements"
-        backLabel="Retour"
-      />
-
-      {loading ? <p className="muted">Chargement du catalogue…</p> : null}
-      {error ? <div className="alert-danger" role="alert">{error}</div> : null}
-
-      {template ? (
-        <>
-          <div className="alert-info" role="note">
-            Vos modifications concernent les prochaines paroisses activées. Celles déjà en service gardent leurs réglages.
-          </div>
-
-          <div className="card-grid">
-            <AppCard title="Messes et tarifs">
-              <p className="muted">Intention, triduum, neuvaine, trentaine, et leurs prix.</p>
-              <button type="button" className="btn btn-secondary" disabled={!ready} onClick={() => openSection('/admin/types-demandes')}>
-                Modifier les tarifs
-              </button>
-            </AppCard>
-            <AppCard title="Horaires">
-              <p className="muted">Messes du matin, dimanche, soir…</p>
-              <button type="button" className="btn btn-secondary" disabled={!ready} onClick={() => openSection('/admin/horaires')}>
-                Modifier les horaires
-              </button>
-            </AppCard>
-          </div>
-        </>
+      <PageHeader title={NAME} subtitle="Ce que chaque nouvelle paroisse reçoit au départ. Elle peut ensuite tout changer." />
+      {error ? <LoadError onRetry={refetch}>Impossible d’ouvrir le modèle.</LoadError> : null}
+      {!data && !error ? <p className="muted">Chargement…</p> : null}
+      {data ? (
+        <ul className="rows">
+          {SECTIONS.map((section) => (
+            <li key={section.to}>
+              <button type="button" className="row-link" onClick={() => open(section.to)}><span><strong>{section.label}</strong><small>{section.hint}</small></span><Chevron /></button>
+            </li>
+          ))}
+        </ul>
       ) : null}
+      <p className="muted">Les paroisses déjà en service gardent leurs réglages.</p>
     </div>
   );
 }

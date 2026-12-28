@@ -184,6 +184,13 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
             """)
     List<Demande> findAllActiveWithAssociations();
 
+    /** Audit plateforme : les demandes d'une page de recherche, archives comprises. */
+    @EntityGraph(attributePaths = {
+            "paroisse", "typeDemande", "forfaitTarif", "horaire", "user", "typePaiement"
+    })
+    @Query("SELECT d FROM Demande d WHERE d.publicId IN :publicIds")
+    List<Demande> findForPlatformAudit(@Param("publicIds") Collection<UUID> publicIds);
+
     /** Audit plateforme : toutes les demandes (actives + soft-supprimées). */
     @EntityGraph(attributePaths = {
             "paroisse", "typeDemande", "forfaitTarif", "horaire", "user", "typePaiement"

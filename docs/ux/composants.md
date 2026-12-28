@@ -20,8 +20,7 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ;
 | Attente ou erreur (public) | `public/LoadState` | Toujours avec « Réessayer ». |
 | Logo, église | `BrandLogo`, `public/ChurchArt` | Tracés dans `ui/logoPaths.js`. `tone="clair"` sur fond sombre. |
 | Chargement / vide | `AppLoading`, `AppEmptyState` | `AppEmptyState` n'a pas d'action : ajouter un bouton à côté quand il y a une suite logique. |
-| Tableau | `AppTable` | Devient des fiches sur mobile via `data-label`. Garder peu de colonnes. |
-| Choisir une liste | `ViewTabs` | Quatre choix au plus. Le nombre ne s'affiche que s'il appelle une action. |
+| Choisir une liste | `ViewTabs` | Cinq choix au plus. Le nombre ne s'affiche que s'il appelle une action. |
 | Liste d'éléments à ouvrir | `.rows` et `.row-link` | Une ligne = un lien. À la place d'un tableau dès qu'il s'agit de choisir. `.row-link--wide` range la date et l'état sous le nom sur téléphone. |
 | Un choix à expliquer | `ChoiceList` | Boutons radio, une phrase sous chaque choix. Pour deux ou trois mots sans explication : `ViewTabs`. |
 | Une option oui / non | `CheckLine` | Toute la ligne se touche. |
@@ -31,7 +30,9 @@ Tout est dans `src/components/ui/` et `src/styles/global.css` (feuille globale ;
 | Un montant important | `.sum`, plusieurs `.sums` | |
 | Passer d'une page à l'autre | `Pager` | Invisible quand tout tient sur une page. |
 | Erreur de chargement | `LoadError` | Toujours avec « Réessayer ». |
-| Statut | `AppBadge` | Traduit les statuts connus ; un code absent de `statusMapper.js` s'affiche tel quel. Paiement : passer `label`. |
+| Statut | `.row-state`, avec `.due` si quelque chose attend | Un mot, jamais la couleur seule. Libellés : `demandeState`, `subscriptionState`, `statusMapper.js`. |
+| Abonnement d'une paroisse | `SubscriptionCard` | Fiche et dossier d'inscription. N'affiche que les actions permises au compte. |
+| Lire ou enregistrer côté plateforme | `hooks/queries/usePlatform.js` | `usePlatformSave` relit les listes avant de passer à la suite. |
 | Reçu PDF | `ReceiptPreviewButton` | |
 | Montant, date, heure | `utils/formatCurrency`, `formatDate`, `formatTime` | Jamais de formatage à la main. |
 | Texte d'aide | `constants/helpTips.js` | Source unique. |

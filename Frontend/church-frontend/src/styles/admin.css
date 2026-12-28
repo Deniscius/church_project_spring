@@ -46,26 +46,21 @@
 .admin-shell .stack { gap: 18px; }
 .admin-shell h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
 .admin-shell .card { border-radius: 10px; padding: 20px; }
-.admin-shell .table-card.card { padding: 4px 16px 12px; }
 
 .admin-shell .btn { min-height: 46px; border-radius: 9px; padding: 8px 18px; font-size: 1.0625rem; font-weight: 700; }
-.admin-shell .btn-sm, .admin-shell .app-table .btn { min-height: 44px; padding: 6px 14px; font-size: 1rem; }
+.admin-shell .btn-sm { min-height: 44px; padding: 6px 14px; font-size: 1rem; }
 .admin-shell .btn-secondary { border: 1.5px solid var(--field); background: transparent; color: var(--primary); }
 .admin-shell .btn-secondary:hover:not(:disabled) { background: var(--primary-light); color: var(--primary); }
 .admin-shell .input, .admin-shell .select, .admin-shell .textarea, .admin-shell .app-select-trigger { min-height: 48px; border: 1.5px solid var(--field); border-radius: 9px; background: var(--surface); font-size: 1.0625rem; }
 .dialog-panel .input, .dialog-panel .select { min-height: 48px; border: 1.5px solid var(--field); border-radius: 9px; font-size: 1.0625rem; }
 .admin-shell .form-field > label, .admin-shell .field-label, .dialog-panel .form-field > label { font-size: 1rem; font-weight: 700; }
 .admin-shell .form-field small, .dialog-panel .form-field small, .admin-shell .badge { font-size: 0.9375rem; }
-.admin-shell .app-table th, .admin-shell .app-table td { padding: 12px 10px; font-size: 1rem; }
-.admin-shell .app-table th { background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.admin-shell .app-table-sort { font-size: inherit; letter-spacing: 0; text-transform: none; }
 .admin-shell .alert, .admin-shell .alert-info, .admin-shell .alert-error { font-size: 1rem; }
 .admin-shell .empty-state { border-width: 1px; padding: 32px 24px; }
 
 @media (max-width: 960px) {
   .side-user-name a { display: flex; min-height: 44px; align-items: end; padding-top: 0; }
   .admin-shell label:has(> [type="checkbox"]), .admin-shell label:has(> [type="radio"]) { min-height: 44px; align-items: center; }
-  .admin-shell .app-table td a:not(.btn), .admin-shell .app-table-sort { min-height: 44px; }
 }
 
 /* Lignes qui s’ouvrent : la même liste partout */
@@ -135,6 +130,21 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 20px; border: 0; margin: 0; padding: 0; }
 .check-list legend { padding: 0; font-weight: 700; }
 
+/* Ce qui attend : le nombre d’abord */
+.rows .row-link > .todo-count:first-child { flex: 0 0 44px; color: var(--primary); font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Ligne du journal, à déplier */
+.log-line { border-bottom: 1px solid var(--border); }
+.log-line > summary { display: flex; min-height: 64px; align-items: center; gap: 18px; padding: 10px 0; cursor: pointer; list-style: none; }
+.log-line > summary::-webkit-details-marker { display: none; }
+.log-line > summary::after { content: ""; width: 8px; height: 8px; flex: none; margin-right: 4px; border: solid var(--primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.log-line[open] > summary::after { transform: rotate(-135deg); }
+.log-line > summary > span:first-child { min-width: 0; flex: 1; }
+.log-line strong { display: block; }
+.log-line small { display: block; color: var(--muted); font-size: 1rem; }
+.log-line .facts { padding-bottom: 16px; }
+.document-image { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+
 /* Un champ et son bouton */
 .find { display: grid; gap: 6px; margin-top: 22px; }
 .find label { font-weight: 700; }
@@ -196,7 +206,6 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .day-nav { display: flex; gap: 10px; }
 .day-nav .btn { width: auto; flex: none; padding-inline: 12px; }
 .day-nav .input { width: auto; min-width: 0; flex: 0 1 200px; }
-.badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Assistance d’une paroisse par la plateforme */
 .tenant-intervention-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 24px; border-radius: 10px; background: var(--warning-light); padding: 14px 16px; }

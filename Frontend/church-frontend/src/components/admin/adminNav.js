@@ -45,18 +45,19 @@ const PARISH = {
 
 const PLATFORM = {
   main: [
+    { to: ROUTES.PLATFORM_HOME, label: 'À faire', short: 'À faire', permission: P.PARISH_READ },
     { to: ROUTES.PARISHES, label: 'Paroisses', short: 'Paroisses', permission: P.PARISH_READ },
     { to: ROUTES.PARISH_INSCRIPTIONS, label: 'Inscriptions', short: 'Inscriptions', permission: P.PARISH_REGISTRATION_READ },
-    { to: ROUTES.EARNINGS, label: 'Mes gains', short: 'Gains', permission: P.FINANCE_READ },
     { to: ROUTES.SUBSCRIPTIONS, label: 'Abonnements', permission: P.SUBSCRIPTION_READ },
-    { to: ROUTES.REVERSEMENTS, label: 'Reversements', permission: P.FINANCE_READ },
+    { to: ROUTES.REVERSEMENTS, label: 'Virements', permission: P.FINANCE_READ },
+    { to: ROUTES.EARNINGS, label: 'Mes gains', permission: P.FINANCE_READ },
   ],
   groups: [
     {
       label: 'Contrôle',
       items: [
         { to: ROUTES.PLATFORM_DEMANDES, label: 'Toutes les demandes', permission: P.DEMAND_AUDIT },
-        { to: ROUTES.ADMINISTRATIVE_AUDIT, label: 'Journal administratif', permission: P.ADMINISTRATIVE_AUDIT_READ },
+        { to: ROUTES.ADMINISTRATIVE_AUDIT, label: 'Journal', permission: P.ADMINISTRATIVE_AUDIT_READ },
         { to: ROUTES.MONITORING, label: 'Suivi technique', permission: P.SYSTEM_ADMIN },
       ],
     },
@@ -64,11 +65,10 @@ const PLATFORM = {
       label: 'Réglages',
       items: [
         { to: ROUTES.USERS, label: 'Utilisateurs', permission: P.USER_MANAGE },
-        { to: ROUTES.PARISH_ACCESS, label: 'Accès aux paroisses', permission: P.PARISH_ACCESS_MANAGE },
         { to: ROUTES.DEANERIES, label: 'Doyennés', permission: P.DEANERY_MANAGE },
         { to: ROUTES.SAAS_PRICING, label: 'Formules d’abonnement', permission: P.SAAS_PLAN_READ },
-        { to: ROUTES.CATALOGUE_MODELE, label: 'Catalogue par défaut', permission: P.SCHEDULE_MANAGE },
-        { to: ROUTES.PAYMENT_TYPES, label: 'Types de paiement', permission: P.PAYMENT_TYPE_MANAGE },
+        { to: ROUTES.CATALOGUE_MODELE, label: 'Modèle de paroisse', permission: P.SCHEDULE_MANAGE },
+        { to: ROUTES.PAYMENT_TYPES, label: 'Moyens de paiement', permission: P.PAYMENT_TYPE_MANAGE },
       ],
     },
   ],
@@ -79,13 +79,9 @@ export function adminNav({ has, isPlatformUser, isIntervening }) {
   const inParish = !isPlatformUser || isIntervening;
   const visible = (item) => has(item.permission) && !(isPlatformUser && item.parishOnly);
   const source = inParish ? PARISH : PLATFORM;
-  const groups = isIntervening
-    // En intervention, la paroisse passe devant ; la plateforme reste accessible, repliée.
-    ? [...PARISH.groups, { label: 'Plateforme', items: [...PLATFORM.main, ...PLATFORM.groups.flatMap((group) => group.items)] }]
-    : source.groups;
   return {
     main: source.main.filter(visible),
-    groups: groups
+    groups: source.groups
       .map((group) => ({ ...group, items: group.items.filter(visible) }))
       .filter((group) => group.items.length > 0),
   };

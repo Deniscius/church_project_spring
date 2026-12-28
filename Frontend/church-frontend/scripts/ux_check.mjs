@@ -10,6 +10,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PERMISSIONS } from '../src/constants/roles.js';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -51,6 +52,8 @@ const demande = {
 };
 const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
+// Écrans « plateforme-… » : compte global, sans paroisse ouverte.
+const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
 
 const members = [
   { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
@@ -67,7 +70,45 @@ const pastoral = {
   choirs: [], celebrations: [], contactsVisible: true,
 };
 
-function mock(path, authed) {
+const annuaire = [
+  ['p1', 'Paroisse Saint-Pierre', 'ACTIVE'], ['p2', 'Paroisse Sainte-Rita', 'EN_ATTENTE_PAIEMENT'], ['p3', 'Paroisse Christ-Roi de Kpalimé et de ses environs', 'SUSPENDUE'], ['p4', 'Paroisse Saint-Joseph', 'PROSPECT'],
+].map(([id, nom, statutTenant]) => ({ ...parish, publicId: id, id, nom, statutTenant, isActive: statutTenant === 'ACTIVE', doyennePublicId: 'y1', email: `${id}@paroisse.test`, telephone: '+22890112233' }));
+const abonnement = (id, values) => ({ publicId: `s${id}`, paroissePublicId: id, paroisseNom: annuaire.find((row) => row.publicId === id).nom, paroisseActive: true, plan: 'ANNUEL', montant: 100000, statut: 'ACTIF', ...values });
+const dossier = { publicId: 'i1', nomParoisse: 'Paroisse Saint-Michel', adresse: 'Adidogomé, Lomé', doyenneNom: 'Lomé Ouest', email: 'saint-michel@paroisse.test', telephone: '+22890445566', adminPrenom: 'Kossi', adminNom: 'Mensah', adminEmail: 'kossi@paroisse.test', adminTelephone: '+22891223344', adminUsername: 'kossi.mensah', planAbonnement: 'ANNUEL', montantAbonnement: 100000, statut: 'SOUMISE', mandatCurePresent: true, adminCniPresent: true, createdAt: '2030-01-03T09:00:00', membres: [{ prenom: 'Ama', nom: 'Doe', username: 'ama.doe', roleParoisse: 'SECRETAIRE', email: 'ama@paroisse.test' }] };
+const formules = [['MENSUEL', 'Mensuel', 10000, 1], ['ANNUEL', 'Annuel', 100000, 12]].map(([code, nom, montantXof, dureeMois], i) => ({ publicId: `l${i}`, code, nom, montantXof, dureeMois, actif: true, featured: i === 1, ordreAffichage: i * 10 }));
+const gain = (nombre) => ({ nombre, montant: nombre * 150 });
+
+/** Réponses propres à la plateforme. undefined : la réponse commune convient. */
+function platformMock(path) {
+  if (path.includes('/auth/me')) return { user: platformUser, paroisses: [], selectedParoisse: null };
+  if (path.includes('/monitoring/incidents')) return [{ id: 'n1', source: 'SERVEUR', severity: 'ERREUR', title: 'Enregistrement impossible', location: 'POST /demandes', component: 'DemandeService', errorType: 'IllegalStateException', message: 'Valeur absente', occurrences: 3, firstSeen: '2030-01-04T08:00:00', lastSeen: '2030-01-05T08:00:00', requestIds: ['0b3a7a52-7d0f-4f1e-9a51-0d5a6a0c7b11'], stack: 'DemandeService.create(DemandeService.java:120)' }];
+  if (path.includes('/monitoring')) return {
+    services: [{ code: 'DATABASE', state: 'OK', detail: 'Répond en 4 ms' }, { code: 'MAIL', state: 'ATTENTION', detail: '2 e-mails en attente' }],
+    tasks: [{ code: 'MailOutboxWorker.deliver', state: 'OK', lastRun: '2030-01-05T08:00:00', nextRun: '2030-01-05T08:01:00' }],
+    interruptions: [{ kind: 'REDEMARRAGE', from: '2030-01-05T03:00:00', until: '2030-01-05T03:01:10' }],
+    points: Array.from({ length: 24 }, (_, i) => ({ at: `2030-01-05T${String(i).padStart(2, '0')}:00:00`, requests: 20 + i * 3, serverErrors: i % 9 === 0 ? 1 : 0, averageMs: 40 + i, memoryPercent: 50 + i % 7 })),
+    routes: [{ name: 'GET /api/v1/demandes/paroisse/{id}/liste', requests: 1240, averageMs: 62, errors: 0 }, { name: 'POST /api/v1/demandes', requests: 210, averageMs: 95, errors: 2 }],
+    totals: { requests: 1450, serverErrors: 2, averageMs: 58, maxMs: 910 }, openIncidents: 1, state: 'ATTENTION', checkedAt: '2030-01-05T08:00:00', startedAt: '2030-01-05T03:01:10', version: 'abcdef1', sampleEverySeconds: 60,
+  };
+  if (path.includes('/gains')) return { mois: '2030-01', aujourdhui: gain(4), duMois: gain(212), depuisLeDebut: gain(1890), paroisses: annuaire.slice(0, 2).map((row, i) => ({ paroissePublicId: row.publicId, nom: row.nom, ...gain(130 - i * 48) })), jours: ['2030-01-05', '2030-01-04'].map((date, i) => ({ date, ...gain(4 + i) })) };
+  if (path.includes('/administrative-audit')) return { content: [{ publicId: 'a1', action: 'DEMAND_VALIDATION_UPDATED', outcome: 'SUCCESS', actorName: 'Akouvi Lawson', actorUsername: 'akouvi.lawson', targetType: 'DEMANDE', occurredAt: '2030-01-05T10:12:00' }, { publicId: 'a2', action: 'DB_UPDATE_PAROISSE', outcome: 'DENIED', actorName: 'Opération SQL', actorUsername: 'SYSTEM', targetType: 'PAROISSE', occurredAt: '2030-01-05T09:00:00' }], totalElements: 60, totalPages: 3, number: 0, size: 25 };
+  if (path.includes('/plans-saas')) return formules;
+  if (path.includes('/abonnements')) return [abonnement('p1', { finAt: '2030-12-01T00:00:00', joursRestants: 320, activatedAt: '2029-12-01T10:00:00', activationSource: 'MANUEL', activatedByNom: 'Équipe Missanye' }), abonnement('p2', { statut: 'EN_ATTENTE', paroisseActive: false }), abonnement('p3', { statut: 'EXPIRE', paroisseActive: false, finAt: '2030-01-01T00:00:00', joursRestants: -12 })];
+  if (path.includes('/reversements')) return [['EN_ATTENTE', 50000], ['PAYE', 125000]].map(([statut, montant], i) => ({ publicId: `v${i}`, paroissePublicId: 'p1', paroisseNom: parish.nom, montant, statut, titulaireCompte: 'Paroisse Saint-Pierre', nomBanque: 'Orabank Togo', ibanOrRib: 'TG53TG0090604310346500400070', createdAt: '2030-01-05T10:00:00', traiteAt: i ? '2030-01-06T10:00:00' : null, referenceVirement: i ? 'VIR-2030-11' : null }));
+  if (path.includes('/inscriptions-paroisse')) return [dossier, { ...dossier, publicId: 'i2', nomParoisse: 'Paroisse Sainte-Rita', statut: 'APPROUVEE', paroissePublicId: 'p2', paroisseActive: false }];
+  if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1, description: 'Centre-ville et bord de mer' }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
+  if (path.includes('/admin/users/u2')) return members[1];
+  if (path.includes('/admin/users')) return [{ ...members[0], isGlobal: true, role: 'SUPER_ADMIN' }, members[1], { publicId: 'u3', prenom: 'Yao', nom: 'Agbeko', role: 'CURE', isActive: false }];
+  if (path.includes('/paroisse-access')) return [{ publicId: 'x1', userPublicId: 'u2', userPrenom: 'Akouvi', userNom: 'Lawson', userRole: 'SECRETAIRE', userActive: true, userEmail: 'akouvi@paroisse.test', paroissePublicId: 'p1', paroisseNom: parish.nom, doyenneNom: parish.doyenneNom, active: true }];
+  if (path.includes('catalogue-modele')) return { ...parish, publicId: 'pm', isSystem: true };
+  if (/\/paroisses\/p\d$/.test(path)) return annuaire.find((row) => path.endsWith(row.publicId));
+  if (/\/paroisses(\?|$)/.test(path)) return annuaire;
+  return undefined;
+}
+
+function mock(path, authed, platform) {
+  const own = platform ? platformMock(path) : undefined;
+  if (own !== undefined) return own;
   if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
@@ -177,6 +218,33 @@ const SCREENS = [
   ['admin-pastorale-ajout', '/admin/pastorale', true, null, next('Ajouter une activité')],
   ['admin-pastorale-personnes', '/admin/pastorale', true, null, next('Personnes')],
   ['admin-pastorale-groupes', '/admin/pastorale', true, null, next('Groupes')],
+  ['plateforme-accueil', '/admin/plateforme', true],
+  ['plateforme-paroisses', '/admin/paroisses', true],
+  ['plateforme-paroisse', '/admin/paroisses/p1', true],
+  ['plateforme-paroisse-fermee', '/admin/paroisses/p3', true],
+  ['plateforme-paroisse-ajout', '/admin/paroisses/nouvelle', true],
+  ['plateforme-paroisse-modifier', '/admin/paroisses/p1/modifier', true],
+  ['plateforme-inscriptions', '/admin/inscriptions-paroisse', true],
+  ['plateforme-inscription', '/admin/inscriptions-paroisse/i1', true],
+  ['plateforme-inscription-acceptee', '/admin/inscriptions-paroisse/i2', true],
+  ['plateforme-abonnements', '/admin/abonnements', true],
+  ['plateforme-virements', '/admin/reversements', true],
+  ['plateforme-virement', '/admin/reversements', true, null, (page) => page.locator('button.row-link').first().click()],
+  ['plateforme-gains', '/admin/gains', true],
+  ['plateforme-demandes', '/admin/demandes-plateforme', true],
+  ['plateforme-journal', '/admin/journal-administratif', true, null, (page) => page.getByText('Filtrer ou télécharger').click()],
+  ['plateforme-suivi', '/admin/suivi-technique', true],
+  ['plateforme-suivi-activite', '/admin/suivi-technique', true, null, next('Activité')],
+  ['plateforme-suivi-arrets', '/admin/suivi-technique', true, null, next('Arrêts et tâches')],
+  ['plateforme-utilisateurs', '/admin/utilisateurs', true],
+  ['plateforme-utilisateur', '/admin/utilisateurs/u2/modifier', true],
+  ['plateforme-utilisateur-ajout', '/admin/utilisateurs/nouveau', true],
+  ['plateforme-doyennes', '/admin/doyennes', true],
+  ['plateforme-doyenne', '/admin/doyennes', true, null, next('Ajouter un doyenné')],
+  ['plateforme-formules', '/admin/tarification-saas', true],
+  ['plateforme-formule', '/admin/tarification-saas', true, null, next('Ajouter une formule')],
+  ['plateforme-paiements', '/admin/types-paiement', true],
+  ['plateforme-modele', '/admin/catalogue-modele', true],
 ].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));
 
 const VIEWS = [
@@ -297,17 +365,18 @@ function measure() {
 const browser = await chromium.launch();
 const results = [];
 async function run([name, path, authed = false, draft = null, prepare = null], view) {
+  const platform = name.startsWith('plateforme-');
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: view.theme, reducedMotion: 'reduce', locale: 'fr-FR', timezoneId: 'Africa/Lome' });
-  await ctx.addInitScript(({ code, draft, authed, user, parish }) => {
+  await ctx.addInitScript(({ code, draft, authed, user, parishes }) => {
     for (const k of ['ms_nav_tracking_code', 'ms_nav_payment_code', 'ms_nav_invoice_code']) sessionStorage.setItem(k, code);
     sessionStorage.setItem('public_demande_dernier_resultat', JSON.stringify({ codeSuivie: code, statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY' }));
     if (draft) sessionStorage.setItem('public_demande_draft_v4', JSON.stringify(draft));
     if (authed) {
       localStorage.setItem('church_auth_session', '1');
       localStorage.setItem('church_auth_user', JSON.stringify(user));
-      localStorage.setItem('paroisses', JSON.stringify([parish]));
+      localStorage.setItem('paroisses', JSON.stringify(parishes));
     }
-  }, { code: CODE, draft, authed, user, parish });
+  }, { code: CODE, draft, authed, user: platform ? platformUser : user, parishes: platform ? [] : [parish] });
   const page = await ctx.newPage();
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -315,7 +384,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     if (!api) return route.continue();
     if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
-    const body = mock(url.pathname + url.search, authed);
+    const body = mock(url.pathname + url.search, authed, platform);
     return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
   });
   const row = { screen: name, view: view.id };

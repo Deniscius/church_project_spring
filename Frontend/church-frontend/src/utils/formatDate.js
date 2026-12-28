@@ -16,10 +16,10 @@ export function formatDate(value) {
   const date = parseDate(value);
   if (!date) return typeof value === 'string' ? value : '—';
   return new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(date);
+  }).format(date).replace(/^1 /, '1er ');
 }
 
 /** Date ISO (YYYY-MM-DD) → « 16/08/2026 ». */

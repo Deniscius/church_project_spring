@@ -6,7 +6,7 @@ Missanye sépare clairement la **plateforme** (exploitation SaaS) et les **paroi
 
 | Acteur | Portée | Usage normal |
 |--------|--------|--------------|
-| **SUPER_ADMIN** | Tous les tenants + paramètres plateforme | Annuaire, inscriptions, utilisateurs, doyennés, accès, finances (lecture), catalogue modèle |
+| **SUPER_ADMIN** | Tous les tenants + paramètres plateforme | À faire, paroisses, inscriptions, utilisateurs et accès, doyennés, finances (lecture), catalogue modèle |
 | **COMPTABLE** (plateforme) | Finances SaaS + catalogue | Abonnements, reversements, catalogue |
 | **ADMIN / SECRÉTAIRE / CURÉ / COMPTABLE_LOCAL** | **Une** paroisse | Demandes, horaires, équipe, trésorerie locale, etc. |
 

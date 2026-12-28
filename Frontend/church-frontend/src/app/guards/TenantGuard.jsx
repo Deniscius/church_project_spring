@@ -32,14 +32,9 @@ export default function TenantGuard() {
     return <Outlet />;
   }
 
-  // Super Admin : choisir un tenant depuis l’annuaire avant les écrans paroissiaux.
-  if (user?.isGlobal && user?.role === 'SUPER_ADMIN') {
-    return <Navigate to={ROUTES.PARISHES} replace />;
-  }
-
-  // Comptable plateforme : audit global (pas besoin d’un tenant pour démarrer).
-  if (user?.isGlobal && user?.role === 'COMPTABLE') {
-    return <Navigate to={ROUTES.PLATFORM_DEMANDES} replace />;
+  // Compte de la plateforme : il choisit d’abord une paroisse.
+  if (user?.isGlobal && ['SUPER_ADMIN', 'COMPTABLE'].includes(user?.role)) {
+    return <Navigate to={ROUTES.PLATFORM_HOME} replace />;
   }
 
   // Autre compte global : catalogue modèle.

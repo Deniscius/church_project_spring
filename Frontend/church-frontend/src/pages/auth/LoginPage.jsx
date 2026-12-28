@@ -37,12 +37,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { user } = await loginMultiTenant({ username: cleanUser, password: cleanPass });
-      let home = '/admin/dashboard';
-      if (user?.isGlobal === true && user?.role === 'COMPTABLE') {
-        home = '/admin/inscriptions-paroisse';
-      } else if (user?.isGlobal === true && user?.role === 'SUPER_ADMIN') {
-        home = '/admin/paroisses';
-      }
+      const home = user?.isGlobal === true ? '/admin/plateforme' : '/admin/dashboard';
       const requestedPath = location.state?.from;
       const safeDestination = typeof requestedPath === 'string'
         && requestedPath.startsWith('/admin/')

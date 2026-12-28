@@ -78,6 +78,21 @@ public class DemandeListeRepository {
                 page, size, total == null ? 0 : total);
     }
 
+    /** Recherche de la plateforme, toutes paroisses confondues : l'appelant a vérifié le droit. */
+    public PageResponse<UUID> findPlatform(String recherche, boolean archives, int page, int size) {
+        String where = "FROM demande d WHERE " + (archives ? "true" : "d.status_del = false") + texte(recherche);
+        MapSqlParameterSource params = texteParams(recherche)
+                .addValue("limit", size)
+                .addValue("offset", (long) page * size);
+        Long total = jdbc.queryForObject("SELECT count(*) " + where, params, Long.class);
+        return PageResponse.of(
+                jdbc.query(
+                        "SELECT d.public_id " + where + " ORDER BY d.created_at DESC, d.id DESC LIMIT :limit OFFSET :offset",
+                        params,
+                        (row, n) -> row.getObject("public_id", UUID.class)),
+                page, size, total == null ? 0 : total);
+    }
+
     public long count(long paroisseId, Filtre filtre, LocalDateTime maintenant, LocalDateTime limite) {
         Long total = jdbc.queryForObject(
                 "SELECT count(*) " + where(filtre), params(paroisseId, filtre, maintenant, limite), Long.class);
@@ -102,8 +117,15 @@ public class DemandeListeRepository {
         if (filtre.mode() != null) {
             sql.append(" AND EXISTS (SELECT 1 FROM type_paiement tp WHERE tp.id = d.type_paiement_id AND tp.mode = :mode)");
         }
-        if (StringUtils.hasText(filtre.recherche())) {
-            sql.append(' ').append("""
+        return sql.append(texte(filtre.recherche())).toString();
+    }
+
+    /** Code de suivi, nom, téléphone ou référence de paiement. */
+    private static String texte(String recherche) {
+        if (!StringUtils.hasText(recherche)) {
+            return "";
+        }
+        StringBuilder sql = new StringBuilder(" ").append("""
                     AND (LOWER(d.code_suivie) LIKE :texte
                      OR LOWER(CONCAT_WS(' ', d.prenom_fidele, d.nom_fidele)) LIKE :texte
                      OR LOWER(CONCAT_WS(' ', d.nom_fidele, d.prenom_fidele)) LIKE :texte
@@ -111,12 +133,10 @@ public class DemandeListeRepository {
                           WHERE r.demande_public_id = d.public_id AND LOWER(r.reference) LIKE :texte)
                      OR EXISTS (SELECT 1 FROM facture f JOIN details_paiement p ON p.facture_id = f.id
                           WHERE f.demande_id = d.id AND LOWER(p.id_transaction) LIKE :texte)""");
-            if (chiffres(filtre.recherche()).length() >= 4) {
-                sql.append(" OR d.tel_fidele LIKE :telephone");
-            }
-            sql.append(")");
+        if (chiffres(recherche).length() >= 4) {
+            sql.append(" OR d.tel_fidele LIKE :telephone");
         }
-        return sql.toString();
+        return sql.append(")").toString();
     }
 
     private static String ordre(Filtre filtre) {
@@ -134,15 +154,19 @@ public class DemandeListeRepository {
 
     private static MapSqlParameterSource params(
             long paroisseId, Filtre filtre, LocalDateTime maintenant, LocalDateTime limite) {
-        String recherche = filtre.recherche() == null ? "" : filtre.recherche().trim().toLowerCase(Locale.ROOT);
-        return new MapSqlParameterSource()
+        return texteParams(filtre.recherche())
                 .addValue("paroisseId", paroisseId)
                 .addValue("maintenant", maintenant)
                 .addValue("limite", limite)
                 .addValue("aujourdhui", maintenant.toLocalDate())
                 .addValue("statut", nom(filtre.statut()))
                 .addValue("paiement", nom(filtre.paiement()))
-                .addValue("mode", nom(filtre.mode()))
+                .addValue("mode", nom(filtre.mode()));
+    }
+
+    private static MapSqlParameterSource texteParams(String saisie) {
+        String recherche = saisie == null ? "" : saisie.trim().toLowerCase(Locale.ROOT);
+        return new MapSqlParameterSource()
                 .addValue("texte", "%" + recherche.replaceAll("[%_\\\\]", "") + "%")
                 .addValue("telephone", "%" + chiffres(recherche) + "%");
     }

@@ -130,9 +130,10 @@ public class DemandeController {
     public ResponseEntity<PageResponse<DemandeResponse>> getAllPaged(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "true") boolean includeDeleted
+            @RequestParam(defaultValue = "true") boolean includeDeleted,
+            @RequestParam(required = false) String q
     ) {
-        return ResponseEntity.ok(demandeService.getAllPaged(page, size, includeDeleted));
+        return ResponseEntity.ok(demandeService.getAllPaged(page, size, includeDeleted, q));
     }
 
     @GetMapping("/paroisse/{paroissePublicId}/impayees-proches")

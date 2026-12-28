@@ -2,18 +2,23 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AppAlert from '../../../components/ui/AppAlert';
 import AppButton from '../../../components/ui/AppButton';
-import AppLoading from '../../../components/ui/AppLoading';
 import PageHeader from '../../../components/ui/PageHeader';
+import ViewTabs from '../../../components/ui/ViewTabs';
 import { monitoringService } from '../../../services/monitoring.service';
 import IncidentList from './IncidentList';
 import MetricChart from './MetricChart';
 import { INTERRUPTIONS, SERVICES, STATES, dateTime, duration, taskLabel } from './monitoringText';
 import './MonitoringPage.css';
 
+const VIEWS = [
+  { value: 'maintenant', label: 'Maintenant' },
+  { value: 'activite', label: 'Activité' },
+  { value: 'arrets', label: 'Arrêts et tâches' },
+];
 const PERIODS = [
-  { hours: 1, label: 'Dernière heure' },
-  { hours: 24, label: '24 heures' },
-  { hours: 168, label: '7 jours' },
+  { value: 1, label: 'Dernière heure' },
+  { value: 24, label: '24 heures' },
+  { value: 168, label: '7 jours' },
 ];
 
 function State({ value, idle }) {
@@ -36,7 +41,7 @@ function Verdict({ data }) {
               : 'Tout fonctionne'}
       </strong>
       <span>
-        {incidents ? `${incidents} incident${incidents > 1 ? 's' : ''} à traiter. ` : 'Aucun incident à traiter. '}
+        {incidents ? `${incidents} erreur${incidents > 1 ? 's' : ''} à examiner. ` : 'Aucune erreur à examiner. '}
         Serveur démarré le {dateTime(data.startedAt)}{data.version ? `, version ${data.version.slice(0, 7)}` : ''}.
       </span>
     </div>
@@ -58,7 +63,97 @@ function Unreachable({ error, onRetry, busy }) {
   );
 }
 
+function Now({ data }) {
+  return (
+    <>
+      <Verdict data={data} />
+      <section aria-labelledby="services-title">
+        <h2 id="services-title">État des éléments</h2>
+        <ul className="rows">
+          {data.services.map((service) => (
+            <li key={service.code} className="row-item">
+              <div><p><strong>{SERVICES[service.code] || service.code}</strong></p><small>{service.detail}</small></div>
+              <State value={service.state} />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <IncidentList />
+    </>
+  );
+}
+
+function Activity({ data, hours, onHours }) {
+  const long = hours > 1;
+  const number = (value, unit = '') => (value == null ? 'Aucune mesure' : `${value.toLocaleString('fr-FR')}${unit}`);
+  return (
+    <>
+      <ViewTabs label="Période" options={PERIODS} value={hours} onChange={onHours} />
+      <div className="sums">
+        <div className="sum"><p>Requêtes</p><strong>{number(data.totals.requests)}</strong></div>
+        <div className="sum"><p>Erreurs du serveur</p><strong>{number(data.totals.serverErrors)}</strong></div>
+        <div className="sum"><p>Réponse moyenne</p><strong>{number(data.totals.averageMs, ' ms')}</strong></div>
+        <div className="sum"><p>Réponse la plus lente</p><strong>{number(data.totals.maxMs, ' ms')}</strong></div>
+      </div>
+      <div className="metric-grid-layout">
+        <MetricChart title="Requêtes" points={data.points} field="requests" kind="bar" long={long} />
+        <MetricChart title="Erreurs du serveur" points={data.points} field="serverErrors" kind="bar" tone="danger" long={long} />
+        <MetricChart title="Temps de réponse moyen" points={data.points} field="averageMs" unit=" ms" long={long} />
+        <MetricChart title="Mémoire utilisée" points={data.points} field="memoryPercent" unit=" %" max={100} long={long} />
+      </div>
+      <p className="muted">Une mesure par minute, gardée 30 jours. Un vide dans un graphique signifie que le serveur ne mesurait rien.</p>
+      <section aria-labelledby="routes-title">
+        <h2 id="routes-title">Adresses à examiner</h2>
+        <p className="muted">Depuis le démarrage du serveur : celles en erreur d’abord, puis les plus lentes.</p>
+        {data.routes.length ? (
+          <ul className="rows">
+            {data.routes.map((route) => (
+              <li key={route.name} className="row-item">
+                <div><p><code>{route.name}</code></p><small>{route.requests.toLocaleString('fr-FR')} requête{route.requests > 1 ? 's' : ''}, réponse en {route.averageMs.toLocaleString('fr-FR')} ms</small></div>
+                {route.errors ? <span className="due">{route.errors.toLocaleString('fr-FR')} erreur{route.errors > 1 ? 's' : ''}</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : <p>Aucune requête depuis le démarrage.</p>}
+      </section>
+    </>
+  );
+}
+
+function Stops({ data, hours, onHours }) {
+  return (
+    <>
+      <section className="stack" aria-labelledby="stops-title">
+        <h2 id="stops-title">Arrêts et redémarrages</h2>
+        <ViewTabs label="Période" options={PERIODS} value={hours} onChange={onHours} />
+        {data.interruptions.length ? (
+          <ul className="rows">
+            {data.interruptions.map((item) => (
+              <li key={`${item.kind}${item.from}`} className="row-item">
+                <div><p><strong>{INTERRUPTIONS[item.kind] || item.kind}</strong></p><small>Du {dateTime(item.from)} au {dateTime(item.until)}</small></div>
+                <strong>{duration(item.from, item.until)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : <p>Aucun arrêt sur cette période.</p>}
+      </section>
+      <section aria-labelledby="tasks-title">
+        <h2 id="tasks-title">Tâches automatiques</h2>
+        <ul className="rows">
+          {data.tasks.map((task) => (
+            <li key={task.code} className="row-item">
+              <div><p><strong>{taskLabel(task.code)}</strong></p><small>{task.lastRun ? `Dernier passage : ${dateTime(task.lastRun)}` : 'Pas encore passée'}{task.nextRun ? `, prochain : ${dateTime(task.nextRun)}` : ''}</small></div>
+              <State value={task.state} idle="En attente" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 export default function MonitoringPage() {
+  const [view, setView] = useState('maintenant');
   const [hours, setHours] = useState(24);
   const query = useQuery({
     queryKey: ['monitoring', 'overview', hours],
@@ -68,119 +163,22 @@ export default function MonitoringPage() {
     retry: 1,
   });
   const { data } = query;
-  const long = hours > 1;
 
   return (
     <div className="stack monitoring">
       <PageHeader
         title="Suivi technique"
-        subtitle="Ce qui fonctionne, ce qui a échoué, et quand."
+        subtitle="Ce qui fonctionne, ce qui a échoué, et quand"
         actions={<AppButton variant="secondary" onClick={() => query.refetch()} loading={query.isFetching}>Actualiser</AppButton>}
       />
-      {query.isPending ? <AppLoading message="Vérification du service…" /> : null}
+      {query.isPending ? <p className="muted">Vérification du service…</p> : null}
       {query.isError ? <Unreachable error={query.error} onRetry={() => query.refetch()} busy={query.isFetching} /> : null}
-
       {data && !query.isError ? (
         <>
-          <Verdict data={data} />
-
-          <section className="card stack" aria-labelledby="services-title">
-            <h2 id="services-title">État des éléments</h2>
-            <ul className="service-list">
-              {data.services.map((service) => (
-                <li key={service.code}>
-                  <div><strong>{SERVICES[service.code] || service.code}</strong><State value={service.state} /></div>
-                  <p className="muted">{service.detail}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <IncidentList />
-
-          <section className="card stack" aria-labelledby="metrics-title">
-            <div className="monitoring-heading">
-              <h2 id="metrics-title">Activité</h2>
-              <div className="button-row" role="group" aria-label="Période">
-                {PERIODS.map((period) => (
-                  <button key={period.hours} type="button" className={`btn ${hours === period.hours ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={hours === period.hours} onClick={() => setHours(period.hours)}>
-                    {period.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <dl className="metric-totals">
-              <div><dt>Requêtes</dt><dd>{data.totals.requests.toLocaleString('fr-FR')}</dd></div>
-              <div><dt>Erreurs du serveur</dt><dd>{data.totals.serverErrors.toLocaleString('fr-FR')}</dd></div>
-              <div><dt>Réponse moyenne</dt><dd>{data.totals.averageMs == null ? '—' : `${data.totals.averageMs} ms`}</dd></div>
-              <div><dt>Réponse la plus lente</dt><dd>{data.totals.maxMs == null ? '—' : `${data.totals.maxMs.toLocaleString('fr-FR')} ms`}</dd></div>
-            </dl>
-            <div className="metric-grid-layout">
-              <MetricChart title="Requêtes" points={data.points} field="requests" kind="bar" long={long} />
-              <MetricChart title="Erreurs du serveur" points={data.points} field="serverErrors" kind="bar" tone="danger" long={long} />
-              <MetricChart title="Temps de réponse moyen" points={data.points} field="averageMs" unit=" ms" long={long} />
-              <MetricChart title="Mémoire utilisée" points={data.points} field="memoryPercent" unit=" %" max={100} long={long} />
-            </div>
-            <p className="muted">Une mesure par minute, gardée 30 jours. Un vide dans un graphique signifie que le serveur ne mesurait rien.</p>
-          </section>
-
-          <section className="card stack" aria-labelledby="stops-title">
-            <h2 id="stops-title">Arrêts et redémarrages</h2>
-            {data.interruptions.length ? (
-              <table className="app-table">
-                <thead><tr><th>Événement</th><th>Début</th><th>Reprise</th><th>Durée</th></tr></thead>
-                <tbody>
-                  {data.interruptions.map((item) => (
-                    <tr key={`${item.kind}${item.from}`}>
-                      <td data-label="Événement"><strong>{INTERRUPTIONS[item.kind] || item.kind}</strong></td>
-                      <td data-label="Début">{dateTime(item.from)}</td>
-                      <td data-label="Reprise">{dateTime(item.until)}</td>
-                      <td data-label="Durée">{duration(item.from, item.until)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <p>Aucun arrêt sur cette période.</p>}
-          </section>
-
-          <section className="card stack" aria-labelledby="tasks-title">
-            <h2 id="tasks-title">Tâches automatiques</h2>
-            <table className="app-table">
-              <thead><tr><th>Tâche</th><th>État</th><th>Dernier passage</th><th>Prochain passage</th></tr></thead>
-              <tbody>
-                {data.tasks.map((task) => (
-                  <tr key={task.code}>
-                    <td data-label="Tâche"><strong>{taskLabel(task.code)}</strong></td>
-                    <td data-label="État"><State value={task.state} idle="Pas encore passée" /></td>
-                    <td data-label="Dernier passage">{dateTime(task.lastRun)}</td>
-                    <td data-label="Prochain passage">{dateTime(task.nextRun)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section className="card stack" aria-labelledby="routes-title">
-            <div>
-              <h2 id="routes-title">Adresses à examiner</h2>
-              <p className="muted">Depuis le démarrage du serveur : celles en erreur d’abord, puis les plus lentes.</p>
-            </div>
-            {data.routes.length ? (
-              <table className="app-table">
-                <thead><tr><th>Adresse</th><th>Requêtes</th><th>Erreurs</th><th>Réponse moyenne</th></tr></thead>
-                <tbody>
-                  {data.routes.map((route) => (
-                    <tr key={route.name}>
-                      <td data-label="Adresse"><code>{route.name}</code></td>
-                      <td data-label="Requêtes">{route.requests.toLocaleString('fr-FR')}</td>
-                      <td data-label="Erreurs">{route.errors.toLocaleString('fr-FR')}</td>
-                      <td data-label="Réponse moyenne">{route.averageMs.toLocaleString('fr-FR')} ms</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <p>Aucune requête depuis le démarrage.</p>}
-          </section>
+          <ViewTabs label="Suivi affiché" options={VIEWS} value={view} onChange={setView} />
+          {view === 'maintenant' ? <Now data={data} /> : null}
+          {view === 'activite' ? <Activity data={data} hours={hours} onHours={setHours} /> : null}
+          {view === 'arrets' ? <Stops data={data} hours={hours} onHours={setHours} /> : null}
         </>
       ) : null}
     </div>

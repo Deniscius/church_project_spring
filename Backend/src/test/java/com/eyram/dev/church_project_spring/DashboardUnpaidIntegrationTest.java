@@ -309,6 +309,27 @@ class DashboardUnpaidIntegrationTest {
   }
 
   @Test
+  void platformSearchCrossesParishesAndIgnoresTheArchivesUnlessAsked() {
+    LocalDateTime noon = LocalDateTime.now(clock).plusDays(1).with(LocalTime.NOON);
+    String nom = "Zzfictif" + UUID.randomUUID().toString().substring(0, 8);
+    var here = demand(parish, noon);
+    var there = demand(other, noon);
+    var archived = demand(parish, noon);
+    demand(other, noon);
+    for (var id : List.of(here, there, archived)) {
+      change(id, "nom_fidele='" + nom + "'");
+    }
+    change(archived, "status_del=true");
+
+    assertThat(service.getAllPaged(0, 20, false, " " + nom.toLowerCase() + " ").content())
+        .extracting(row -> row.publicId()).containsExactlyInAnyOrder(here, there);
+    assertThat(service.getAllPaged(0, 1, false, nom).totalElements()).isEqualTo(2);
+    assertThat(listeRepository.findPlatform(nom, true, 0, 20).content())
+        .containsExactlyInAnyOrder(here, there, archived);
+    assertThat(service.getAllPaged(0, 20, false, nom + "x").content()).isEmpty();
+  }
+
+  @Test
   void workListsFilterSortAndStayInsideTheParish() {
     LocalDateTime noon = LocalDateTime.now(clock).plusDays(1).with(LocalTime.NOON);
     var far = demand(parish, noon.plusDays(20));

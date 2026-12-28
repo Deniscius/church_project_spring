@@ -48,7 +48,7 @@ public interface DemandeService {
      * Audit plateforme (COMPTABLE / SUPER_ADMIN) : liste paginée globale.
      * @param includeDeleted inclure les soft-supprimées
      */
-    PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted);
+    PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted, String recherche);
 
     List<DemandeResponse> getByParoisse(UUID paroissePublicId);
 

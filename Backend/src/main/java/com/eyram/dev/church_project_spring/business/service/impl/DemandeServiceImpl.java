@@ -536,7 +536,7 @@ public class DemandeServiceImpl implements DemandeService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted) {
+    public PageResponse<DemandeResponse> getAllPaged(int page, int size, boolean includeDeleted, String recherche) {
         if (!tenantAccessService.isGlobalUser()) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Réservé à l’équipe plateforme (comptable / super admin)"
@@ -548,6 +548,12 @@ public class DemandeServiceImpl implements DemandeService {
 
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
+        if (org.springframework.util.StringUtils.hasText(recherche)) {
+            PageResponse<UUID> ids = demandeListeRepository.findPlatform(recherche, includeDeleted, safePage, safeSize);
+            return PageResponse.of(
+                    dansLOrdre(ids.content(), demandeRepository::findForPlatformAudit),
+                    safePage, safeSize, ids.totalElements());
+        }
         PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Demande> demandePage = includeDeleted
                 ? demandeRepository.findAllForPlatformAudit(pageable)
@@ -636,13 +642,20 @@ public class DemandeServiceImpl implements DemandeService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         PageResponse<UUID> ids = demandeListeRepository.find(
                 paroisse.getId(), filtre, LocalDateTime.now(clock), limiteRappelImpaye(), safePage, safeSize);
-        Map<UUID, DemandeResponse> parId = ids.content().isEmpty()
-                ? Map.of()
-                : buildDemandeResponses(demandeRepository.findByParoisseAndPublicIdIn(paroisse, ids.content()))
-                        .stream().collect(Collectors.toMap(DemandeResponse::publicId, demande -> demande));
-        List<DemandeResponse> content = ids.content().stream()
-                .map(parId::get).filter(Objects::nonNull).toList();
-        return PageResponse.of(content, safePage, safeSize, ids.totalElements());
+        return PageResponse.of(
+                dansLOrdre(ids.content(), publicIds -> demandeRepository.findByParoisseAndPublicIdIn(paroisse, publicIds)),
+                safePage, safeSize, ids.totalElements());
+    }
+
+    /** Charge les demandes d'une page et garde l'ordre choisi par la base. */
+    private List<DemandeResponse> dansLOrdre(
+            List<UUID> ids, java.util.function.Function<List<UUID>, List<Demande>> lecture) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, DemandeResponse> parId = buildDemandeResponses(lecture.apply(ids))
+                .stream().collect(Collectors.toMap(DemandeResponse::publicId, demande -> demande));
+        return ids.stream().map(parId::get).filter(Objects::nonNull).toList();
     }
 
     private LocalDateTime limiteRappelImpaye() {

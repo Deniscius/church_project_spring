@@ -41,7 +41,13 @@ Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au 
 
 ## Plateforme
 
-« Intervenir » dans une paroisse agit sur des données réelles : le bandeau d'intervention reste toujours visible et nomme la paroisse.
+- **À faire** : page d'arrivée. Une ligne par sujet qui attend (inscriptions, accès à ouvrir, virements, abonnements, erreurs), rien d'autre. Puis la part de la plateforme et la recherche d'une paroisse.
+- **Une paroisse** : tout est sur sa fiche, c'est-à-dire l'abonnement, les coordonnées, le compte bancaire et les personnes. Les autres listes (abonnements, doyennés, utilisateurs) y mènent.
+- **Inscription** : lire le dossier, ouvrir les deux documents dans la page, accepter ou refuser. L'accès s'ouvre ensuite avec l'abonnement, au même endroit. Les documents sont effacés après la réponse.
+- **Virements** : le compte à créditer se copie, la référence de la banque est obligatoire. Un refus rend la somme au solde de la paroisse. Seul le comptable de la plateforme peut les faire.
+- **Utilisateurs** : une seule liste, avec la paroisse de chacun. On n'ajoute une personne qu'à une paroisse dont l'accès est ouvert.
+- **Toutes les demandes** : la recherche porte sur toutes les paroisses, côté serveur (`/demandes?q=`).
+- **Aider une paroisse** agit sur des données réelles : le bandeau reste visible et nomme la paroisse. Ouvrir une page de la plateforme referme la paroisse. Même règle pour le modèle des nouvelles paroisses.
 
 ## Tester avec de vraies personnes
 

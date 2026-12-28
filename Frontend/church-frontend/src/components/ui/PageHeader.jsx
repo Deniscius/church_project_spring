@@ -10,7 +10,8 @@ const parentRoutes = [
   [/^\/admin\/types-demandes\/(?:nouveau|[^/]+\/modifier)$/, '/admin/types-demandes'],
   [/^\/admin\/forfaits\/(?:nouveau|[^/]+\/modifier)$/, '/admin/types-demandes'],
   [/^\/admin\/equipe\/(?:nouveau|[^/]+\/modifier)$/, '/admin/equipe'],
-  [/^\/admin\/paroisses\/(?:nouvelle|[^/]+\/modifier)$/, '/admin/paroisses'],
+  [/^\/admin\/paroisses\/[^/]+$/, '/admin/paroisses'],
+  [/^\/admin\/inscriptions-paroisse\/[^/]+$/, '/admin/inscriptions-paroisse'],
   [/^\/admin\/utilisateurs\/(?:nouveau|[^/]+\/modifier)$/, '/admin/utilisateurs'],
   [/^\/suivi\/resultat$/, '/suivi'],
   [/^\/demande\/recapitulatif$/, '/demande'],
@@ -26,6 +27,7 @@ const parentNames = {
   '/admin/types-demandes': 'Messes et tarifs',
   '/admin/equipe': 'Équipe',
   '/admin/paroisses': 'Paroisses',
+  '/admin/inscriptions-paroisse': 'Inscriptions',
   '/admin/utilisateurs': 'Utilisateurs',
 };
 

@@ -1,120 +1,58 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import AppAlert from '../../../components/ui/AppAlert';
-import AppButton from '../../../components/ui/AppButton';
-import AppLoading from '../../../components/ui/AppLoading';
+import LoadError from '../../../components/ui/LoadError';
+import MonthNav from '../../../components/ui/MonthNav';
 import PageHeader from '../../../components/ui/PageHeader';
+import ViewTabs from '../../../components/ui/ViewTabs';
 import { paymentService } from '../../../services/payment.service';
+import { parishTodayIso } from '../../../utils/parishCalendar';
 import { formatCurrency } from '../../../utils/formatCurrency';
-import { formatJour, formatPart, majuscule } from '../../../utils/formatDate';
-import './GainsPage.css';
-
-const pad = (value) => String(value).padStart(2, '0');
-
-function currentMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-}
-
-function shiftMonth(month, delta) {
-  const [year, number] = month.split('-').map(Number);
-  const date = new Date(year, number - 1 + delta, 1);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-}
+import { formatJour, majuscule } from '../../../utils/formatDate';
 
 const requests = (count) => `${count.toLocaleString('fr-FR')} demande${count > 1 ? 's' : ''}`;
 
-function Lines({ id, title, rows }) {
-  return (
-    <section className="card" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      <ul className="gains-lines">
-        {rows.map((row) => (
-          <li key={row.key}>
-            <span>{row.label}<small className="muted">{requests(row.nombre)}</small></span>
-            <strong>{formatCurrency(row.montant)}</strong>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+function Sum({ label, value }) {
+  return <div className="sum"><p>{label}</p><strong>{formatCurrency(value.montant)}</strong><p className="muted">{requests(value.nombre)}</p></div>;
 }
 
 /** Ce que la plateforme a gagné sur les demandes payées en ligne. */
 export default function GainsPage() {
-  const [month, setMonth] = useState(currentMonth);
-  const { data, error, isPending, isFetching, refetch } = useQuery({
+  const current = parishTodayIso().slice(0, 7);
+  const [month, setMonth] = useState(current);
+  const [view, setView] = useState('paroisses');
+  const { data, error, isPending, refetch } = useQuery({
     queryKey: ['comptabilite', 'gains', month],
     queryFn: () => paymentService.platformEarnings(month),
     staleTime: 30_000,
   });
-  const monthName = majuscule(formatPart(`${month}-01`, { month: 'long', year: 'numeric' }));
+  const rows = view === 'jours'
+    ? (data?.jours || []).map((row) => ({ ...row, key: row.date, label: majuscule(formatJour(row.date)) }))
+    : (data?.paroisses || []).map((row) => ({ ...row, key: row.paroissePublicId, label: row.nom }));
 
   return (
-    <div className="stack gains">
-      <PageHeader title="Mes gains" subtitle="Votre part sur chaque demande payée en ligne." />
-
-      <div className="gains-month" role="group" aria-label="Mois affiché">
-        <button type="button" className="btn btn-secondary" onClick={() => setMonth(shiftMonth(month, -1))}>
-          Mois précédent
-        </button>
-        <strong aria-live="polite">{monthName}</strong>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={month >= currentMonth()}
-          onClick={() => setMonth(shiftMonth(month, 1))}
-        >
-          Mois suivant
-        </button>
-      </div>
-
-      {isPending ? <AppLoading message="Calcul de vos gains…" /> : null}
-      {error ? (
-        <div className="card stack">
-          <AppAlert>Vos gains n’ont pas pu être lus. {error.message}</AppAlert>
-          <div><AppButton onClick={() => refetch()} loading={isFetching}>Réessayer</AppButton></div>
-        </div>
-      ) : null}
-
-      {data && !error ? (
+    <div className="stack">
+      <PageHeader title="Mes gains" subtitle="Votre part sur chaque demande payée en ligne" />
+      <MonthNav month={month} max={current} onChange={setMonth} />
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher vos gains.</LoadError> : null}
+      {isPending ? <p className="muted">Chargement…</p> : null}
+      {data ? (
         <>
-          <dl className="card gains-totals">
-            <div className="gains-main">
-              <dt>{monthName}</dt>
-              <dd>{formatCurrency(data.duMois.montant)}<small className="muted">{requests(data.duMois.nombre)}</small></dd>
-            </div>
-            <div>
-              <dt>Aujourd’hui</dt>
-              <dd>{formatCurrency(data.aujourdhui.montant)}<small className="muted">{requests(data.aujourdhui.nombre)}</small></dd>
-            </div>
-            <div>
-              <dt>Depuis le début</dt>
-              <dd>{formatCurrency(data.depuisLeDebut.montant)}<small className="muted">{requests(data.depuisLeDebut.nombre)}</small></dd>
-            </div>
-          </dl>
-
+          <div className="sums">
+            <Sum label={month === current ? 'Ce mois-ci' : 'Ce mois-là'} value={data.duMois} />
+            <Sum label="Aujourd’hui" value={data.aujourdhui} />
+            <Sum label="Depuis le début" value={data.depuisLeDebut} />
+          </div>
           {data.duMois.nombre ? (
-            <div className="gains-columns">
-              <Lines
-                id="gains-paroisses"
-                title="Par paroisse"
-                rows={data.paroisses.map((row) => ({ ...row, key: row.paroissePublicId, label: row.nom }))}
-              />
-              <Lines
-                id="gains-jours"
-                title="Par jour"
-                rows={data.jours.map((row) => ({ ...row, key: row.date, label: majuscule(formatJour(row.date)) }))}
-              />
-            </div>
-          ) : (
-            <div className="empty-state" role="status">
-              <h2>Aucun gain ce mois-ci</h2>
-              <p>Votre part apparaît ici dès qu’une demande est payée en ligne.</p>
-            </div>
-          )}
-
-          <p className="muted">Les espèces encaissées à la paroisse et les abonnements ne sont pas comptés ici.</p>
+            <>
+              <ViewTabs label="Détail du mois" options={[{ value: 'paroisses', label: 'Par paroisse' }, { value: 'jours', label: 'Par jour' }]} value={view} onChange={setView} />
+              <ul className="rows">
+                {rows.map((row) => (
+                  <li key={row.key} className="row-item"><div><p><strong>{row.label}</strong></p><small>{requests(row.nombre)}</small></div><strong>{formatCurrency(row.montant)}</strong></li>
+                ))}
+              </ul>
+            </>
+          ) : <p role="status">Aucun gain ce mois-ci. Votre part apparaît dès qu’une demande est payée en ligne.</p>}
+          <p className="muted">Les espèces reçues à la paroisse et les abonnements ne sont pas comptés ici.</p>
         </>
       ) : null}
     </div>

@@ -26,7 +26,7 @@ export default function ParishPicker({ onPicked }) {
     onPicked?.();
     if (!isPlatformStaff) return;
     if (next) navigate(ROUTES.DASHBOARD);
-    else navigate(user.role === 'SUPER_ADMIN' ? ROUTES.PARISHES : ROUTES.PLATFORM_DEMANDES);
+    else navigate(ROUTES.PLATFORM_HOME);
   };
 
   return (

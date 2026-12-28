@@ -1,320 +1,125 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
+import AppDialog from '../../../components/ui/AppDialog';
+import AppInput from '../../../components/ui/AppInput';
+import Chevron from '../../../components/ui/Chevron';
+import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
-import AppBadge from '../../../components/ui/AppBadge';
-import { comptabiliteService } from '../../../services/inscription.service';
-import { formatCurrency } from '../../../utils/formatCurrency';
-import { usePermissions } from '../../../hooks/usePermissions';
+import ViewTabs from '../../../components/ui/ViewTabs';
 import { PERMISSIONS } from '../../../constants/roles';
+import { usePayouts, usePlatformSave } from '../../../hooks/queries/usePlatform';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { comptabiliteService } from '../../../services/inscription.service';
+import { copyText } from '../../../utils/clipboard';
+import { formatCurrency } from '../../../utils/formatCurrency';
+import { formatJour } from '../../../utils/formatDate';
 
-const FILTERS = [
-  { id: 'EN_ATTENTE', label: 'À virer' },
-  { id: 'PAYE', label: 'Virements exécutés' },
-  { id: 'REJETE', label: 'Rejetés' },
-  { id: 'ALL', label: 'Tous' },
+const VIEWS = [
+  { value: 'EN_ATTENTE', label: 'À faire', empty: 'Aucun virement à faire. Une demande arrive ici quand une paroisse la fait depuis sa trésorerie.' },
+  { value: 'PAYE', label: 'Faits', empty: 'Aucun virement fait pour l’instant.' },
+  { value: 'REJETE', label: 'Refusés', empty: 'Aucun virement refusé.' },
 ];
+const STATES = { EN_ATTENTE: 'À faire', PAYE: 'Fait', REJETE: 'Refusé' };
 
-const STATUS_LABELS = {
-  EN_ATTENTE: 'En attente de virement',
-  PAYE: 'Virement exécuté',
-  REJETE: 'Rejeté',
-};
+function Copy({ value }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className="text-action" onClick={async () => setCopied(await copyText(value))}>{copied ? 'Copié' : 'Copier'}</button>;
+}
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('fr-FR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+function PayoutDialog({ payout, canExecute, onClose, onDone }) {
+  const [refusing, setRefusing] = useState(false);
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState('');
+  const save = usePlatformSave();
+  const editable = canExecute && payout.statut === 'EN_ATTENTE';
+  const switchTo = (next) => { save.reset(); setProblem(''); setText(''); setRefusing(next); };
+  const submit = () => {
+    if (!text.trim()) { setProblem(refusing ? 'Expliquez le refus en quelques mots.' : 'Écrivez la référence donnée par la banque.'); return; }
+    if (refusing) save.mutate(() => comptabiliteService.rejeterReversement(payout.publicId, { motif: text.trim() }), () => onDone(`Demande refusée. ${formatCurrency(payout.montant)} retournent au solde de ${payout.paroisseNom}.`));
+    else save.mutate(() => comptabiliteService.payerReversement(payout.publicId, { referenceVirement: text.trim() }), () => onDone(`Virement de ${formatCurrency(payout.montant)} enregistré pour ${payout.paroisseNom}.`));
+  };
+  return (
+    <AppDialog
+      open
+      size="lg"
+      title={refusing ? 'Refuser ce virement ?' : `${formatCurrency(payout.montant)} pour ${payout.paroisseNom}`}
+      danger={refusing}
+      confirmLabel={refusing ? 'Refuser le virement' : 'Le virement est fait'}
+      hideConfirm={!editable}
+      cancelLabel={editable ? 'Revenir' : 'Fermer'}
+      busy={save.isPending}
+      onCancel={refusing ? () => switchTo(false) : onClose}
+      onConfirm={submit}
+    >
+      <div className="dialog-form">
+        {refusing ? <p>{formatCurrency(payout.montant)} retournent au solde de {payout.paroisseNom}, qui est prévenue par e-mail.</p> : (
+          <>
+            {editable ? <p>Faites d’abord le virement à la banque, vers ce compte.</p> : null}
+            <dl className="facts">
+              <div><dt>Titulaire</dt><dd>{payout.titulaireCompte || 'Non renseigné'}</dd></div>
+              <div><dt>Banque</dt><dd>{payout.nomBanque || 'Non renseignée'}</dd></div>
+              <div><dt>RIB</dt><dd>{payout.ibanOrRib ? <>{payout.ibanOrRib.replace(/(.{4})(?=.)/g, '$1 ')}{editable ? <div><Copy value={payout.ibanOrRib} /></div> : null}</> : 'Non renseigné'}</dd></div>
+              <div><dt>Demandé</dt><dd>{formatJour(payout.createdAt)}</dd></div>
+              {payout.motif ? <div><dt>{payout.statut === 'REJETE' ? 'Motif du refus' : 'Message'}</dt><dd>{payout.motif}</dd></div> : null}
+              {payout.traiteAt ? <div><dt>{STATES[payout.statut]}</dt><dd>{formatJour(payout.traiteAt)}</dd></div> : null}
+              {payout.referenceVirement ? <div><dt>Référence</dt><dd>{payout.referenceVirement}</dd></div> : null}
+            </dl>
+          </>
+        )}
+        {editable ? (
+          <div className="form-field">
+            <label htmlFor="payout-text">{refusing ? 'Pourquoi ?' : 'Référence du virement'}</label>
+            <AppInput id="payout-text" key={refusing ? 'refus' : 'virement'} maxLength={refusing ? 200 : 120} autoComplete="off" aria-describedby="payout-hint" value={text} onChange={(event) => { setProblem(''); setText(event.target.value); }} />
+            <small id="payout-hint">{refusing ? 'Par exemple : le RIB est faux.' : 'Elle figure sur le reçu de la banque.'}</small>
+          </div>
+        ) : null}
+        {payout.statut === 'EN_ATTENTE' && !canExecute ? <p className="muted">Le comptable de la plateforme fait les virements.</p> : null}
+        {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
+        {editable && !refusing ? <button type="button" className="text-action danger" onClick={() => switchTo(true)}>Refuser ce virement</button> : null}
+      </div>
+    </AppDialog>
+  );
 }
 
 export default function ReversementsPage() {
   const { has } = usePermissions();
-  const canExecute = has(PERMISSIONS.PAYOUT_MANAGE);
-  const [rows, setRows] = useState([]);
-  const [filter, setFilter] = useState('EN_ATTENTE');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [info, setInfo] = useState(null);
-  const [busyId, setBusyId] = useState(null);
-  const [decision, setDecision] = useState(null);
-
-  async function load() {
-    try {
-      setError(null);
-      setLoading(true);
-      const data = await comptabiliteService.listReversements();
-      setRows(Array.isArray(data) ? data : []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erreur de chargement');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const counts = useMemo(() => ({
-    ALL: rows.length,
-    EN_ATTENTE: rows.filter((r) => r.statut === 'EN_ATTENTE').length,
-    PAYE: rows.filter((r) => r.statut === 'PAYE').length,
-    REJETE: rows.filter((r) => r.statut === 'REJETE').length,
-  }), [rows]);
-
-  const totals = useMemo(() => {
-    const sum = (statut) => rows
-      .filter((r) => r.statut === statut)
-      .reduce((total, r) => total + (r.montant || 0), 0);
-    return { pending: sum('EN_ATTENTE'), paid: sum('PAYE') };
-  }, [rows]);
-
-  const visible = useMemo(
-    () => (filter === 'ALL' ? rows : rows.filter((r) => r.statut === filter)),
-    [rows, filter]
-  );
-
-  function startDecision(row, action) {
-    if (!canExecute) return;
-    setInfo(null);
-    setError(null);
-    setDecision({ id: row.publicId, action, value: '' });
-  }
-
-  async function confirmDecision(row) {
-    if (!canExecute || !decision) return;
-    const { action, value } = decision;
-    if (action === 'PAYER' && !value.trim()) {
-      setError('La référence du virement est obligatoire pour justifier le décaissement.');
-      return;
-    }
-
-    setBusyId(row.publicId);
-    setError(null);
-    try {
-      if (action === 'PAYER') {
-        await comptabiliteService.payerReversement(row.publicId, {
-          referenceVirement: value.trim(),
-        });
-        setInfo(`Virement de ${formatCurrency(row.montant)} enregistré pour ${row.paroisseNom}.`);
-      } else {
-        await comptabiliteService.rejeterReversement(row.publicId, { motif: value.trim() });
-        setInfo(`Demande rejetée : le solde de ${row.paroisseNom} a été rétabli.`);
-      }
-      setDecision(null);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Échec de l’opération');
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const { data, isLoading, error, refetch } = usePayouts();
+  const [view, setView] = useState('EN_ATTENTE');
+  const [open, setOpen] = useState(null);
+  const [info, setInfo] = useState('');
+  const of = (state) => (data || []).filter((payout) => payout.statut === state);
+  const total = (state) => of(state).reduce((sum, payout) => sum + (payout.montant || 0), 0);
+  const rows = of(view);
 
   return (
     <div className="stack">
-      <PageHeader
-        title="Reversements"
-        subtitle="Les virements demandés par les paroisses. Faites-les en banque, puis confirmez-les ici."
-        actions={(
-          <button type="button" className="btn btn-secondary" onClick={load} disabled={loading}>
-            {loading ? 'Actualisation…' : 'Actualiser'}
-          </button>
-        )}
-      />
-
-      {error ? <div className="alert-error" role="alert">{error}</div> : null}
-      {info ? <div className="alert-success" role="status">{info}</div> : null}
-      {!canExecute ? (
-        <div className="alert-info" role="status">
-          Consultation seule : l’exécution des virements relève du comptable plateforme.
-        </div>
-      ) : null}
-
-      <div className="card-grid">
-        <AppCard title="À virer">
-          <div className="kpi kpi-money">
-            <strong>{formatCurrency(totals.pending)}</strong>
-            <span className="page-subtitle">
-              {counts.EN_ATTENTE} demande{counts.EN_ATTENTE > 1 ? 's' : ''} en attente
-            </span>
+      <PageHeader title="Virements" subtitle="L’argent des demandes en ligne, à envoyer aux paroisses" />
+      {info ? <p className="alert-success" role="status">{info}</p> : null}
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher les virements.</LoadError> : null}
+      {isLoading ? <p className="muted">Chargement…</p> : null}
+      {data ? (
+        <>
+          <div className="sums">
+            <div className="sum"><p>À envoyer</p><strong>{formatCurrency(total('EN_ATTENTE'))}</strong></div>
+            <div className="sum"><p>Déjà envoyé</p><strong>{formatCurrency(total('PAYE'))}</strong></div>
           </div>
-        </AppCard>
-        <AppCard title="Déjà reversé">
-          <div className="kpi kpi-money">
-            <strong>{formatCurrency(totals.paid)}</strong>
-            <span className="page-subtitle">
-              {counts.PAYE} virement{counts.PAYE > 1 ? 's' : ''} exécuté{counts.PAYE > 1 ? 's' : ''}
-            </span>
-          </div>
-        </AppCard>
-        <AppCard title="Rejetés">
-          <div className="kpi kpi-money">
-            <strong>{counts.REJETE}</strong>
-            <span className="page-subtitle">Solde rendu à la paroisse</span>
-          </div>
-        </AppCard>
-      </div>
-
-      <div className="filter-chips" role="group" aria-label="Statut des reversements">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`chip${filter === f.id ? ' is-active' : ''}`}
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
-          >
-            {f.label} ({counts[f.id]})
-          </button>
-        ))}
-      </div>
-
-      {loading ? <p className="muted">Chargement…</p> : null}
-
-      {!loading && rows.length === 0 ? (
-        <div className="empty-state" role="status">
-          <h3>Aucune demande de reversement</h3>
-          <p>
-            Rien à traiter pour le moment. Une demande apparaît ici dès qu’une paroisse
-            réclame le virement de son solde, depuis son écran Trésorerie. Elle doit au
-            préalable avoir renseigné son RIB sur sa fiche paroisse.
-          </p>
-        </div>
+          <ViewTabs label="Virements affichés" options={VIEWS.map((item) => ({ ...item, count: item.value === 'EN_ATTENTE' ? of(item.value).length : 0 }))} value={view} onChange={(value) => { setInfo(''); setView(value); }} />
+          {rows.length ? (
+            <ul className="rows">
+              {rows.map((payout) => (
+                <li key={payout.publicId}>
+                  <button type="button" className="row-link row-link--wide" onClick={() => { setInfo(''); setOpen(payout); }}>
+                    <span><strong>{payout.paroisseNom}</strong><small>{payout.ibanOrRib ? [payout.titulaireCompte, payout.nomBanque].filter(Boolean).join(', ') : 'RIB manquant'}</small></span>
+                    <span className="row-side row-when">{formatJour(payout.traiteAt || payout.createdAt)}</span>
+                    <span className="row-side row-amount">{formatCurrency(payout.montant)}</span>
+                    <Chevron />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted" role="status">{VIEWS.find((item) => item.value === view).empty}</p>}
+        </>
       ) : null}
-
-      {!loading && rows.length > 0 && visible.length === 0 ? (
-        <div className="empty-state" role="status">
-          <h3>Rien dans ce filtre</h3>
-          <p>Aucune demande avec le statut « {FILTERS.find((f) => f.id === filter)?.label} ».</p>
-        </div>
-      ) : null}
-
-      {visible.length > 0 ? (
-        <div className="card table-card" role="region" aria-label="Demandes de reversement" tabIndex="0">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th>Paroisse</th>
-                <th>Demandé le</th>
-                <th>Montant</th>
-                <th>Compte à créditer</th>
-                <th>Statut</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((r) => {
-                const editing = decision?.id === r.publicId;
-                return (
-                  <React.Fragment key={r.publicId}>
-                    <tr>
-                      <td data-label="Paroisse">
-                        <div className="cell-stack">
-                          <strong>{r.paroisseNom}</strong>
-                          {r.motif ? <span className="muted">{r.motif}</span> : null}
-                        </div>
-                      </td>
-                      <td data-label="Demandé le">{formatDateTime(r.createdAt)}</td>
-                      <td data-label="Montant"><strong>{formatCurrency(r.montant)}</strong></td>
-                      <td data-label="Compte à créditer">
-                        <div className="cell-stack">
-                          <span>{r.titulaireCompte || '—'}</span>
-                          <span className="muted">{r.ibanOrRib || 'RIB manquant'}</span>
-                          {r.nomBanque ? <span className="muted">{r.nomBanque}</span> : null}
-                        </div>
-                      </td>
-                      <td data-label="Statut">
-                        <div className="cell-stack">
-                          <AppBadge value={r.statut} label={STATUS_LABELS[r.statut] || r.statut} />
-                          {r.referenceVirement ? (
-                            <span className="muted">Réf. {r.referenceVirement}</span>
-                          ) : null}
-                          {r.traiteAt ? (
-                            <span className="muted">Traité le {formatDateTime(r.traiteAt)}</span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td data-label="Actions" className="button-row">
-                        {canExecute && r.statut === 'EN_ATTENTE' && !editing ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              disabled={busyId === r.publicId}
-                              onClick={() => startDecision(r, 'PAYER')}
-                            >
-                              Confirmer le virement
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              disabled={busyId === r.publicId}
-                              onClick={() => startDecision(r, 'REJETER')}
-                            >
-                              Rejeter
-                            </button>
-                          </>
-                        ) : null}
-                      </td>
-                    </tr>
-
-                    {editing ? (
-                      <tr className="row-form">
-                        <td colSpan={6}>
-                          <div className="decision-form">
-                            <label htmlFor={`decision-${r.publicId}`}>
-                              {decision.action === 'PAYER'
-                                ? `Référence du virement bancaire de ${formatCurrency(r.montant)} vers ${r.titulaireCompte || r.paroisseNom}`
-                                : 'Motif du rejet (le solde sera rendu à la paroisse)'}
-                            </label>
-                            <div className="decision-form-row">
-                              <input
-                                id={`decision-${r.publicId}`}
-                                className="input"
-                                autoFocus
-                                value={decision.value}
-                                maxLength={200}
-                                placeholder={
-                                  decision.action === 'PAYER'
-                                    ? 'Ex. VIR-2026-0148'
-                                    : 'Ex. RIB erroné'
-                                }
-                                onChange={(e) => setDecision({ ...decision, value: e.target.value })}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-primary"
-                                disabled={busyId === r.publicId}
-                                onClick={() => confirmDecision(r)}
-                              >
-                                {busyId === r.publicId ? 'Enregistrement…' : 'Valider'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                disabled={busyId === r.publicId}
-                                onClick={() => setDecision(null)}
-                              >
-                                Annuler
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      {open ? <PayoutDialog key={open.publicId} payout={open} canExecute={has(PERMISSIONS.PAYOUT_MANAGE)} onClose={() => setOpen(null)} onDone={(text) => { setOpen(null); setInfo(text); }} /> : null}
     </div>
   );
 }

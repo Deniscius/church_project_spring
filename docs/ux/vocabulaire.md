@@ -22,7 +22,7 @@ Les termes d'Église (intention, triduum, neuvaine, trentaine) sont justes : les
 
 ## Statuts
 
-Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. `AppBadge` traduit les codes connus ; pour un paiement, passer `label={paymentStatusLabel(…)}`, car `EN_ATTENTE` y signifie « Paiement en cours ».
+Ne jamais afficher un code (`EN_ATTENTE`). Source : `utils/statusMapper.js`. Pour un paiement, utiliser `paymentStatusLabel(…)`, car `EN_ATTENTE` y signifie « Paiement en cours ».
 
 | Code | Paiement | Demande et validation |
 |---|---|---|

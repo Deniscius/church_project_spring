@@ -20,12 +20,14 @@ export const requestService = {
       page = 0,
       size = 20,
       includeDeleted = true,
+      q = '',
       signal,
     } = options;
     const params = new URLSearchParams();
     params.set('page', String(page));
     params.set('size', String(size));
     params.set('includeDeleted', includeDeleted ? 'true' : 'false');
+    if (q) params.set('q', q);
     return apiClient(`/demandes?${params.toString()}`, {}, { auth: true, signal });
   },
 

@@ -59,6 +59,8 @@ export const ROUTES = {
   /** Audit global des demandes (toutes paroisses, y compris archivées). */
   PLATFORM_DEMANDES: '/admin/demandes-plateforme',
   ADMINISTRATIVE_AUDIT: '/admin/journal-administratif',
+  /** Pannes, incidents et mesures : réservé au concepteur (super administrateur). */
+  MONITORING: '/admin/suivi-technique',
   PARISHES: '/admin/paroisses',
   PARISH_CREATE: '/admin/paroisses/nouvelle',
   PARISH_EDIT: '/admin/paroisses/:id/modifier',

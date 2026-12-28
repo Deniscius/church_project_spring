@@ -68,6 +68,7 @@ const platformSections = [
     items: [
       { to: ROUTES.PLATFORM_DEMANDES, label: 'Toutes les demandes', icon: 'requests', permission: PERMISSIONS.DEMAND_AUDIT },
       { to: ROUTES.ADMINISTRATIVE_AUDIT, label: 'Journal administratif', icon: 'requests', permission: PERMISSIONS.ADMINISTRATIVE_AUDIT_READ },
+      { to: ROUTES.MONITORING, label: 'Suivi technique', icon: 'activity', permission: PERMISSIONS.SYSTEM_ADMIN },
     ],
   },
   {

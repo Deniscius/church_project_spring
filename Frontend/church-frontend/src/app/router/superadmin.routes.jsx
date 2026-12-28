@@ -24,6 +24,7 @@ const CatalogueModelePage = lazy(() => import('../../pages/superadmin/comptabili
 const PlatformDemandesPage = lazy(() => import('../../pages/superadmin/comptabilite/PlatformDemandesPage'));
 const SaasPricingPage = lazy(() => import('../../pages/superadmin/settings/SaasPricingPage'));
 const AdministrativeAuditPage = lazy(() => import('../../pages/superadmin/audit/AdministrativeAuditPage'));
+const MonitoringPage = lazy(() => import('../../pages/superadmin/monitoring/MonitoringPage'));
 
 function LazyOutlet() {
   return (
@@ -56,6 +57,9 @@ export function SuperAdminRoutes() {
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.ADMINISTRATIVE_AUDIT_READ]} />}>
               <Route path={ROUTES.ADMINISTRATIVE_AUDIT} element={<AdministrativeAuditPage />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SYSTEM_ADMIN]} />}>
+              <Route path={ROUTES.MONITORING} element={<MonitoringPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SAAS_PLAN_READ]} />}>
               <Route path={ROUTES.SAAS_PRICING} element={<SaasPricingPage />} />

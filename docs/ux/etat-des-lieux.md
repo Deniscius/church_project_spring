@@ -1,6 +1,6 @@
 # État des lieux du 24 décembre 2026
 
-Mesuré par `scripts/ux_check.mjs` (19 écrans × 3 vues, API simulée) et relu sur captures, au commit `127e8a5`. Les défauts du parcours fidèle (barre mobile, résumé, statuts, retour de paiement, toast, exemple de code) puis ceux de l'administration et des pages publiques (57 écrans mesurés avec le vrai serveur) ont été corrigés depuis et retirés de la liste. **Vérifier que le défaut existe encore avant d'agir**, et retirer la ligne une fois corrigé.
+Mesuré par `Frontend/church-frontend/scripts/ux_check.mjs` (19 écrans × 3 vues, API simulée) et relu sur captures, au commit `127e8a5`. Les défauts du parcours fidèle (barre mobile, résumé, statuts, retour de paiement, toast, exemple de code) puis ceux de l'administration et des pages publiques (57 écrans mesurés avec le vrai serveur) ont été corrigés depuis et retirés de la liste. **Vérifier que le défaut existe encore avant d'agir**, et retirer la ligne une fois corrigé.
 
 ## À corriger en premier
 

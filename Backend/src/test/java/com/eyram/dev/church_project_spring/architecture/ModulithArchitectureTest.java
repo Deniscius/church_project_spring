@@ -17,7 +17,7 @@ class ModulithArchitectureTest {
     }
     @Test void everyProductionTypeBelongsToAnExplicitClosedModule() {
         assertThat(MODULES.stream().map(module->module.getIdentifier().toString()))
-                .containsExactlyInAnyOrder("business","audit","notifications","documents","shared");
+                .containsExactlyInAnyOrder("business","audit","notifications","documents","shared","monitoring");
         var classes=new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages(ROOT);
         assertThat(classes.stream()

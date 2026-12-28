@@ -12,6 +12,8 @@ const LiturgyPlanningPage = lazy(() => import('../../pages/admin/liturgy/Liturgy
 const LiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/LiturgyEventPage'));
 const NewOfficePage = lazy(() => import('../../pages/admin/liturgy/NewOfficePage'));
 const PastoralPage = lazy(() => import('../../pages/admin/pastoral/PastoralPage'));
+const CollectionPage = lazy(() => import('../../pages/admin/treasury/CollectionPage'));
+const CollectionFormPage = lazy(() => import('../../pages/admin/treasury/CollectionFormPage'));
 const CollectionsPage = lazy(() => import('../../pages/admin/treasury/CollectionsPage'));
 const DashboardPage = lazy(() => import('../../pages/admin/DashboardPage'));
 const DailyProgrammePage = lazy(() => import('../../pages/admin/celebrations/DailyProgrammePage'));
@@ -119,7 +121,14 @@ export function AdminRoutes() {
               <Route path={ROUTES.CHOIRS} element={<ChoirsPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PASTORAL_READ]} />}><Route path="/admin/pastorale" element={<PastoralPage />} /></Route>
-            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.COLLECTION_READ]} />}><Route path="/admin/quetes" element={<CollectionsPage />} /></Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.COLLECTION_READ]} />}>
+              <Route path="/admin/quetes" element={<CollectionsPage />} />
+              <Route path="/admin/quetes/:month/:id" element={<CollectionPage />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.COLLECTION_WRITE]} />}>
+              <Route path="/admin/quetes/nouveau" element={<CollectionFormPage />} />
+              <Route path="/admin/quetes/:month/:id/modifier" element={<CollectionFormPage />} />
+            </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.TREASURY_READ]} />}>
               <Route path={ROUTES.TREASURY} element={<ParishTreasuryPage />} />
             </Route>

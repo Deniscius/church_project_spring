@@ -57,6 +57,18 @@ function mock(path, authed) {
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
   if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
+  if (path.includes('/quetes/rapport')) return { rows: [{ month: '2030-01', category: 'Première quête', celebrationTime: '06:00:00', place: 'Église', total: 45000 }], total: 45000, draftCount: 0, submittedCount: 1, currency: 'XOF' };
+  if (path.includes('/quetes')) return {
+    total: 2, closed: false, page: 0, size: 100, categories: [{ code: 'FIRST', label: 'Première quête' }, { code: 'OTHER', label: 'Autres recettes' }],
+    entries: ['DRAFT', 'SUBMITTED'].map((status, i) => ({ id: `q${i + 1}`, operationId: `o${i}`, collectedOn: '2030-01-06', title: 'Quête du dimanche 6 janvier', status, version: 1, declaredTotal: 45000, computedTotal: 45000, complete: true, lines: [{ categoryCode: 'FIRST', amount: 45000, celebrationTime: '06:00:00', place: 'Église' }] })),
+  };
+  if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
+  if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00' }];
+  if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, encaissements: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] };
+  if (/\/facture\/(paroisse\/)?[^/]+$/.test(path)) {
+    const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
+    return path.includes('/paroisse/') ? [facture] : facture;
+  }
   if (path.includes('/liturgie')) return {
     roles: [{ code: 'CELEBRANT', label: 'Célébrant principal' }, { code: 'FIRST_READING', label: 'Première lecture' }, { code: 'CHOIR', label: 'Chorale' }],
     participants: [{ id: 'i1', name: 'Père Jean Amouzou', kind: 'PRIEST', active: true, serviceCodes: ['CELEBRANT'], version: 0 }, { id: 'i2', name: 'Afi Lawson', kind: 'PERSON', active: true, serviceCodes: ['FIRST_READING'], version: 0 }],
@@ -117,6 +129,13 @@ const SCREENS = [
   ['admin-liturgie-messe', '/admin/liturgie/2030-01-06/e1', true],
   ['admin-liturgie-office', '/admin/liturgie/nouvel-office', true],
   ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
+  ['admin-tresorerie', '/admin/tresorerie', true],
+  ['admin-caisse', '/admin/tresorerie?vue=especes', true],
+  ['admin-quetes', '/admin/quetes?mois=2030-01', true],
+  ['admin-quete', '/admin/quetes/2030-01/q2', true],
+  ['admin-quete-saisie', '/admin/quetes/2030-01/q1/modifier', true],
+  ['admin-factures', '/admin/factures', true],
+  ['admin-facture', '/admin/factures/f1', true],
   ['admin-paiements', '/admin/paiements', true],
   ['admin-horaire-nouveau', '/admin/horaires/nouveau', true],
 ].filter(([name]) => !ONLY.length || ONLY.some((o) => name.includes(o)));

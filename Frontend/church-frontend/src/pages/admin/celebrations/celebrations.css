@@ -15,11 +15,6 @@
 
 .day-foot { display: grid; gap: 12px; border-top: 1px solid var(--border); padding-top: 20px; }
 .day-foot p { margin: 0; }
-.slot-choice { display: flex; flex-wrap: wrap; gap: 10px; }
-.slot-choice button { min-width: 116px; min-height: 60px; border: 1.5px solid transparent; border-radius: 10px; background: var(--primary-light); padding: 8px 14px; color: var(--primary); font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
-.slot-choice button:hover { border-color: var(--primary); }
-.slot-choice button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
-.slot-choice small { display: block; font-size: 0.9375rem; font-weight: 500; }
 
 @media (max-width: 560px) {
   .day-tabs .view-tabs { flex-wrap: nowrap; }

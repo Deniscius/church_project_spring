@@ -1,7 +1,3 @@
-.month-nav { display: flex; align-items: center; gap: 12px; }
-.month-nav h2 { margin: 0; min-width: 210px; text-align: center; }
-.month-nav .btn { width: 44px; min-height: 44px; padding: 0; }
-.month-nav .btn:first-child .chevron { transform: rotate(180deg); }
 .liturgy-days { display: grid; gap: 28px; }
 .liturgy-days[aria-busy="true"] { opacity: 0.6; }
 .liturgy-days h3 { margin: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; font-size: 1.125rem; }
@@ -18,8 +14,6 @@
 .person .person-actions { display: flex; flex: none; gap: 18px; }
 
 @media (max-width: 640px) {
-  .month-nav { justify-content: space-between; }
-  .month-nav h2 { min-width: 0; }
   .team-role { grid-template-columns: minmax(0, 1fr); }
   .team-role > span { padding-top: 0; }
   .person { display: grid; gap: 0; }

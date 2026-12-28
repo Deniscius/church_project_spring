@@ -108,9 +108,33 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .more > summary::before { content: ""; width: 8px; height: 8px; margin: 0 14px 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .more[open] > summary::before { transform: rotate(45deg); }
 .more[open] { padding-bottom: 20px; }
+.dialog-form { display: grid; gap: 20px; color: var(--text); }
+.field-error { color: var(--danger); font-weight: 600; }
 .field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
 .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 20px; border: 0; margin: 0; padding: 0; }
 .check-list legend { padding: 0; font-weight: 700; }
+
+/* Un champ et son bouton */
+.find { display: grid; gap: 6px; margin-top: 22px; }
+.find label { font-weight: 700; }
+.find > div { display: flex; gap: 10px; }
+.find .input { min-width: 0; flex: 1; }
+.find .btn { width: auto; flex: none; }
+.find small { color: var(--muted); font-size: 1rem; }
+
+/* Choix d’une messe */
+.slot-choice { display: flex; flex-wrap: wrap; gap: 10px; }
+.slot-choice button { min-width: 116px; min-height: 60px; border: 1.5px solid transparent; border-radius: 10px; background: var(--primary-light); padding: 8px 14px; color: var(--primary); font: inherit; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
+.slot-choice button:hover { border-color: var(--primary); }
+.slot-choice button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.slot-choice small { display: block; font-size: 0.9375rem; font-weight: 500; }
+
+/* Une somme importante, puis ce qui l’explique */
+.sum { display: grid; gap: 4px; }
+.sum > strong { font-size: 2.125rem; line-height: 1.15; }
+.sum > p { margin: 0; }
+.sum + .button-row { margin-top: 18px; }
+.sums { display: flex; flex-wrap: wrap; gap: 18px 56px; }
 
 /* Onglets, pages et fiche */
 .view-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -142,7 +166,12 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 }
 @media (max-width: 480px) { .facts > div { grid-template-columns: 1fr; gap: 0; } }
 
-/* Changer de jour */
+/* Changer de mois, de jour */
+.month-nav { display: flex; align-items: center; gap: 12px; }
+.month-nav h2 { margin: 0; min-width: 210px; text-align: center; }
+.month-nav .btn { width: 44px; min-height: 44px; padding: 0; }
+.month-nav .btn:first-child .chevron { transform: rotate(180deg); }
+@media (max-width: 640px) { .month-nav { justify-content: space-between; } .month-nav h2 { min-width: 0; } }
 .day-nav { display: flex; gap: 10px; }
 .day-nav .btn { width: auto; flex: none; padding-inline: 12px; }
 .day-nav .input { width: auto; min-width: 0; flex: 0 1 200px; }

@@ -1,189 +1,90 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
-import AppCard from '../../../components/ui/AppCard';
-import AppBadge from '../../../components/ui/AppBadge';
+import { ROUTES } from '../../../constants/routes';
 import { invoiceService } from '../../../services/invoice.service';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { formatJour, majuscule } from '../../../utils/formatDate';
+import { paymentModeLabel } from '../../../constants/paymentModes';
 import { formatFideleName } from '../../../utils/personName';
-import { formatDate } from '../../../utils/formatDate';
 import { paymentStatusLabel } from '../../../utils/statusMapper';
 
-function Row({ label, children }) {
+/** Lignes renseignées seulement : une case vide n’apprend rien. */
+function Facts({ title, rows }) {
+  const known = rows.filter(([, value]) => value);
+  if (!known.length) return null;
   return (
-    <div className="info-row">
-      <span>{label}</span>
-      <span>{children ?? '—'}</span>
-    </div>
+    <section>
+      <h2>{title}</h2>
+      <dl className="facts">{known.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
   );
 }
+const money = (value) => (value == null ? '' : formatCurrency(value));
 
 export default function InvoiceDetailsPage() {
   const { id } = useParams();
-  const [invoice, setInvoice] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!id) return undefined;
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await invoiceService.getById(id);
-        if (!cancelled) setInvoice(data);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Erreur');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  const reglement = invoice?.reglement || null;
-  const montant = invoice?.montant != null ? Number(invoice.montant) : 0;
-  const paye = invoice?.statutPaiement === 'PAYE';
-  const demandeur = invoice
-    ? formatFideleName(invoice.prenomFidele, invoice.nomFidele)
-    : '';
+  const { data: invoice, isLoading, error, refetch } = useQuery({ queryKey: ['factures', id], queryFn: () => invoiceService.getById(id) });
+  const payment = invoice?.reglement;
+  const paid = invoice?.statutPaiement === 'PAYE';
 
   return (
     <div className="stack">
-      <PageHeader
-        title={invoice?.refFacture ? `Facture ${invoice.refFacture}` : 'Facture'}
-        subtitle="Montant facturé, frais de paiement et part de la paroisse."
-        actions={
-          invoice?.demandePublicId ? (
-            <Link className="btn btn-secondary" to={`/admin/demandes/${invoice.demandePublicId}`}>
-              Voir la demande
-            </Link>
-          ) : null
-        }
-      />
-
-      {loading ? <p className="muted">Chargement…</p> : null}
-      {error ? <p className="alert-error">{error}</p> : null}
-
+      <PageHeader title={invoice?.refFacture ? `Facture ${invoice.refFacture}` : 'Facture'} subtitle={invoice ? `Du ${formatJour(invoice.dateEmission)}` : null} />
+      {error ? <LoadError onRetry={refetch}>Impossible d’afficher cette facture.</LoadError> : null}
+      {isLoading ? <p className="muted">Chargement…</p> : null}
       {invoice ? (
         <>
-          <section className="invoice-hero panel">
-            <div>
-              <p className="treasury-kicker">Montant facturé</p>
-              <p className="treasury-balance">{formatCurrency(montant)}</p>
-              <AppBadge
-                value={invoice.statutPaiement}
-                label={paymentStatusLabel(invoice.statutPaiement)}
-              />
+          <section>
+            <div className="sum">
+              <p>{formatFideleName(invoice.prenomFidele, invoice.nomFidele)}</p>
+              <strong>{formatCurrency(invoice.montant)}</strong>
+              <p className={paid ? 'muted' : 'due'}>
+                {paymentStatusLabel(invoice.statutPaiement)}{paid && invoice.datePaiement ? ` le ${formatJour(invoice.datePaiement)}` : ''}
+              </p>
             </div>
-            <div className="invoice-hero-meta">
-              <div className="treasury-stat">
-                <span>Émise le</span>
-                <strong>{formatDate(invoice.dateEmission) || '—'}</strong>
+            {invoice.demandePublicId ? (
+              <div className="button-row">
+                <Link className="btn btn-secondary" to={`${ROUTES.REQUESTS}/${invoice.demandePublicId}`} state={{ from: `${ROUTES.INVOICES}/${id}` }}>Voir la demande</Link>
               </div>
-              <div className="treasury-stat">
-                <span>Réglée le</span>
-                <strong>{invoice.datePaiement ? formatDate(invoice.datePaiement) : '—'}</strong>
-              </div>
-              <div className="treasury-stat">
-                <span>Net paroisse</span>
-                <strong>
-                  {reglement?.montantNet != null ? formatCurrency(Number(reglement.montantNet)) : '—'}
-                </strong>
-              </div>
-            </div>
+            ) : null}
           </section>
-
-          <div className="card-grid">
-            <AppCard title="Objet de la facture">
-              <div className="info-list">
-                <Row label="Type de demande">{invoice.typeDemandeLibelle}</Row>
-                <Row label="Forfait">{invoice.forfaitNom}</Row>
-                <Row label="Intention">{invoice.intention}</Row>
-                <Row label="Code de suivi">{invoice.codeSuivieDemande}</Row>
-                <Row label="Statut de la demande">
-                  {invoice.statutDemande ? <AppBadge value={invoice.statutDemande} /> : null}
-                </Row>
-              </div>
-            </AppCard>
-
-            <AppCard title="Demandeur">
-              <div className="info-list">
-                <Row label="Nom">{demandeur || null}</Row>
-                <Row label="Téléphone">{invoice.telFidele}</Row>
-                <Row label="E-mail">{invoice.emailFidele}</Row>
-              </div>
-            </AppCard>
-
-            <AppCard
-              title="Règlement"
-              subtitle={paye ? 'Encaissement confirmé par l’agrégateur.' : 'Aucun encaissement confirmé.'}
-            >
-              {reglement ? (
-                <div className="info-list">
-                  <Row label="Moyen de paiement">
-                    {[invoice.typePaiementLibelle, invoice.modePaiement].filter(Boolean).join(' · ') || null}
-                  </Row>
-                  <Row label="Opérateur">{reglement.provider}</Row>
-                  <Row label="Numéro payeur">{reglement.numeroPayeur}</Row>
-                  <Row label="Transaction">{reglement.idTransaction}</Row>
-                  <Row label="Date">{reglement.datePaiement ? formatDate(reglement.datePaiement) : null}</Row>
-                  <Row label="Statut">
-                    <AppBadge
-                      value={reglement.statut}
-                      label={paymentStatusLabel(reglement.statut)}
-                    />
-                  </Row>
-                </div>
-              ) : (
-                <p className="muted">
-                  La facture n’a pas encore été réglée. Les frais et le net paroisse seront
-                  connus dès la confirmation du paiement.
-                </p>
-              )}
-            </AppCard>
-
-            <AppCard
-              title="Répartition du montant"
-              subtitle="Du montant débité au fidèle jusqu’à la trésorerie de la paroisse."
-            >
-              {reglement ? (
-                <div className="info-list">
-                  <Row label="Débité au fidèle">
-                    {reglement.montantCharge != null
-                      ? formatCurrency(Number(reglement.montantCharge))
-                      : formatCurrency(montant)}
-                  </Row>
-                  <Row label="Frais agrégateur">
-                    {reglement.montantFraisAgregateur != null
-                      ? `− ${formatCurrency(Number(reglement.montantFraisAgregateur))}`
-                      : null}
-                  </Row>
-                  <Row label="Frais plateforme">
-                    {reglement.montantFraisPlateforme != null
-                      ? `− ${formatCurrency(Number(reglement.montantFraisPlateforme))}`
-                      : null}
-                  </Row>
-                  <div className="info-row info-row-total">
-                    <span>Net crédité à la paroisse</span>
-                    <strong>
-                      {reglement.montantNet != null
-                        ? formatCurrency(Number(reglement.montantNet))
-                        : '—'}
-                    </strong>
-                  </div>
-                </div>
-              ) : (
-                <p className="muted">
-                  Montant facturé : <strong>{formatCurrency(montant)}</strong>. La répartition
-                  s’affichera après encaissement.
-                </p>
-              )}
-            </AppCard>
-          </div>
+          {payment ? (
+            <Facts
+              title="Où va l’argent"
+              rows={[
+                ['Payé par le fidèle', money(payment.montantCharge ?? invoice.montant)],
+                ['Frais du paiement en ligne', payment.montantFraisAgregateur ? money(payment.montantFraisAgregateur) : ''],
+                ['Part de Missanye', payment.montantFraisPlateforme ? money(payment.montantFraisPlateforme) : ''],
+                ['Revient à la paroisse', money(payment.montantNet)],
+              ]}
+            />
+          ) : null}
+          {payment ? (
+            <Facts
+              title="Paiement"
+              rows={[
+                ['Moyen', payment.modePaiement === 'ESPECES' || invoice.modePaiement === 'ESPECES' ? 'Espèces' : paymentModeLabel(invoice.modePaiement, invoice.typePaiementLibelle)],
+                ['Date', payment.datePaiement ? majuscule(formatJour(payment.datePaiement)) : ''],
+                ['Numéro du payeur', payment.numeroPayeur],
+                ['Transaction', payment.idTransaction],
+                ['État', payment.statut && payment.statut !== invoice.statutPaiement ? paymentStatusLabel(payment.statut) : ''],
+              ]}
+            />
+          ) : null}
+          <Facts
+            title="Demande"
+            rows={[
+              ['Intention', invoice.intention],
+              ['Type', invoice.typeDemandeLibelle],
+              ['Forfait', invoice.forfaitNom],
+              ['Téléphone', invoice.telFidele],
+              ['E-mail', invoice.emailFidele],
+              ['Code de suivi', invoice.codeSuivieDemande],
+            ]}
+          />
         </>
       ) : null}
     </div>

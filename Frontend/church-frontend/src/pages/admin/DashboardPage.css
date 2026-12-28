@@ -3,13 +3,5 @@
 .today h2 { margin: 0 0 6px; }
 .today section p { margin: 10px 0 0; }
 
-.find { display: grid; gap: 6px; margin-top: 22px; }
-.find label { font-weight: 700; }
-.find > div { display: flex; gap: 10px; }
-.find .input { min-width: 0; flex: 1; }
-.find .btn { width: auto; flex: none; }
-.find small { color: var(--muted); font-size: 1rem; }
-
-
 /* Sur téléphone, les intentions sont déjà dans la barre du bas. */
 @media (max-width: 960px) { .today .page-header-actions .btn-secondary { display: none; } }

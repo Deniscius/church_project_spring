@@ -2,16 +2,17 @@ import React, { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import Chevron from '../../../components/ui/Chevron';
 import LoadError from '../../../components/ui/LoadError';
+import MonthNav from '../../../components/ui/MonthNav';
 import PageHeader from '../../../components/ui/PageHeader';
 import ViewTabs from '../../../components/ui/ViewTabs';
 import { PERMISSIONS } from '../../../constants/roles';
 import { useLiturgy } from '../../../hooks/queries/useLiturgy';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
-import { addDays } from '../../../utils/celebrationSlots';
-import { formatJour, formatPart, majuscule } from '../../../utils/formatDate';
+import { formatJour, majuscule } from '../../../utils/formatDate';
 import { formatHeure } from '../../../utils/formatTime';
 import { eventState, KINDS, sortRoles } from '../../../utils/liturgy';
+import { isMonth, lastDay } from '../../../utils/months';
 import { parishTodayIso } from '../../../utils/parishCalendar';
 import PeopleTab from './PeopleTab';
 import ServicesTab from './ServicesTab';
@@ -22,9 +23,6 @@ const TABS = [
   { value: 'personnes', label: 'Personnes' },
   { value: 'services', label: 'Services' },
 ];
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const nextMonth = (month) => addDays(`${month}-28`, 7).slice(0, 7);
-const previousMonth = (month) => addDays(`${month}-01`, -1).slice(0, 7);
 
 function teamSummary(event, participants, roles) {
   const names = [];
@@ -52,11 +50,7 @@ function Month({ month, today, data, busy, onChange }) {
 
   return (
     <>
-      <nav className="month-nav" aria-label="Changer de mois">
-        <button type="button" className="btn btn-secondary" aria-label="Mois précédent" onClick={() => onChange(previousMonth(month))}><Chevron /></button>
-        <h2 aria-live="polite">{majuscule(formatPart(`${month}-15`, { month: 'long', year: 'numeric' }))}</h2>
-        <button type="button" className="btn btn-secondary" aria-label="Mois suivant" onClick={() => onChange(nextMonth(month))}><Chevron /></button>
-      </nav>
+      <MonthNav month={month} onChange={onChange} />
       {hidePast && past.length ? (
         <button type="button" className="text-action" onClick={() => setWithPast(true)}>Voir les jours passés</button>
       ) : null}
@@ -103,12 +97,12 @@ export default function LiturgyPlanningPage() {
   const [params, setParams] = useSearchParams();
   const editable = has(PERMISSIONS.SCHEDULE_MANAGE);
   const today = parishTodayIso();
-  const month = MONTH.test(params.get('mois') || '') ? params.get('mois') : today.slice(0, 7);
+  const month = isMonth(params.get('mois')) ? params.get('mois') : today.slice(0, 7);
   const tab = TABS.some((item) => item.value === params.get('vue')) ? params.get('vue') : 'messes';
   const query = useLiturgy(
     activeParish?.id,
     tab === 'messes' ? `${month}-01` : today,
-    tab === 'messes' ? addDays(`${nextMonth(month)}-01`, -1) : today,
+    tab === 'messes' ? lastDay(month) : today,
   );
 
   return (

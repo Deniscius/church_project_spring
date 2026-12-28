@@ -17,6 +17,7 @@ const paths = {
   access: <><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M7 11V8a5 5 0 0 1 10 0v3M12 15v2" /></>,
   deaneries: <><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></>,
   paymentTypes: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M7 14h4M16 14h1" /></>,
+  activity: <path d="M2 12h4l3-8 5 16 3-8h5" />,
   logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,

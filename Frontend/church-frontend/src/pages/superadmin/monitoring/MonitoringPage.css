@@ -1,0 +1,48 @@
+.monitoring h2 { margin: 0; font-size: 1.1rem; }
+.monitoring p { margin: 0; }
+.monitoring code { overflow-wrap: anywhere; }
+.monitoring-verdict { display: flex; flex-direction: column; gap: var(--space-1); }
+.monitoring-verdict strong { font-size: 1.1rem; }
+.monitoring-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
+
+.service-list, .incident-list { list-style: none; margin: 0; padding: 0; }
+.service-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--space-3); }
+.service-list li { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); }
+.service-list li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+
+.incident { border-top: 1px solid var(--border); }
+.incident summary { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; padding: var(--space-3) 0; cursor: pointer; }
+.incident summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.incident[open] summary::after { content: "▴"; }
+.incident summary::-webkit-details-marker { display: none; }
+.incident-title { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.incident-body { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); }
+.incident-body dl { display: grid; gap: var(--space-2); margin: 0; }
+.incident-body dl > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--space-3); }
+.incident-body dt { color: var(--muted); }
+.incident-body dd { margin: 0; overflow-wrap: anywhere; }
+.incident-body pre { max-height: 18rem; overflow: auto; margin: 0; padding: var(--space-3); border-radius: var(--radius); background: var(--surface-alt); color: var(--text); font-size: 0.8rem; }
+
+.metric-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin: 0; }
+.metric-totals dt { color: var(--muted); }
+.metric-totals dd { margin: 0; font-size: 1.4rem; font-weight: 700; }
+.metric-grid-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-5); }
+.metric-chart { --mark: var(--primary); margin: 0; min-width: 0; }
+.metric-chart--danger { --mark: var(--danger); }
+.metric-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); margin-bottom: var(--space-2); }
+.metric-chart-plot { touch-action: pan-y; border-radius: 4px; }
+.metric-chart-plot:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.metric-chart svg { display: block; width: 100%; height: 120px; }
+.metric-chart line, .metric-chart polyline { vector-effect: non-scaling-stroke; }
+.metric-grid, .metric-axis { stroke: var(--border); stroke-width: 1; }
+.metric-grid { stroke-dasharray: 3 4; }
+.metric-bar { fill: var(--mark); }
+.metric-line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.metric-cursor { stroke: var(--text); stroke-width: 1; }
+.metric-chart-scale { display: flex; justify-content: space-between; font-size: 0.8rem; }
+
+@media (max-width: 640px) {
+  .monitoring-heading > .button-row { width: 100%; flex-flow: row nowrap; gap: var(--space-2); }
+  .monitoring-heading .btn { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 4px; }
+  .incident-body dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

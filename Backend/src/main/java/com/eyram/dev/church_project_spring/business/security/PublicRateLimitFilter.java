@@ -83,6 +83,9 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         if ("POST".equals(method) && path.contains("/webhooks/saspay")) {
             return properties.webhookPerMinute();
         }
+        if ("POST".equals(method) && path.endsWith("/monitoring/browser-errors")) {
+            return properties.demandeCreatePerMinute();
+        }
         if ("POST".equals(method) && (path.endsWith("/demandes") || path.endsWith("/demandes/"))) {
             return properties.demandeCreatePerMinute();
         }
@@ -128,6 +131,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI() == null ? "" : request.getRequestURI();
         String method = request.getMethod() == null ? "GET" : request.getMethod();
         if (path.contains("/webhooks/saspay")) return "webhook";
+        if (path.endsWith("/monitoring/browser-errors")) return "browser-errors";
         if (path.contains("/demandes") && "POST".equalsIgnoreCase(method) && !path.contains("/suivi")) {
             return "demande-create";
         }

@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,8 +17,11 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -152,7 +156,7 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException ex,
             WebRequest request
     ) {
-        log.warn("Database constraint violation on {}", request.getDescription(false), ex);
+        withRoute(request, () -> log.warn("Database constraint violation on {}", request.getDescription(false), ex));
         return buildResponse(
                 HttpStatus.CONFLICT,
                 resolveDataIntegrityMessage(ex),
@@ -195,14 +199,16 @@ public class GlobalExceptionHandler {
             AuthenticationServiceException ex,
             WebRequest request
     ) {
-        String traceId = UUID.randomUUID().toString();
-        log.error("Authentication service failure on {} [traceId={}]", request.getDescription(false), traceId, ex);
+        String traceId = currentRequestId();
+        withRoute(request, () -> log.error("Authentication service failure on {} [traceId={}]",
+                request.getDescription(false), traceId, ex));
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE, request, traceId);
     }
 
     @ExceptionHandler(ParishStorageUnavailableException.class)
     public ResponseEntity<ErrorMessage> handleStorageUnavailable(ParishStorageUnavailableException ex, WebRequest request) {
-        log.error("Missing or unsupported parish storage placement on {}", request.getDescription(false));
+        withRoute(request, () -> log.error("Missing or unsupported parish storage placement on {}",
+                request.getDescription(false)));
         return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
     }
 
@@ -217,8 +223,9 @@ public class GlobalExceptionHandler {
             Exception ex,
             WebRequest request
     ) {
-        String traceId = UUID.randomUUID().toString();
-        log.error("Unhandled exception on {} [traceId={}]", request.getDescription(false), traceId, ex);
+        String traceId = currentRequestId();
+        withRoute(request, () -> log.error("Unhandled exception on {} [traceId={}]",
+                request.getDescription(false), traceId, ex));
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE, request, traceId);
     }
 
@@ -227,7 +234,22 @@ public class GlobalExceptionHandler {
             String message,
             WebRequest request
     ) {
-        return buildResponse(status, message, request, UUID.randomUUID().toString());
+        return buildResponse(status, message, request, currentRequestId());
+    }
+
+    /** La référence donnée à la personne est celle du journal : elle permet de retrouver l'erreur. */
+    private static String currentRequestId() {
+        String requestId = MDC.get("requestId");
+        return requestId != null ? requestId : UUID.randomUUID().toString();
+    }
+
+    /** Ajoute au journal le modèle de l'adresse (« /demandes/{id} »), sans l'identifiant réel. */
+    private static void withRoute(WebRequest request, Runnable logging) {
+        Object pattern = request.getAttribute(
+                HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        String method = request instanceof ServletWebRequest web ? web.getHttpMethod() + " " : "";
+        MDC.put("route", method + (pattern != null ? pattern : "adresse inconnue"));
+        try { logging.run(); } finally { MDC.remove("route"); }
     }
 
     private ResponseEntity<ErrorMessage> buildResponse(

@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import AppAlert from './AppAlert';
 import AppButton from './AppButton';
+import { reportBrowserError } from '../../utils/browserErrors';
 
 /**
  * Filet de sécurité UI : une erreur de rendu n'écrase plus toute l'application.
@@ -21,6 +22,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    reportBrowserError(error, info?.componentStack);
     if (import.meta.env.DEV) {
       console.error('ErrorBoundary', error, info?.componentStack);
     }

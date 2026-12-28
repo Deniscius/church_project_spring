@@ -117,6 +117,11 @@ public class SecurityConfig {
                         .requestMatchers("/error", "/login", "/login.html", "/health-ui", "/health.html", "/assets/**", "/").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                        // Suivi technique : seul le signalement d'une erreur d'affichage est public.
+                        .requestMatchers(HttpMethod.POST, "/monitoring/browser-errors").permitAll()
+                        .requestMatchers("/monitoring", "/monitoring/**")
+                        .access(globalPermissionAccess(Permission.SYSTEM_ADMIN))
+
                         // Dépôt et suivi publics
                         .requestMatchers(HttpMethod.POST, "/demandes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/inscriptions-paroisse").permitAll()

@@ -8,7 +8,6 @@ import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse
 import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
-import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
 
 import java.util.List;
@@ -37,14 +36,6 @@ public interface DemandeService {
     DemandeResponse getByCodeSuivie(String codeSuivie);
 
     /**
-     * Recherche publique par téléphone : retourne uniquement les codes de suivi
-     * (anti-énumération partielle + rate-limit côté filtre HTTP).
-     */
-    TrackingByPhoneResponse findTrackingCodesByPhone(String telephone);
-
-    List<DemandeResponse> getAll();
-
-    /**
      * Audit plateforme (COMPTABLE / SUPER_ADMIN) : liste paginée globale.
      * @param includeDeleted inclure les soft-supprimées
      */
@@ -71,10 +62,6 @@ public interface DemandeService {
     DemandeParoisseStatsResponse getParoisseStats(UUID paroissePublicId);
 
     PageResponse<UnpaidApproachingResponse> getUnpaidApproachingPage(UUID paroissePublicId, int page, int size);
-
-    List<DemandeResponse> getByParoisseAndStatut(UUID paroissePublicId, StatutDemandeEnum statutDemande);
-
-    List<DemandeResponse> getByTypePaiement(UUID typePaiementPublicId);
 
     void deleteByPublicId(UUID publicId);
 

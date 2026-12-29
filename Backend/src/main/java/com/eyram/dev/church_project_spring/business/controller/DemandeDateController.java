@@ -35,11 +35,6 @@ public class DemandeDateController {
         return ResponseEntity.ok(demandeDateService.getByPublicId(publicId));
     }
 
-    @GetMapping
-    public ResponseEntity<List<DemandeDateResponse>> getAll() {
-        return ResponseEntity.ok(demandeDateService.getAll());
-    }
-
     @GetMapping("/demande/{demandePublicId}")
     public ResponseEntity<List<DemandeDateResponse>> getByDemande(@PathVariable UUID demandePublicId) {
         return ResponseEntity.ok(demandeDateService.getByDemande(demandePublicId));

@@ -6,7 +6,7 @@ import LoadError from '../../../components/ui/LoadError';
 import PageHeader from '../../../components/ui/PageHeader';
 import { PERMISSIONS } from '../../../constants/roles';
 import { ROUTES } from '../../../constants/routes';
-import { usePayouts, useRegistrations, useSubscriptions } from '../../../hooks/queries/usePlatform';
+import { usePaymentsToCheck, usePayouts, useRegistrations, useSubscriptions } from '../../../hooks/queries/usePlatform';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { monitoringService } from '../../../services/monitoring.service';
 import { paymentService } from '../../../services/payment.service';
@@ -25,13 +25,16 @@ function useTodo() {
   const registrations = useRegistrations();
   const subscriptions = useSubscriptions();
   const payouts = usePayouts();
+  const canReadFinance = has(PERMISSIONS.FINANCE_READ);
+  const toCheck = usePaymentsToCheck(canReadFinance);
   const incidents = useQuery({ queryKey: ['monitoring', 'incidents', false, ''], queryFn: () => monitoringService.incidents({ resolved: false }), enabled: canWatch, retry: 1 });
-  const sources = [registrations, subscriptions, payouts, ...(canWatch ? [incidents] : [])];
+  const sources = [registrations, subscriptions, payouts, ...(canReadFinance ? [toCheck] : []), ...(canWatch ? [incidents] : [])];
   const count = (source, match) => (source.data || []).filter(match).length;
   const waiting = (payouts.data || []).filter((payout) => payout.statut === 'EN_ATTENTE');
   const lines = [
     { to: `${ROUTES.PARISH_INSCRIPTIONS}?vue=a-lire`, count: count(registrations, inView(REGISTRATION_VIEWS, 'a-lire')), one: 'inscription à lire', many: 'inscriptions à lire' },
     { to: `${ROUTES.PARISH_INSCRIPTIONS}?vue=a-ouvrir`, count: count(registrations, inView(REGISTRATION_VIEWS, 'a-ouvrir')), one: 'paroisse acceptée, accès à ouvrir', many: 'paroisses acceptées, accès à ouvrir' },
+    { to: ROUTES.PAYMENTS_TO_CHECK, count: count(toCheck, () => true), one: 'paiement en ligne à vérifier', many: 'paiements en ligne à vérifier' },
     { to: ROUTES.REVERSEMENTS, count: waiting.length, one: canExecutePayouts ? 'virement à faire' : 'virement en attente du comptable', many: canExecutePayouts ? 'virements à faire' : 'virements en attente du comptable', detail: formatCurrency(waiting.reduce((sum, payout) => sum + (payout.montant || 0), 0)) },
     { to: `${ROUTES.SUBSCRIPTIONS}?vue=RETARD`, count: count(subscriptions, inView(SUBSCRIPTION_VIEWS, 'RETARD')), one: 'abonnement en retard', many: 'abonnements en retard' },
     { to: `${ROUTES.SUBSCRIPTIONS}?vue=BIENTOT`, count: count(subscriptions, inView(SUBSCRIPTION_VIEWS, 'BIENTOT')), one: 'abonnement à renouveler bientôt', many: 'abonnements à renouveler bientôt' },

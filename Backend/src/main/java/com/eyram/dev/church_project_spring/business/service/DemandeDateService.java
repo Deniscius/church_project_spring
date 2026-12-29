@@ -14,8 +14,6 @@ public interface DemandeDateService {
 
     DemandeDateResponse getByPublicId(UUID publicId);
 
-    List<DemandeDateResponse> getAll();
-
     List<DemandeDateResponse> getByDemande(UUID demandePublicId);
 
     void deleteByPublicId(UUID publicId);

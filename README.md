@@ -19,7 +19,7 @@ Missanye permet aux fidèles de demander une messe en ligne, et aux paroisses de
 
 - L’administrateur indique le compte bancaire, le comptable de la paroisse demande le virement. La paroisse est prévenue par e-mail.
 - L’historique de la paroisse montre qui a fait quoi, et quand. Personne ne peut le modifier.
-- Un fidèle n’a pas de compte. Son code de suivi ou son téléphone suffit.
+- Un fidèle n’a pas de compte. Son code de suivi suffit ; perdu, il lui est renvoyé par e-mail.
 - Les espèces se reçoivent seulement à la paroisse : le secrétariat enregistre la demande et encaisse.
 - Une messe spéciale attend la réponse de la paroisse avant tout paiement. Les autres demandes sont acceptées d’office.
 - Par défaut, une demande se fait au moins 24 heures avant la messe. Impayée, elle est annulée 6 heures avant.
@@ -105,6 +105,7 @@ Les secrets se règlent sur l’hébergeur, jamais dans le dépôt. Sans service
 | Écrans, vocabulaire, parcours | [Référentiel d’interface](docs/ux/README.md) |
 | Paiement en ligne | [SasPay](docs/SASPAY.md), [tests](docs/SASPAY_TESTS.md) |
 | Trouver la cause d’une panne | [Suivi technique](docs/SUIVI_TECHNIQUE.md) |
+| Sauvegarder ou restaurer la base | [Sauvegarde et restauration](docs/operations/sauvegarde-et-restauration.md) |
 | Application Windows | [Présentation](Desktop/README.md), [par paroisse](docs/DESKTOP_PAROISSE.md), [sans Internet](docs/DESKTOP_HORS_CONNEXION.md), [comparaison avec le site](docs/DESKTOP_PARITE_WEB.md) |
 | Organisation du serveur | [Modules](docs/SPRING_MODULITH.md), [montée en charge](docs/SCALING.md) |
 

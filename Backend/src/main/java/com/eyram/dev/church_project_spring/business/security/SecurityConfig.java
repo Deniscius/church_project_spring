@@ -147,7 +147,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/type-paiement", "/type-paiement/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/plans-saas/public").permitAll()
                         .requestMatchers(HttpMethod.POST, "/demandes/suivi/par-telephone").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/demandes/suivi/par-telephone/verifier").permitAll()
 
                         // Utilisateurs
                         .requestMatchers("/admin/users", "/admin/users/**")

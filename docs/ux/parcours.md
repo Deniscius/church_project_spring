@@ -17,7 +17,7 @@ Ce fichier décrit l'intention de chaque parcours. En cas de différence, le cod
 - Avant de confirmer, la personne relit sur le même écran : intention, paroisse, date, heure, montant.
 - Validation dans `utils/publicDemandeValidation.js`, alignée sur le backend. Délai minimum selon le type (24 h par défaut), fuseau Africa/Lome.
 
-**Suivre** (`/suivi`) : par code **ou** par téléphone. Beaucoup auront perdu le code : le téléphone n'est pas un second choix. Le résultat répond d'abord à « Où en est ma demande ? » et « Que dois-je faire ? », puis donne le détail.
+**Suivre** (`/suivi`) : par code. Beaucoup l'auront perdu : avec le téléphone de la demande, le code repart à l'adresse e-mail donnée ce jour-là, sinon le secrétariat le redonne. L'écran n'affiche jamais les codes et ne dit pas si un numéro est connu : une intention est intime, et un numéro de téléphone n'est pas un secret. Le résultat répond d'abord à « Où en est ma demande ? » et « Que dois-je faire ? », puis donne le détail.
 
 **Payer** (`/paiement`) : après une demande, l'écran montre le code et ouvre SasPay tout seul, une seule fois (`goToPayment(…, { open: true })`). Il ne redemande rien, sauf si l'ouverture échoue ou si la personne revient. TMoney, Flooz ou carte, sur la page SasPay. Les espèces ne sont pas proposées en ligne. L'écran de retour peut arriver avant la confirmation : c'est le moment le plus anxiogène, le soigner.
 

@@ -554,10 +554,15 @@ class ApplicationStartupSmokeTest {
         );
 
         assertThat(phoneLookup.getStatusCode().is2xxSuccessful()).isTrue();
-        JsonNode phoneLookupBody = objectMapper.readTree(phoneLookup.getBody());
-        assertThat(phoneLookupBody.path("codes").toString()).contains(trackingCode);
-        assertThat(phoneLookupBody.path("count").asInt()).isEqualTo(1);
+        // Le code part par e-mail : rien à l'écran, ni même si ce numéro est connu.
+        ResponseEntity<String> unknownPhone = restTemplate.postForEntity(
+                "/demandes/suivi/par-telephone",
+                new HttpEntity<>(Map.of("telephone", "+22899999999"), headers),
+                String.class
+        );
+        assertThat(unknownPhone.getBody()).isEqualTo(phoneLookup.getBody());
         assertThat(phoneLookup.getBody())
+                .doesNotContain(trackingCode)
                 .doesNotContain("+22890123456")
                 .doesNotContain("fidele-ci@example.test")
                 .doesNotContain("Action de grâce")

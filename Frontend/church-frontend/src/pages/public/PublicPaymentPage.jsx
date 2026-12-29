@@ -208,7 +208,7 @@ export default function PublicPaymentPage() {
           <LoadState loading={!loadError} message={loadError} onRetry={load} />
         ) : (
           <>
-            <p>Retrouvez d’abord votre demande avec votre téléphone ou votre code.</p>
+            <p>Retrouvez d’abord votre demande avec votre code de suivi.</p>
             <Link className="btn btn-primary btn-wide" to="/suivi">Retrouver ma demande</Link>
           </>
         )}

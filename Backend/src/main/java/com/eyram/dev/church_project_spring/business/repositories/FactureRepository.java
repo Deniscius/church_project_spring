@@ -29,17 +29,6 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
 
     List<Facture> findAllByStatusDelFalse();
 
-    @Query("""
-            SELECT DISTINCT f FROM Facture f
-            JOIN FETCH f.demande d
-            LEFT JOIN FETCH d.typePaiement
-            LEFT JOIN FETCH d.typeDemande
-            LEFT JOIN FETCH d.forfaitTarif
-            LEFT JOIN FETCH d.paroisse
-            WHERE f.statusDel = false
-            """)
-    List<Facture> findAllActiveWithDemande();
-
     List<Facture> findByDemande_PublicIdInAndStatusDelFalse(Collection<UUID> demandePublicIds);
 
     @Query("""
@@ -55,4 +44,15 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
             ORDER BY f.createdAt DESC
             """)
     List<Facture> findByParoissePublicIdWithDemande(@Param("paroissePublicId") UUID paroissePublicId);
+
+    @Query("""
+            SELECT f FROM Facture f
+            JOIN FETCH f.demande d
+            LEFT JOIN FETCH d.typePaiement
+            LEFT JOIN FETCH d.typeDemande
+            LEFT JOIN FETCH d.forfaitTarif
+            LEFT JOIN FETCH d.paroisse
+            WHERE f.publicId IN :publicIds
+            """)
+    List<Facture> findWithDemandeByPublicIdIn(@Param("publicIds") Collection<UUID> publicIds);
 }

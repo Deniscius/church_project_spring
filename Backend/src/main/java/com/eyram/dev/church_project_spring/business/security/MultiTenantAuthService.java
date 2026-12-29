@@ -35,6 +35,7 @@ public class MultiTenantAuthService {
             "Le compte doit être associé à une seule paroisse active. Contactez un administrateur.";
 
     private final AuthenticationStampService stamps;
+    private final LoginAttempts attempts;
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
     private final UserRepository userRepository;
@@ -49,6 +50,7 @@ public class MultiTenantAuthService {
         String username = request.username().strip().toLowerCase(Locale.ROOT);
         log.info("Authentication attempt for user: {}", maskIdentifier(username));
 
+        attempts.begin(username);
         try {
             stamps.invalidate(request.username());
             Authentication authentication = authenticationManager.authenticate(
@@ -69,6 +71,7 @@ public class MultiTenantAuthService {
             MultiTenantLoginResponse.ParoisseAccessDto selectedParoisse =
                     paroissesDtos.isEmpty() ? null : paroissesDtos.get(0);
 
+            attempts.clear(username);
             String token = jwtUtils.generateToken(principal);
 
             return MultiTenantLoginResponse.builder()

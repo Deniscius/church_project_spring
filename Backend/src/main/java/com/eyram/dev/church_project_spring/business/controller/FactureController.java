@@ -25,14 +25,19 @@ public class FactureController {
         return factureService.create(request);
     }
 
-    @GetMapping
-    public List<FactureResponse> getAll() {
-        return factureService.getAll();
-    }
-
     @GetMapping("/paroisse/{paroissePublicId}")
     public List<FactureResponse> getByParoisse(@PathVariable UUID paroissePublicId) {
         return factureService.getByParoisse(paroissePublicId);
+    }
+
+    @GetMapping("/paroisse/{paroissePublicId}/liste")
+    public com.eyram.dev.church_project_spring.business.DTO.response.FacturePageResponse getPage(
+            @PathVariable UUID paroissePublicId,
+            @RequestParam(required = false) Boolean payees,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return factureService.getPage(paroissePublicId, payees, q, page, size);
     }
 
     @GetMapping("/code-suivie/{codeSuivie}")

@@ -18,6 +18,7 @@ const queries = {
   registrations: list('inscriptions', inscriptionService.list),
   subscriptions: list('abonnements', comptabiliteService.listAbonnements),
   payouts: list('virements', comptabiliteService.listReversements),
+  paymentsToCheck: list('paiements-a-verifier', comptabiliteService.listPaiementsAVerifier),
   offers: list('formules-proposees', planSaasService.listPublic),
   plans: list('formules', planSaasService.listAll),
   users: list('utilisateurs', userService.getAll),
@@ -30,6 +31,8 @@ export const useDeaneries = (enabled) => useQuery(queries.deaneries(enabled));
 export const useRegistrations = (enabled) => useQuery(queries.registrations(enabled));
 export const useSubscriptions = (enabled) => useQuery(queries.subscriptions(enabled));
 export const usePayouts = (enabled) => useQuery(queries.payouts(enabled));
+/** Paiements en ligne que SasPay n’a pas confirmés comme prévu. */
+export const usePaymentsToCheck = (enabled) => useQuery(queries.paymentsToCheck(enabled));
 /** Formules que l’on peut proposer aujourd’hui à une paroisse. */
 export const useSubscriptionOffers = (enabled) => useQuery(queries.offers(enabled));
 /** Toutes les formules, y compris celles qui ne sont plus proposées. */

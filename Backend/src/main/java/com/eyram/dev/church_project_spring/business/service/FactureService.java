@@ -14,13 +14,12 @@ public interface FactureService {
 
     FactureResponse getByCodeSuivie(String codeSuivie);
 
-    List<FactureResponse> getAll();
-
     List<FactureResponse> getByParoisse(UUID paroissePublicId);
 
     FactureResponse update(UUID publicId, FactureRequest request);
 
     void delete(UUID publicId);
 
-
+    com.eyram.dev.church_project_spring.business.DTO.response.FacturePageResponse getPage(
+            UUID paroissePublicId, Boolean payees, String recherche, int page, int size);
 }

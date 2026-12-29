@@ -117,7 +117,7 @@ export default function TrackingResultPage() {
         {code ? (
           <LoadState loading={state.loading} message={state.error} onRetry={retry} />
         ) : (
-          <p>Cherchez-la d’abord avec votre téléphone ou votre code.</p>
+          <p>Cherchez-la d’abord avec votre code de suivi.</p>
         )}
         {state.loading ? null : <Link className="text-button" to="/suivi">Chercher une demande</Link>}
       </div>

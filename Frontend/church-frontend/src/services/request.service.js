@@ -9,8 +9,6 @@ function parishQuery(paroissePublicId, { page = 0, size = 20, includeDeleted = f
 }
 
 export const requestService = {
-  getAll: (options = {}) => apiClient('/demandes', {}, { auth: true, ...options }),
-
   /**
    * Audit plateforme (COMPTABLE / SUPER_ADMIN) : toutes les paroisses, paginé.
    * includeDeleted=true par défaut côté API.
@@ -89,8 +87,8 @@ export const requestService = {
     }
   },
 
-  /** Public : téléphone (E.164) → codes de suivi associés, sans données personnelles. */
-  lookupByPhone: (telephone) =>
+  /** Public : envoie les codes de suivi à l’adresse e-mail donnée avec les demandes de ce téléphone. */
+  sendCodesByPhone: (telephone) =>
     apiClient(
       '/demandes/suivi/par-telephone',
       { method: 'POST', body: JSON.stringify({ telephone }) },

@@ -147,15 +147,6 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
     }
 
     @Override
-    public List<DetailsPaiementResponse> getAll() {
-        // tenantFilter Hibernate restreint déjà le périmètre paroisse.
-        return detailsPaiementRepository.findAllActiveWithAssociations()
-                .stream()
-                .map(detailsPaiementMapper::modelToDto)
-                .toList();
-    }
-
-    @Override
     public DetailsPaiementResponse update(UUID publicId, DetailsPaiementRequest request) {
 
         DetailsPaiement detailsPaiement = detailsPaiementRepository.findByPublicIdAndStatusDelFalse(publicId)

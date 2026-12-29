@@ -92,11 +92,12 @@ class SasPaySettlementIntegrationTest {
         jdbc.queryForObject(
             """
             INSERT INTO type_demande(public_id,paroisse_id,type_principal,libelle)
-            VALUES (?,?,'EUCHARISTIE','Fictif') RETURNING id
+            VALUES (?,?,'EUCHARISTIE',?) RETURNING id
             """,
             Long.class,
             UUID.randomUUID(),
-            parish);
+            parish,
+            "Fictif " + UUID.randomUUID());
     long price =
         jdbc.queryForObject(
             """
@@ -284,6 +285,52 @@ VALUES (?,?,'MENSUEL',2500,1,'EN_ATTENTE',?)
                 String.class,
                 session.target()))
         .isEqualTo("EN_ATTENTE");
+  }
+
+  @Test
+  void anUnexpectedAmountIsShownToThePlatformUntilItIsSettled() {
+    var session = demand();
+    service.confirm(session, payment(UUID.randomUUID()).put("net_amount", "2499.00"));
+    entities.flush();
+    var shown = service.toCheck().stream().filter(p -> p.id().equals(session.id())).findFirst().orElseThrow();
+    assertThat(shown.montantAttendu()).isEqualTo(2500);
+    assertThat(shown.montantRecu()).isEqualByComparingTo("2499");
+    assertThat(shown.nom()).isEqualTo("Test Fictif");
+    assertThat(store.get(session.id(), false).error()).contains("Ne payez pas une deuxième fois");
+
+    assertThat(service.close(session.id())).noneMatch(p -> p.id().equals(session.id()));
+    entities.flush();
+    assertThat(store.get(session.id(), false).state()).isEqualTo("FAILED");
+    assertThat(jdbc.queryForObject("SELECT statut_paiement FROM facture WHERE public_id=?", String.class, session.target()))
+        .isEqualTo("ECHOUE");
+    assertThatThrownBy(() -> service.close(session.id())).hasMessageContaining("n'est plus à vérifier");
+    assertThat(credits()).isZero();
+  }
+
+  @Test
+  void aSettledPaymentCannotBeClosed() {
+    var session = demand();
+    service.confirm(session, payment(UUID.randomUUID()));
+    assertThatThrownBy(() -> service.close(session.id())).hasMessageContaining("n'est plus à vérifier");
+    assertThat(credits()).isEqualTo(1);
+  }
+
+  @Autowired com.eyram.dev.church_project_spring.business.repositories.FactureListeRepository invoiceList;
+
+  @Test
+  void invoicesAreFilteredAndTotalledByTheDatabase() {
+    var paid = demand();
+    demand();
+    service.confirm(paid, payment(UUID.randomUUID()));
+    entities.flush();
+    assertThat(invoiceList.find(parish, null, "", 0, 1).totalElements()).isEqualTo(2);
+    assertThat(invoiceList.find(parish, null, "", 0, 1).content()).hasSize(1);
+    assertThat(invoiceList.find(parish, true, null, 0, 20).content()).containsExactly(paid.target());
+    assertThat(invoiceList.find(parish, false, "fictif test", 0, 20).totalElements()).isEqualTo(1);
+    assertThat(invoiceList.find(parish, null, "introuvable", 0, 20).content()).isEmpty();
+    var totals = invoiceList.totaux(parish);
+    assertThat(totals.revientParoisse()).isEqualTo(2400);
+    assertThat(totals.resteAPayer()).isEqualTo(2400);
   }
 
   @Test

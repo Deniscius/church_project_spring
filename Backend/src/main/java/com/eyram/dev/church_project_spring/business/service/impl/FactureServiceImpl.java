@@ -3,7 +3,10 @@ package com.eyram.dev.church_project_spring.business.service.impl;
 import com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.FactureRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.FacturePageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.FactureResponse;
+import com.eyram.dev.church_project_spring.business.repositories.FactureListeRepository;
+import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.PaiementReglementResponse;
 import com.eyram.dev.church_project_spring.business.entities.Demande;
 import com.eyram.dev.church_project_spring.business.entities.DetailsPaiement;
@@ -34,6 +37,7 @@ import java.util.stream.Collectors;
 public class FactureServiceImpl implements FactureService {
 
     private final FactureRepository factureRepository;
+    private final FactureListeRepository factureListeRepository;
     private final DemandeRepository demandeRepository;
     private final ParoisseRepository paroisseRepository;
     private final DetailsPaiementRepository detailsPaiementRepository;
@@ -82,12 +86,6 @@ public class FactureServiceImpl implements FactureService {
     }
 
     @Override
-    public List<FactureResponse> getAll() {
-        // tenantFilter Hibernate restreint déjà le périmètre paroisse.
-        return withReglements(factureRepository.findAllActiveWithDemande());
-    }
-
-    @Override
     public List<FactureResponse> getByParoisse(UUID paroissePublicId) {
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
@@ -95,7 +93,23 @@ public class FactureServiceImpl implements FactureService {
         return withReglements(factureRepository.findByParoissePublicIdWithDemande(paroissePublicId));
     }
 
-
+    @Override
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public FacturePageResponse getPage(UUID paroissePublicId, Boolean payees, String recherche, int page, int size) {
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
+        tenantAccessService.checkParoisseAccess(paroisse);
+        PageResponse<UUID> ids = factureListeRepository.find(paroisse.getId(), payees, recherche,
+                Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        Map<UUID, FactureResponse> byId = ids.content().isEmpty() ? Map.of()
+                : withReglements(factureRepository.findWithDemandeByPublicIdIn(ids.content())).stream()
+                        .collect(Collectors.toMap(FactureResponse::publicId, facture -> facture));
+        FactureListeRepository.Totaux totaux = factureListeRepository.totaux(paroisse.getId());
+        return new FacturePageResponse(
+                PageResponse.of(ids.content().stream().map(byId::get).filter(java.util.Objects::nonNull).toList(),
+                        ids.page(), ids.size(), ids.totalElements()),
+                totaux.revientParoisse(), totaux.resteAPayer());
+    }
 
     @Override
     public FactureResponse update(UUID publicId, FactureRequest request) {

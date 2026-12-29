@@ -18,17 +18,6 @@ public interface DetailsPaiementRepository extends JpaRepository<DetailsPaiement
 
     List<DetailsPaiement> findAllByStatusDelFalse();
 
-    @Query("""
-            SELECT DISTINCT dp FROM DetailsPaiement dp
-            JOIN FETCH dp.facture f
-            JOIN FETCH dp.typePaiement
-            LEFT JOIN FETCH f.demande d
-            LEFT JOIN FETCH d.typePaiement
-            LEFT JOIN FETCH d.paroisse
-            WHERE dp.statusDel = false
-            """)
-    List<DetailsPaiement> findAllActiveWithAssociations();
-
     Optional<DetailsPaiement> findByFacturePublicId(UUID facturePublicId);
 
     Optional<DetailsPaiement> findByFacturePublicIdAndStatusDelFalse(UUID facturePublicId);

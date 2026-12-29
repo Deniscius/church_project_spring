@@ -299,31 +299,36 @@ public class SasPayPaymentService {
             confirm(checkout, verified);
         } else if (Set.of("EXPIRED", "CANCELLED").contains(state)
                 || "FAILED".equals(status.path("transaction_status").asText())) {
-            transactions.executeWithoutResult(
-                    t -> {
-                        if ("DEMANDE".equals(checkout.purpose())) lockInvoice(checkout.target());
-                        var locked = store.get(checkout.id(), true);
-                        if ("SUCCESS".equals(locked.state())) return;
-                        store.state(locked.id(), "FAILED");
-                        if ("DEMANDE".equals(locked.purpose())) {
-                            var invoice =
-                                    invoices.findByPublicIdForUpdate(locked.target()).orElseThrow();
-                            var detail =
-                                    payments.findByFacturePublicIdAndStatusDelFalse(
-                                                    invoice.getPublicId())
-                                            .orElse(null);
-                            if (detail != null
-                                    && locked.reference().equals(detail.getIdTransaction())
-                                    && detail.getStatutPaiement() != StatutPaiementEnum.PAYE) {
-                                detail.setStatutPaiement(StatutPaiementEnum.ECHOUE);
-                                payments.save(detail);
-                        auditService.record("ONLINE_PAYMENT_FAILED", "PAYMENT", detail.getPublicId(),
-                                invoice.getDemande().getParoisse().getPublicId(), "montant=" + invoice.getMontant() + "; provider=SASPAY");
-                                sync(invoice, StatutPaiementEnum.ECHOUE, null);
-                            }
-                        }
-                    });
+            fail(checkout);
         }
+    }
+
+    /** Rend un nouvel essai possible, sans jamais toucher à un paiement déjà confirmé. */
+    private void fail(SasPayCheckoutStore.Checkout checkout) {
+        transactions.executeWithoutResult(
+                t -> {
+                    if ("DEMANDE".equals(checkout.purpose())) lockInvoice(checkout.target());
+                    var locked = store.get(checkout.id(), true);
+                    if ("SUCCESS".equals(locked.state())) return;
+                    store.state(locked.id(), "FAILED");
+                    if ("DEMANDE".equals(locked.purpose())) {
+                        var invoice =
+                                invoices.findByPublicIdForUpdate(locked.target()).orElseThrow();
+                        var detail =
+                                payments.findByFacturePublicIdAndStatusDelFalse(
+                                                invoice.getPublicId())
+                                        .orElse(null);
+                        if (detail != null
+                                && locked.reference().equals(detail.getIdTransaction())
+                                && detail.getStatutPaiement() != StatutPaiementEnum.PAYE) {
+                            detail.setStatutPaiement(StatutPaiementEnum.ECHOUE);
+                            payments.save(detail);
+                    auditService.record("ONLINE_PAYMENT_FAILED", "PAYMENT", detail.getPublicId(),
+                            invoice.getDemande().getParoisse().getPublicId(), "montant=" + invoice.getMontant() + "; provider=SASPAY");
+                            sync(invoice, StatutPaiementEnum.ECHOUE, null);
+                        }
+                    }
+                });
     }
 
     public void confirm(SasPayCheckoutStore.Checkout expected, JsonNode payment) {
@@ -341,7 +346,7 @@ public class SasPayPaymentService {
                 || net.compareTo(amount) != 0
                 || charged.compareTo(amount.add(providerFee)) != 0
                 || !"ADD_ON".equals(payment.path("fee_charge_mode").asText())) {
-            transactions.executeWithoutResult(t -> store.state(expected.id(), "REVIEW"));
+            review(expected, id, charged, net, providerFee);
             return;
         }
         transactions.executeWithoutResult(
@@ -370,7 +375,7 @@ public class SasPayPaymentService {
                                 || invoice.getMontant() != locked.amount() - locked.platformFee()
                                 || invoice.getStatutPaiement() == StatutPaiementEnum.PAYE
                                 || d.getTypePaiement().getMode() == ModePaiement.ESPECES) {
-                            store.state(locked.id(), "REVIEW");
+                            review(locked, id, charged, net, providerFee);
                             return;
                         }
                         detail.setProviderCharged(charged);
@@ -400,13 +405,45 @@ public class SasPayPaymentService {
                                         .orElseThrow();
                         if (subscription.getMontant() != locked.amount()
                                 || !locked.reference().equals(subscription.getIdTransaction())) {
-                            store.state(locked.id(), "REVIEW");
+                            review(locked, id, charged, net, providerFee);
                             return;
                         }
                         billing.activateFromProviderTransaction(locked.reference());
                     }
                     store.paid(locked.id(), id, charged, net, providerFee);
                 });
+    }
+
+    private void review(SasPayCheckoutStore.Checkout checkout, String transaction, BigDecimal charged,
+            BigDecimal net, BigDecimal providerFee) {
+        transactions.executeWithoutResult(t -> store.review(checkout.id(), transaction, charged, net, providerFee));
+        // Devient aussi un incident dans le suivi technique.
+        log.error("Paiement en ligne à vérifier dans la comptabilité de la plateforme");
+    }
+
+    /** Paiements que personne ne verrait autrement : accès réservé par le contrôleur. */
+    public List<PaymentToCheckResponse> toCheck() {
+        return store.toCheck();
+    }
+
+    /** Interroge de nouveau SasPay. Le paiement est confirmé s'il est désormais conforme. */
+    public List<PaymentToCheckResponse> recheck(UUID id) {
+        var checkout = store.get(id, false);
+        if (checkout.remoteId() == null)
+            throw new BusinessRuleException("SasPay n'a jamais donné de référence. Cherchez ce paiement dans votre compte SasPay.");
+        if (!"SUCCESS".equals(checkout.state())) refresh(checkout);
+        return store.toCheck();
+    }
+
+    /** Affaire réglée chez SasPay (rien débité, ou somme rendue) : la personne peut payer de nouveau. */
+    public List<PaymentToCheckResponse> close(UUID id) {
+        var checkout = store.get(id, false);
+        if (!Set.of("REVIEW", "UNCERTAIN").contains(checkout.state()))
+            throw new BusinessRuleException("Ce paiement n'est plus à vérifier.");
+        fail(checkout);
+        auditService.record("ONLINE_PAYMENT_REVIEW_CLOSED", "PAYMENT", checkout.id(), null,
+                "montant=" + checkout.amount() + "; provider=SASPAY");
+        return store.toCheck();
     }
 
     private Facture lockInvoice(UUID id) {

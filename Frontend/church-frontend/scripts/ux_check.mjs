@@ -94,6 +94,7 @@ function platformMock(path) {
   if (path.includes('/administrative-audit')) return { content: [{ publicId: 'a1', action: 'DEMAND_VALIDATION_UPDATED', outcome: 'SUCCESS', actorName: 'Akouvi Lawson', actorUsername: 'akouvi.lawson', targetType: 'DEMANDE', occurredAt: '2030-01-05T10:12:00' }, { publicId: 'a2', action: 'DB_UPDATE_PAROISSE', outcome: 'DENIED', actorName: 'Opération SQL', actorUsername: 'SYSTEM', targetType: 'PAROISSE', occurredAt: '2030-01-05T09:00:00' }], totalElements: 60, totalPages: 3, number: 0, size: 25 };
   if (path.includes('/plans-saas')) return formules;
   if (path.includes('/abonnements')) return [abonnement('p1', { finAt: '2030-12-01T00:00:00', joursRestants: 320, activatedAt: '2029-12-01T10:00:00', activationSource: 'MANUEL', activatedByNom: 'Équipe Missanye' }), abonnement('p2', { statut: 'EN_ATTENTE', paroisseActive: false }), abonnement('p3', { statut: 'EXPIRE', paroisseActive: false, finAt: '2030-01-01T00:00:00', joursRestants: -12 })];
+  if (path.includes('/paiements-a-verifier')) return [{ id: 'x1', subscription: false, paroisse: parish.nom, codeSuivie: 'MS-SP-AB12CD34EF', nom: 'Afi Akossiwa', telephone: '+22890112233', montantAttendu: 2150, montantRecu: 2000, referenceSaspay: '7d1f0c52-3b8e-4a57-9c11-0f5b2f7f6a10', date: '2030-01-05T10:00:00' }];
   if (path.includes('/reversements')) return [['EN_ATTENTE', 50000], ['PAYE', 125000]].map(([statut, montant], i) => ({ publicId: `v${i}`, paroissePublicId: 'p1', paroisseNom: parish.nom, montant, statut, titulaireCompte: 'Paroisse Saint-Pierre', nomBanque: 'Orabank Togo', ibanOrRib: 'TG53TG0090604310346500400070', createdAt: '2030-01-05T10:00:00', traiteAt: i ? '2030-01-06T10:00:00' : null, referenceVirement: i ? 'VIR-2030-11' : null }));
   if (path.includes('/inscriptions-paroisse')) return [dossier, { ...dossier, publicId: 'i2', nomParoisse: 'Paroisse Sainte-Rita', statut: 'APPROUVEE', paroissePublicId: 'p2', paroisseActive: false }];
   if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1, description: 'Centre-ville et bord de mer' }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
@@ -142,9 +143,9 @@ function mock(path, authed, platform) {
   if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
   if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00', demandeParNom: 'Kodjo Mensah' }];
   if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, encaissements: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] };
-  if (/\/facture\/(paroisse\/)?[^/]+$/.test(path)) {
+  if (/\/facture\/(paroisse\/[^/]+\/liste|[^/]+$)/.test(path)) {
     const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
-    return path.includes('/paroisse/') ? [facture] : facture;
+    return path.includes('/liste') ? { factures: { content: [facture], page: 0, size: 20, totalElements: 1, totalPages: 1 }, revientParoisse: 1850, resteAPayer: 0 } : facture;
   }
   if (path.includes('/liturgie')) return {
     roles: [{ code: 'CELEBRANT', label: 'Célébrant principal' }, { code: 'FIRST_READING', label: 'Première lecture' }, { code: 'CHOIR', label: 'Chorale' }],
@@ -194,6 +195,7 @@ const SCREENS = [
   ['confirmation', '/demande/confirmation'],
   ['horaires', '/horaires'],
   ['suivi', '/suivi'],
+  ['suivi-envoye', '/suivi', false, null, async (page) => { await page.locator('#track-phone-national').fill('90112233'); await page.getByRole('button', { name: 'Recevoir mes codes' }).click(); }],
   ['suivi-resultat', '/suivi/resultat'],
   ['paiement', '/paiement'],
   ['paiement-retour', '/paiement?status=pending'],
@@ -256,6 +258,8 @@ const SCREENS = [
   ['plateforme-abonnements', '/admin/abonnements', true],
   ['plateforme-virements', '/admin/reversements', true],
   ['plateforme-virement', '/admin/reversements', true, null, (page) => page.locator('button.row-link').first().click()],
+  ['plateforme-a-verifier', '/admin/paiements-a-verifier', true],
+  ['plateforme-a-verifier-fiche', '/admin/paiements-a-verifier', true, null, (page) => page.locator('button.row-link').first().click()],
   ['plateforme-gains', '/admin/gains', true],
   ['plateforme-demandes', '/admin/demandes-plateforme', true],
   ['plateforme-journal', '/admin/journal-administratif', true, null, (page) => page.getByText('Filtrer ou télécharger').click()],

@@ -61,6 +61,7 @@ export const ROUTES = {
   /** Part de la plateforme sur les demandes payées en ligne. */
   EARNINGS: '/admin/gains',
   REVERSEMENTS: '/admin/reversements',
+  PAYMENTS_TO_CHECK: '/admin/paiements-a-verifier',
   CATALOGUE_MODELE: '/admin/catalogue-modele',
   /** Audit global des demandes (toutes paroisses, y compris archivées). */
   PLATFORM_DEMANDES: '/admin/demandes-plateforme',

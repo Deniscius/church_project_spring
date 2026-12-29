@@ -1,5 +1,6 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
+import com.eyram.dev.church_project_spring.business.security.ClientAddress;
 import com.eyram.dev.church_project_spring.business.security.MultiTenantAuthService;
 import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
 import com.eyram.dev.church_project_spring.business.security.dto.LoginRequest;
@@ -34,6 +35,7 @@ public class MultiTenantAuthController {
     private final MultiTenantAuthService multiTenantAuthService;
     private final PasswordResetService passwordResetService;
     private final AuthCookieService authCookieService;
+    private final ClientAddress clientAddress;
 
     @PostMapping("/login-multi-tenant")
     public ResponseEntity<MultiTenantLoginResponse> loginMultiTenant(
@@ -69,19 +71,11 @@ public class MultiTenantAuthController {
             @Valid @RequestBody ForgotPasswordRequest body,
             HttpServletRequest httpRequest
     ) {
-        return ResponseEntity.ok(passwordResetService.requestReset(body, clientIp(httpRequest)));
+        return ResponseEntity.ok(passwordResetService.requestReset(body, clientAddress.of(httpRequest)));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest body) {
         return ResponseEntity.ok(passwordResetService.resetPassword(body));
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

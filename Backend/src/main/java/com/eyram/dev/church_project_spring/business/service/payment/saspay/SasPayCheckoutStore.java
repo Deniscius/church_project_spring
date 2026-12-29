@@ -2,6 +2,7 @@ package com.eyram.dev.church_project_spring.business.service.payment.saspay;
 
 import com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope;
 
+import com.eyram.dev.church_project_spring.business.DTO.response.PaymentToCheckResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
@@ -142,6 +143,46 @@ public class SasPayCheckoutStore {
                 "UPDATE saspay_checkout SET state=?,checked_at=CURRENT_TIMESTAMP WHERE id=?",
                 state,
                 id);
+    }
+
+    /** Message lu par la personne qui paie, tant que la vérification n'est pas terminée. */
+    static final String UNDER_REVIEW =
+            "Votre paiement est en cours de vérification. Ne payez pas une deuxième fois.";
+
+    /** Montants inattendus : rien n'est crédité, et la plateforme doit regarder. */
+    public void review(UUID id, String transaction, BigDecimal charged, BigDecimal net, BigDecimal fee) {
+        jdbc.update(
+                "UPDATE saspay_checkout SET state='REVIEW',transaction_id=?,charged=?,net_amount=?,provider_fee=?,"
+                    + "error_message=?,checked_at=CURRENT_TIMESTAMP WHERE id=? AND state<>'SUCCESS'",
+                UUID.fromString(transaction),
+                charged,
+                net,
+                fee,
+                UNDER_REVIEW,
+                id);
+    }
+
+    /** Paiements à vérifier, et sessions restées sans réponse claire de SasPay depuis un quart d'heure. */
+    public List<PaymentToCheckResponse> toCheck() {
+        return jdbc.query(
+                """
+                SELECT c.id,c.purpose='ABONNEMENT' AS subscription,o.nom AS parish,d.code_suivie,
+                  NULLIF(TRIM(CONCAT_WS(' ',d.prenom_fidele,d.nom_fidele)),'') AS person,d.tel_fidele,
+                  c.amount,c.net_amount,COALESCE(c.transaction_id,c.remote_id) AS reference,c.created_at
+                FROM saspay_checkout c
+                  LEFT JOIN facture f ON c.purpose='DEMANDE' AND f.public_id=c.target_id
+                  LEFT JOIN demande d ON d.id=f.demande_id
+                  LEFT JOIN paroisse_abonnement a ON c.purpose='ABONNEMENT' AND a.public_id=c.target_id
+                  LEFT JOIN paroisse o ON o.id=COALESCE(d.paroisse_id,a.paroisse_id)
+                WHERE c.state='REVIEW'
+                  OR (c.state='UNCERTAIN' AND c.created_at<CURRENT_TIMESTAMP-INTERVAL '15 minutes')
+                ORDER BY c.created_at
+                """,
+                (r, n) -> new PaymentToCheckResponse(
+                        r.getObject("id", UUID.class), r.getBoolean("subscription"), r.getString("parish"),
+                        r.getString("code_suivie"), r.getString("person"), r.getString("tel_fidele"),
+                        r.getInt("amount"), r.getBigDecimal("net_amount"), r.getString("reference"),
+                        r.getTimestamp("created_at").toLocalDateTime()));
     }
 
     public void paid(

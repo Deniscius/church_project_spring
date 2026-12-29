@@ -28,7 +28,7 @@ trois à neuf secondes ; un secrétariat travaille pour dix fidèles. La base di
 
 Le processeur est la limite, pas la mémoire (475 Mo) ni la base. Une connexion coûte 120 ms de processeur, donc
 plus d'une seconde sur cette offre : c'est le prix du chiffrement du mot de passe, à ne pas affaiblir.
-Au-delà d'une cinquantaine de fidèles simultanés, passer à une offre avec plus de processeur.
+Au-delà d'une cinquantaine de fidèles simultanés, l'attente augmente, mais les demandes passent.
 
 - Pages publiques gardées 30 s en mémoire (`PublicCatalogueCache`), vidées à chaque modification du personnel.
 - Limites par adresse IP pensées pour les réseaux mobiles, où beaucoup d'abonnés partagent la même adresse.

@@ -58,6 +58,46 @@ jobs:
           APP_ADMIN_SEED_ENABLED: "false"
         run: ./mvnw -B -DskipITs test
 
+  image:
+    name: Image livrée à Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: church_project_image
+          POSTGRES_USER: church_ci
+          POSTGRES_PASSWORD: church_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U church_ci -d church_project_image"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: Backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Construire l'image
+        run: docker build -t missanye-api:ci .
+      - name: Préparer la base de test
+        run: >-
+          ./mvnw -B -q
+          -Dflyway.url=jdbc:postgresql://localhost:5432/church_project_image
+          -Dflyway.user=church_ci
+          -Dflyway.password=church_ci_password
+          flyway:migrate
+      - name: Démarrer avec 512 Mo et lire les pages publiques
+        run: scripts/verifier_image.sh missanye-api:ci localhost church_project_image church_ci church_ci_password
+
   frontend:
     name: Frontend (Vite)
     runs-on: ubuntu-latest

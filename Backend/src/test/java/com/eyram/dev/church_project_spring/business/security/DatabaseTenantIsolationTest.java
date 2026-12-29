@@ -114,10 +114,21 @@ class DatabaseTenantIsolationTest {
         try {
             scoped(first,false,()->{
                 audit.record("USER_UPDATED","USER",UUID.randomUUID(),null,"role change");
-                assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event",Long.class)).isEqualTo(1L);
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event WHERE actor_public_id=?",
+                        Long.class,principal.getPublicId())).isEqualTo(1L);
                 return null;
             });
         } finally { SecurityContextHolder.clearContext(); }
+    }
+    @Test void aParishReadsItsOwnHistoryAndNeverAnotherOne() {
+        var own=jdbc.queryForObject("SELECT public_id FROM paroisse WHERE id=?",UUID.class,first);
+        var other=jdbc.queryForObject("SELECT public_id FROM paroisse WHERE id=?",UUID.class,second);
+        for(UUID parish : java.util.List.of(own,other)) audit.record("PAYOUT_REQUESTED","PAYOUT",UUID.randomUUID(),parish,"montant=1");
+        audit.record("USER_UPDATED","USER",UUID.randomUUID(),null,"hors paroisse");
+        String visible="SELECT DISTINCT paroisse_public_id FROM administrative_audit_event";
+        assertThat(scoped(first,false,()->jdbc.queryForList(visible,UUID.class))).containsExactly(own);
+        assertThat(scoped(second,false,()->jdbc.queryForList(visible,UUID.class))).containsExactly(other);
+        assertThat(scoped(null,false,()->jdbc.queryForList(visible,UUID.class))).isEmpty();
     }
     @Test void compositeForeignKeysRejectCrossParishEvenForOwner() {
         var type=jdbc.queryForObject("INSERT INTO type_demande(public_id,paroisse_id,type_principal,libelle) VALUES(?,?,'EUCHARISTIE','RLS') RETURNING id",Long.class,UUID.randomUUID(),first);

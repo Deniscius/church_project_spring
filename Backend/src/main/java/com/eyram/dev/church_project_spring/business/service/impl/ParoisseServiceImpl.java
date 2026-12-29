@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service.impl;
 
+import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
+import com.eyram.dev.church_project_spring.business.service.accounting.ReversementMailNotifier;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseCoordonneesRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseRequest;
 import com.eyram.dev.church_project_spring.business.DTO.response.AnnuaireParoisseResponse;
@@ -46,6 +48,8 @@ public class ParoisseServiceImpl implements ParoisseService {
     private final TenantAccessService tenantAccessService;
     private final EmailAddressService emailAddressService;
     private final StoredFileService storedFileService;
+    private final AdministrativeAuditService auditService;
+    private final ReversementMailNotifier reversementMailNotifier;
 
     @Override
     public ParoisseResponse create(ParoisseRequest request) {
@@ -162,6 +166,7 @@ public class ParoisseServiceImpl implements ParoisseService {
             throw new AlreadyExistException("Une autre paroisse avec ce nom existe déjà dans ce doyenné");
         }
 
+        String previousAccount = paroisse.getIbanOrRib();
         paroisseMapper.updateEntityFromDto(normalizedRequest, paroisse);
         paroisse.setDoyenne(doyenne);
         String email = normalizedRequest.email();
@@ -171,6 +176,7 @@ public class ParoisseServiceImpl implements ParoisseService {
         }
 
         Paroisse updatedParoisse = paroisseRepository.save(paroisse);
+        reportBankAccountChange(updatedParoisse, previousAccount);
         return paroisseMapper.modelToDto(updatedParoisse);
     }
 
@@ -185,12 +191,25 @@ public class ParoisseServiceImpl implements ParoisseService {
                     "Pour changer l'adresse e-mail de la paroisse, confirmez la nouvelle avec le code que nous y envoyons."
             );
         }
+        String previousAccount = paroisse.getIbanOrRib();
         paroisse.setTelephone(blankToNull(request.telephone()));
         paroisse.setNomBanque(blankToNull(request.nomBanque()));
         paroisse.setTitulaireCompte(blankToNull(request.titulaireCompte()));
         paroisse.setIbanOrRib(requireValidRib(request.ibanOrRib(), request.nomBanque()));
 
-        return paroisseMapper.modelToDto(paroisseRepository.save(paroisse));
+        Paroisse updated = paroisseRepository.save(paroisse);
+        reportBankAccountChange(updated, previousAccount);
+        return paroisseMapper.modelToDto(updated);
+    }
+
+    /** Un changement de compte est inscrit au journal, sans le numéro, et signalé à la paroisse. */
+    private void reportBankAccountChange(Paroisse paroisse, String previousAccount) {
+        if (Objects.equals(blankToNull(previousAccount), blankToNull(paroisse.getIbanOrRib()))) {
+            return;
+        }
+        auditService.record(AdministrativeAuditService.PARISH_BANK_ACCOUNT_CHANGED, "PAROISSE",
+                paroisse.getPublicId(), paroisse.getPublicId(), "banque=" + paroisse.getNomBanque());
+        reversementMailNotifier.notifyCompteBancaireModifie(paroisse);
     }
 
     @Override

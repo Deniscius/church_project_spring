@@ -58,7 +58,7 @@ function PayoutDialog({ payout, canExecute, onClose, onDone }) {
               <div><dt>Titulaire</dt><dd>{payout.titulaireCompte || 'Non renseigné'}</dd></div>
               <div><dt>Banque</dt><dd>{payout.nomBanque || 'Non renseignée'}</dd></div>
               <div><dt>RIB</dt><dd>{payout.ibanOrRib ? <>{payout.ibanOrRib.replace(/(.{4})(?=.)/g, '$1 ')}{editable ? <div><Copy value={payout.ibanOrRib} /></div> : null}</> : 'Non renseigné'}</dd></div>
-              <div><dt>Demandé</dt><dd>{formatJour(payout.createdAt)}</dd></div>
+              <div><dt>Demandé</dt><dd>{formatJour(payout.createdAt)}{payout.demandeParNom ? ` par ${payout.demandeParNom}` : ''}</dd></div>
               {payout.motif ? <div><dt>{payout.statut === 'REJETE' ? 'Motif du refus' : 'Message'}</dt><dd>{payout.motif}</dd></div> : null}
               {payout.traiteAt ? <div><dt>{STATES[payout.statut]}</dt><dd>{formatJour(payout.traiteAt)}</dd></div> : null}
               {payout.referenceVirement ? <div><dt>Référence</dt><dd>{payout.referenceVirement}</dd></div> : null}

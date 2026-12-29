@@ -15,6 +15,7 @@ public record DemandeReversementResponse(
         String titulaireCompte,
         String ibanOrRib,
         String motif,
+        String demandeParNom,
         String referenceVirement,
         String traitePar,
         LocalDateTime traiteAt,

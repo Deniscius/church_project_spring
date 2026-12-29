@@ -20,6 +20,19 @@ import java.util.List;
 public class AdministrativeAuditController {
 
     private final AdministrativeAuditService auditService;
+    private final com.eyram.dev.church_project_spring.business.service.ParishHistoryService parishHistoryService;
+
+    /** L'historique d'une paroisse, pour ses responsables. */
+    @GetMapping("/paroisses/{parishId}")
+    @PreAuthorize("hasAuthority('parish-history:read')")
+    public PageResponse<com.eyram.dev.church_project_spring.business.DTO.response.ParishHistoryLine> parishHistory(
+            @org.springframework.web.bind.annotation.PathVariable java.util.UUID parishId,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="TOUT")
+            com.eyram.dev.church_project_spring.business.service.ParishHistoryService.Theme theme,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="25") int size) {
+        return parishHistoryService.read(parishId, theme, page, size);
+    }
 
     @GetMapping
     @PreAuthorize("hasAuthority('administrative-audit:read') and principal.isGlobal()")

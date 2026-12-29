@@ -7,10 +7,13 @@ import com.eyram.dev.church_project_spring.business.DTO.response.DemandeReversem
 import com.eyram.dev.church_project_spring.business.entities.CompteParoisse;
 import com.eyram.dev.church_project_spring.business.entities.DemandeReversement;
 import com.eyram.dev.church_project_spring.business.entities.Paroisse;
+import com.eyram.dev.church_project_spring.business.entities.User;
 import com.eyram.dev.church_project_spring.business.enums.StatutReversement;
 import com.eyram.dev.church_project_spring.business.repositories.CompteParoisseRepository;
 import com.eyram.dev.church_project_spring.business.repositories.DemandeReversementRepository;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
+import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
+import com.eyram.dev.church_project_spring.business.utils.SecurityUtils;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
@@ -35,6 +38,7 @@ public class ReversementService {
     private final ParoisseRepository paroisseRepository;
     private final ParishLedgerService parishLedgerService;
     private final TenantAccessService tenantAccessService;
+    private final UserRepository userRepository;
     private final ReversementMailNotifier reversementMailNotifier;
 
     /**
@@ -58,7 +62,7 @@ public class ReversementService {
 
         if (!StringUtils.hasText(paroisse.getIbanOrRib())) {
             throw new BusinessRuleException(
-                    "Renseignez d'abord le RIB / compte bancaire de la paroisse avant de demander un reversement"
+                    "L'administrateur de la paroisse doit d'abord indiquer le compte bancaire à créditer"
             );
         }
 
@@ -70,13 +74,19 @@ public class ReversementService {
         demande.setTitulaireCompte(paroisse.getTitulaireCompte());
         demande.setIbanOrRib(paroisse.getIbanOrRib());
         demande.setMotif(request.motif());
+        User auteur = userRepository.findByPublicIdAndStatusDelFalse(SecurityUtils.getCurrentUserPublicId())
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+        demande.setDemandeParPublicId(auteur.getPublicId());
+        demande.setDemandeParNom((auteur.getPrenom() + " " + auteur.getNom()).trim());
         demande.setStatusDel(false);
-        demande = demandeReversementRepository.save(demande);
+        demandeReversementRepository.save(demande);
 
+        // Le solde est contrôlé et réservé sous verrou : deux demandes simultanées ne dépassent jamais le disponible.
         parishLedgerService.holdForPayout(paroisse, request.montant(), "REV:" + demande.getPublicId());
         auditService.record(PAYOUT_REQUESTED, "PAYOUT", demande.getPublicId(), paroisse.getPublicId(),
                 "montant=" + demande.getMontant());
         reversementMailNotifier.notifyComptablesNouvelleDemande(demande);
+        reversementMailNotifier.notifyParoisseNouvelleDemande(demande);
         return toResponse(demande);
     }
 
@@ -168,6 +178,7 @@ public class ReversementService {
                 d.getTitulaireCompte(),
                 d.getIbanOrRib(),
                 d.getMotif(),
+                d.getDemandeParNom(),
                 d.getReferenceVirement(),
                 d.getTraitePar(),
                 d.getTraiteAt(),

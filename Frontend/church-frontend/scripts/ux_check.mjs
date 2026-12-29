@@ -50,7 +50,7 @@ const demande = {
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
   dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
 // Écrans « plateforme-… » : compte global, sans paroisse ouverte.
 const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
@@ -127,8 +127,20 @@ function mock(path, authed, platform) {
     total: 2, closed: false, page: 0, size: 100, categories: quetes,
     entries: ['DRAFT', 'SUBMITTED'].map((status, i) => ({ id: `q${i + 1}`, operationId: `o${i}`, collectedOn: '2030-01-06', title: 'Quête du dimanche 6 janvier', status, version: 1, declaredTotal: 45000, computedTotal: 45000, complete: true, lines: [{ categoryCode: 'FIRST', amount: 45000, celebrationTime: '06:00:00', place: 'Église' }] })),
   };
+  if (path.includes('/administrative-audit/paroisses/')) {
+    const content = [
+      ['PAYOUT_REQUESTED', '2030-01-06T10:42:00', 'Kodjo Mensah', { montant: 50000 }],
+      ['COLLECTION_VALIDATED', '2030-01-06T09:15:00', 'Kodjo Mensah'],
+      ['CASH_COLLECTED', '2030-01-06T08:05:00', 'Akouvi Lawson', { montant: 2000 }],
+      ['DEMAND_CREATED', '2030-01-05T18:20:00', null, { montant: 2000 }],
+      ['DB_UPDATE_FORFAIT_TARIF', '2030-01-05T11:02:00', 'Ama Koffi', { montant: 2500, ancienMontant: 2000 }],
+      ['PARISH_BANK_ACCOUNT_CHANGED', '2030-01-05T10:50:00', 'Ama Koffi'],
+      ['PARISH_ACCESS_GRANTED', '2030-01-05T10:30:00', 'Ama Koffi', { membre: 'Kodjo Mensah' }],
+    ].map(([action, date, auteur, more], i) => ({ publicId: `l${i}`, action, date, auteur, element: `e${i}`, ...more }));
+    return { content, totalElements: content.length };
+  }
   if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
-  if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00' }];
+  if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00', demandeParNom: 'Kodjo Mensah' }];
   if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, encaissements: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] };
   if (/\/facture\/(paroisse\/)?[^/]+$/.test(path)) {
     const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
@@ -211,6 +223,7 @@ const SCREENS = [
   ['admin-quete', '/admin/quetes/2030-01/q2', true],
   ['admin-quetes-noms', '/admin/quetes/noms', true],
   ['admin-quete-saisie', '/admin/quetes/2030-01/q1/modifier', true],
+  ['admin-historique', '/admin/historique', true],
   ['admin-factures', '/admin/factures', true],
   ['admin-facture', '/admin/factures/f1', true],
   ['admin-paiements', '/admin/paiements', true],

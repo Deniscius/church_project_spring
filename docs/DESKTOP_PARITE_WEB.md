@@ -27,7 +27,7 @@ pas intégrées dans ce parcours.
 | Paiements | Paiements | Demandes de la paroisse, coordonnées du fidèle, montant, statut et mode de paiement ; encaissement et rapprochement restent dans le parcours Demandes |
 | Journal de caisse | Comptes et quêtes → Trésorerie → Espèces au secrétariat | Totaux, jour/mois, nombre d’encaissements, date, encaisseur, code, fidèle, montant et recherche |
 | Compte paroissial | Comptes et quêtes → Trésorerie → Payé en ligne | Solde disponible et en attente |
-| Reversements | Comptes et quêtes → Trésorerie → Virements | Historique, montant, statut, motif et référence ; demande avec minimum 100 XOF, solde et RIB vérifiés côté serveur |
+| Reversements | Comptes et quêtes → Trésorerie → Virements | Historique, montant, statut, motif et référence ; demande par le comptable de la paroisse, avec minimum 100 XOF, solde et RIB vérifiés côté serveur |
 | Mon profil | Mon profil | Nom, prénoms et téléphone ; e-mail personnel changé par un code envoyé à la nouvelle adresse (connexion nécessaire) ; identifiant et rôle non modifiables ; changement de mot de passe courant/nouveau/confirmation |
 | Mise à jour de l’application | Réglages → Cet ordinateur | Actualisation des données et parcours de mise à jour Windows existant |
 

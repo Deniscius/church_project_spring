@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
 import AppDialog from '../../../components/ui/AppDialog';
 import AppInput from '../../../components/ui/AppInput';
 import LoadError from '../../../components/ui/LoadError';
 import { PERMISSIONS } from '../../../constants/roles';
+import { ROUTES } from '../../../constants/routes';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { comptabiliteService } from '../../../services/inscription.service';
 import { parishService } from '../../../services/parish.service';
@@ -98,6 +100,12 @@ export default function OnlineMoney({ parishId }) {
         {canRequest && available >= MINIMUM && parish?.ibanOrRib ? (
           <div className="button-row"><AppButton onClick={() => open('transfer')}>Demander le virement</AppButton></div>
         ) : null}
+        {!canRequest && available >= MINIMUM ? (
+          <p className="muted">
+            Le comptable de la paroisse demande les virements.
+            {has(PERMISSIONS.USER_MANAGE) ? <> Pas encore de comptable ? <Link to={ROUTES.TEAM}>Ajoutez-le à l’équipe</Link>.</> : null}
+          </p>
+        ) : null}
       </section>
 
       <section>
@@ -113,8 +121,8 @@ export default function OnlineMoney({ parishId }) {
           </dl>
         ) : (
           <>
-            <p>{canEditBank ? 'Indiquez le compte bancaire de la paroisse pour pouvoir demander un virement.' : 'Aucun compte bancaire. L’administrateur de la paroisse doit l’indiquer avant tout virement.'}</p>
-            {canEditBank ? <AppButton variant={canRequest && available >= MINIMUM ? 'primary' : 'secondary'} onClick={() => open('bank')}>Indiquer le compte bancaire</AppButton> : null}
+            <p>{canEditBank ? 'Indiquez le compte bancaire de la paroisse pour recevoir les virements.' : 'Aucun compte bancaire. L’administrateur de la paroisse doit l’indiquer avant tout virement.'}</p>
+            {canEditBank ? <AppButton onClick={() => open('bank')}>Indiquer le compte bancaire</AppButton> : null}
           </>
         )}
       </section>
@@ -130,7 +138,7 @@ export default function OnlineMoney({ parishId }) {
                   <div>
                     <p>{formatCurrency(transfer.montant)}</p>
                     <small>
-                      Demandé le {formatJour(transfer.createdAt)}
+                      Demandé le {formatJour(transfer.createdAt)}{transfer.demandeParNom ? ` par ${transfer.demandeParNom}` : ''}
                       {transfer.referenceVirement ? `, référence ${transfer.referenceVirement}` : ''}
                     </small>
                     {transfer.motif ? <small>{majuscule(transfer.motif)}</small> : null}

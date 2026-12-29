@@ -13,6 +13,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByPublicIdAndStatusDelFalse(UUID publicId);
 
+    /** Compte supprimé compris : son nom reste lisible dans l'historique. */
+    Optional<User> findByPublicId(UUID publicId);
+
     @EntityGraph(attributePaths = {
             "paroisseAccesses",
             "paroisseAccesses.paroisse"

@@ -55,6 +55,12 @@ public class DemandeReversement extends BaseEntity {
     @Column(name = "motif", length = 500)
     private String motif;
 
+    @Column(name = "demande_par_public_id", updatable = false)
+    private UUID demandeParPublicId;
+
+    @Column(name = "demande_par_nom", length = 200, updatable = false)
+    private String demandeParNom;
+
     @Column(name = "reference_virement", length = 120)
     private String referenceVirement;
 

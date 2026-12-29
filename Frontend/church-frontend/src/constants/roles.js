@@ -24,7 +24,7 @@ export const ROLE_DESCRIPTIONS = {
   CURE: 'Curé - Consultation et validation des demandes',
   SECRETAIRE: 'Secrétaire - Demandes et encaissements en caisse',
   ADMIN: 'Administrateur - Gestion complète de sa paroisse et de son équipe',
-  COMPTABLE_LOCAL: 'Comptable paroissial - Contrôle de la caisse et de la trésorerie locale',
+  COMPTABLE_LOCAL: 'Comptable paroissial - Trésorerie locale et demandes de virement',
   COMPTABLE: 'Comptable plateforme - Abonnements, reversements et catalogue par défaut',
   SUPER_ADMIN: 'Super Administrateur - Administration de la plateforme et assistance aux paroisses',
 };
@@ -84,6 +84,7 @@ export const PERMISSIONS = {
   SAAS_PLAN_MANAGE: 'saas-plan:manage',
   PROFILE_READ: 'profile:read',
   ADMINISTRATIVE_AUDIT_READ: 'administrative-audit:read',
+  PARISH_HISTORY_READ: 'parish-history:read',
   SYSTEM_ADMIN: 'system:admin',
 };
 

@@ -11,12 +11,14 @@ Missanye permet aux fidèles de demander une messe en ligne, et aux paroisses de
 | Les fidèles | Demander une messe en deux étapes, sans compte. Payer en ligne, frais compris dans le total affiché. Retrouver la demande et le reçu. |
 | Le secrétariat | Enregistrer et encaisser une demande sur une page. Imprimer les reçus et les intentions. Compter les quêtes. |
 | Le curé | Accepter ou refuser les messes spéciales. Préparer les équipes. Contrôler les quêtes. |
-| Le comptable | Suivre l’argent en ligne et les espèces, contrôler et clôturer le mois. |
-| L’administrateur | Régler les horaires, les tarifs, le reçu, les quêtes et l’équipe. Demander un virement. |
+| Le comptable | Suivre l’argent en ligne et les espèces. Demander un virement. Contrôler les quêtes et clôturer le mois. |
+| L’administrateur | Régler les horaires, les tarifs, le reçu, les quêtes, l’équipe et le compte bancaire. |
 | L’équipe Missanye | Accueillir les paroisses, suivre les abonnements, les virements, les gains et les pannes. |
 
 ## Règles à connaître
 
+- L’administrateur indique le compte bancaire, le comptable de la paroisse demande le virement. La paroisse est prévenue par e-mail.
+- L’historique de la paroisse montre qui a fait quoi, et quand. Personne ne peut le modifier.
 - Un fidèle n’a pas de compte. Son code de suivi ou son téléphone suffit.
 - Les espèces se reçoivent seulement à la paroisse : le secrétariat enregistre la demande et encaisse.
 - Une messe spéciale attend la réponse de la paroisse avant tout paiement. Les autres demandes sont acceptées d’office.

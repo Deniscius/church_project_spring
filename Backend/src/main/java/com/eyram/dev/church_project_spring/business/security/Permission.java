@@ -75,6 +75,7 @@ public enum Permission {
 
     PROFILE_READ("profile:read"),
     ADMINISTRATIVE_AUDIT_READ("administrative-audit:read"),
+    PARISH_HISTORY_READ("parish-history:read"),
     SYSTEM_ADMIN("system:admin");
 
     private final String authority;

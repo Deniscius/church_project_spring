@@ -35,6 +35,7 @@ export const ROUTES = {
   INVOICES: '/admin/factures',
   INVOICE_DETAILS: '/admin/factures/:id',
   TREASURY: '/admin/tresorerie',
+  PARISH_HISTORY: '/admin/historique',
   RECEIPT: '/admin/recu',
   SCHEDULES: '/admin/horaires',
   SCHEDULE_CREATE: '/admin/horaires/nouveau',

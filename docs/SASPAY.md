@@ -63,7 +63,7 @@ FROM saspay_checkout
 WHERE state IN ('REVIEW','UNCERTAIN') ORDER BY created_at;
 ```
 
-La checklist humaine détaillée est dans [SASPAY_TESTS.md](SASPAY_TESTS.md). Le diagnostic et les tests locaux ne remplacent pas cette recette.
+La liste détaillée des contrôles est dans [SASPAY_TESTS.md](SASPAY_TESTS.md). Le diagnostic et les tests locaux ne remplacent pas cette recette.
 
 ## Prévenir les refus liés à l'environnement
 

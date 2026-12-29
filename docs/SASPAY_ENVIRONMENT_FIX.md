@@ -9,7 +9,7 @@ consultée le 21 novembre distingue bien deux hôtes :
 - sandbox : `https://sandbox-api.saspay.me/api/v1` ;
 - live : `https://api.saspay.me/api/v1`.
 
-Une mise à jour MCP en mode fusion (`replace=false`) a fixé **uniquement**
+Une mise à jour des variables en mode fusion (`replace=false`) a fixé **uniquement**
 `SASPAY_API_BASE_URL=https://sandbox-api.saspay.me/api/v1` sur le service backend
 existant, dans l'espace Render déjà confirmé. Aucune clé ni aucun secret n'a été
 lu, modifié ou affiché. L'opération a déclenché un déploiement du commit déjà en
@@ -18,8 +18,8 @@ avec `status=UP`. Les logs confirment que la clé et le secret webhook sont pré
 et que le mode détecté reste sandbox, sans afficher leurs valeurs.
 
 Cette disponibilité ne prouve pas l'acceptation de la clé par SasPay. Aucun
-checkout, paiement réel ou requête authentifiée vers SasPay n'a été initié par
-l'agent. Les identifiants du backend ne sont pas accessibles au diagnostic local.
+checkout, paiement réel ou requête authentifiée vers SasPay n'a été lancé à cette
+occasion. Les identifiants du backend ne sont pas accessibles au diagnostic local.
 
 ## Correctif de code préparé
 

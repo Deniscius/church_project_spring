@@ -15,11 +15,12 @@ français (fr)
 - Plan du site: /plan-du-site
 
 ## Parcours fidèle
-1. Choisir une paroisse active sur /demande
-2. Renseigner l’intention, les dates et le forfait
-3. Régler (agrégateur ou paiement local selon options)
-4. Conserver le code de suivi (format MS-{INITIALES}-{JETON})
-5. Revenir sur /suivi pour le statut, la facture ou le reçu
+1. Sur /demande : écrire l’intention, choisir la paroisse puis la messe (prix affiché frais compris)
+2. Donner son téléphone et son e-mail, puis payer en ligne (T-Money, Flooz ou carte)
+3. Garder le code de suivi (format MS-{INITIALES}-{JETON})
+4. Revenir sur /suivi avec le code ou le téléphone pour l’état de la demande et le reçu
+
+Les espèces se remettent seulement au secrétariat de la paroisse, qui enregistre la demande.
 
 ## Parcours paroisse
 1. Demande d’inscription sur /inscription-paroisse (documents officiels)

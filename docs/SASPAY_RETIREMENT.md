@@ -6,7 +6,7 @@ Render n'a été effectué pour cette intervention.
 
 ## Garde-fou de production
 
-L'utilisateur a demandé à l'agent d'exécuter le comptage. La requête exacte :
+Avant le retrait, les paiements encore en attente ont été comptés avec cette requête :
 
 ```sql
 SELECT count(*) FROM details_paiement
@@ -122,7 +122,7 @@ python3 Backend/scripts/check_saspay.py
 
 La procédure de chargement sans affichage des secrets, les réglages de l'API et
 la recette demande + abonnement sont dans [SASPAY_TESTS.md](SASPAY_TESTS.md).
-Chaque ligne de cette recette reste « non vérifié » jusqu'à son exécution humaine.
+Chaque ligne de cette recette reste « non vérifié » jusqu'à son exécution réelle.
 
 ## Décisions et risques restants
 

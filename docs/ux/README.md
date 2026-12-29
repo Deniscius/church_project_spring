@@ -15,11 +15,11 @@ Un écran sert **une** personne et **une** tâche. Si on ne peut pas dire laquel
 
 ## Méthode
 
-1. **Cadrer.** Nommer la personne, la tâche et l'écran. Lire la page et ses composants avant de proposer. Selon le besoin, lire :
-   - `composants.md` avant d'écrire du JSX ou du CSS ;
-   - `vocabulaire.md` avant d'écrire un texte visible ;
-   - `parcours.md` pour un parcours, un écran admin ou une règle métier ;
-   - `etat-des-lieux.md` pour un audit ou pour choisir quoi améliorer.
+1. **Cadrer.** Nommer la personne, la tâche et l'écran. Les autres pages de ce dossier aident selon le besoin :
+   - [composants](composants.md) : boutons, champs et mise en page ;
+   - [vocabulaire](vocabulaire.md) : les mots à employer à l'écran ;
+   - [parcours](parcours.md) : les parcours, l'espace paroisse et les règles métier ;
+   - [état des lieux](etat-des-lieux.md) : ce qui reste à améliorer.
 2. **Mesurer avant**, sur les écrans concernés (voir plus bas), puis **regarder les captures** : le script ne voit ni la confusion, ni la laideur, ni un texte trompeur.
 3. **Simplifier dans cet ordre**, car supprimer aide plus que décorer :
    1. *Supprimer* : ce champ, ce texte, cette étape sont-ils indispensables à la tâche ?
@@ -27,9 +27,9 @@ Un écran sert **une** personne et **une** tâche. Si on ne peut pas dire laquel
    3. *Regrouper ou différer* : le rare derrière « Plus d'options ».
    4. *Clarifier* : le mot juste, l'ordre naturel, une action dominante.
    5. *Embellir* : espace, alignement, hiérarchie. En dernier.
-4. **Mesurer après**, puis lancer `npm run lint` et `npm run build`. Annoncer l'avant/après avec les chiffres et une capture.
+4. **Mesurer après**, puis lancer `npm run lint` et `npm run build`. Joindre les captures avant et après à la proposition de changement.
 
-Pour un audit, rendre la liste priorisée et attendre l'accord avant de changer un *parcours*. Pour une correction demandée, la faire directement.
+Un changement de *parcours* se discute avec l'équipe avant d'être codé.
 
 ## Règles
 
@@ -77,30 +77,30 @@ Pour un audit, rendre la liste priorisée et attendre l'accord avant de changer 
 
 ## Limites à ne pas franchir
 
-- Ne pas affaiblir une règle métier, une permission, un consentement ou une vérification pour gagner une étape. Si une règle backend complique l'écran, l'expliquer et poser la question.
+- Ne pas affaiblir une règle métier, une permission, un consentement ou une vérification pour gagner une étape. Si une règle backend complique l'écran, en parler avant de la contourner.
 - Ne jamais mettre un code de suivi ou de paiement dans l'URL (`utils/sensitiveNav.js`).
 - Ne pas ajouter de bibliothèque d'interface sans accord : le poids compte sur réseau lent.
 - Ne pas inventer de chiffres, de témoignages ou de promesses de délai.
 
 ## Mesurer
 
-Depuis `Frontend/church-frontend`, lancer `npm run dev -- --host 127.0.0.1` en arrière-plan, puis depuis la racine du dépôt :
+Depuis `Frontend/church-frontend`, lancer `npm run dev -- --host 127.0.0.1`. Dans un autre terminal, depuis la racine du dépôt :
 
 ```bash
 node Frontend/church-frontend/scripts/ux_check.mjs --out /tmp/ux-avant --only demande,paiement
 ```
 
-Sans `--only`, il couvre 19 écrans en environ 30 s. Il simule toute l'API : ni backend, ni compte, ni paiement réel. Il produit `rapport.md` et, par écran et par vue (mobile clair, mobile sombre, ordinateur), une capture `--ecran.png` (ce que la personne voit) et une capture de la page entière, où les barres collantes sont mal placées.
+Sans `--only`, il couvre tous les écrans. Il simule toute l'API : ni backend, ni compte, ni paiement réel. Il produit `rapport.md` et, par écran et par vue (mobile clair, mobile sombre, ordinateur), une capture `--ecran.png` (ce que la personne voit) et une capture de la page entière, où les barres collantes sont mal placées.
 
-Pour un écran absent, ajouter une ligne à `SCREENS` et, si besoin, une réponse dans `mock()`. Lire une alerte comme une question : corriger la cause, jamais contourner la règle. Le contraste sur dégradé ou image n'est pas mesuré ; le vérifier à l'œil. Si le script ne peut pas tourner, le dire et ne pas annoncer de résultat mesuré.
+Pour un écran absent, ajouter une ligne à `SCREENS` et, si besoin, une réponse dans `mock()`. Lire une alerte comme une question : corriger la cause, jamais contourner la règle. Le contraste sur dégradé ou image n'est pas mesuré : le vérifier à l'œil.
 
-## Rendre un audit
+## Relever les défauts
 
-Commencer par le verdict en deux phrases, puis les 3 corrections à faire en premier, puis :
+Commencer par les trois corrections les plus utiles, puis tenir ce tableau :
 
 | # | Écran | Ce que vit la personne | Correction (fichier) | Impact | Effort |
 |---|---|---|---|---|---|
 
 - **Bloquant** : la tâche échoue, ou l'argent ou l'état est mal compris. **Majeur** : hésitation, erreur probable, exclusion. **Mineur** : gêne.
 - Trier par impact, puis par effort croissant. Dix constats utiles valent mieux que cinquante.
-- Distinguer ce qui est **mesuré**, **vu** sur capture et **supposé**. Une supposition se vérifie avec 5 vrais utilisateurs : proposer la tâche à leur faire faire.
+- Distinguer ce qui est **mesuré**, **vu** sur capture et **supposé**. Une supposition se vérifie en regardant cinq vrais utilisateurs faire la tâche.

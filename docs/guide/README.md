@@ -27,10 +27,10 @@ Pour les fidèles. Il ne faut ni compte ni mot de passe : un téléphone suffit.
 
 1. Sur la page d’accueil, touchez **Faire une demande**.
 2. Écrivez votre intention. Vous pouvez partir d’un exemple : **Repos de l’âme**, **Action de grâce**, **Guérison**…
-3. Touchez votre paroisse, puis l’heure d’une des prochaines messes. Pour une autre date, touchez **Autre jour**.
+3. Touchez votre paroisse, puis l’heure d’une des prochaines messes. Pour une autre date, touchez **Autre jour**. Le prix écrit sous le jour comprend déjà les frais.
 4. Touchez **Continuer**. Relisez, puis écrivez votre téléphone et votre e-mail.
-5. Vérifiez le moyen de paiement : **T-Money**, **Flooz** ou la carte. Le total affiché comprend les frais. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
-6. Touchez **Payer**, suivi du montant. Votre demande est enregistrée, son **code** s’affiche, puis la page SasPay s’ouvre : validez-y le paiement.
+5. Votre numéro indique **T-Money** ou **Flooz**. Pour payer autrement, par carte par exemple, touchez **Changer**. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
+6. Touchez **Payer**, suivi du montant total. Votre demande est enregistrée, son **code** s’affiche, puis la page SasPay s’ouvre : validez-y le paiement.
 
 > **Bon à savoir.** Pour une neuvaine, un triduum ou une messe spéciale, touchez **Autre demande** sous les messes. Une messe spéciale est d’abord acceptée par la paroisse. Vous recevez sa réponse par e-mail, puis vous payez.
 

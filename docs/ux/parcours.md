@@ -1,6 +1,6 @@
 # Parcours et règles métier
 
-Vérifier dans le code avant de s'appuyer sur un détail : ce fichier décrit l'intention, le code fait foi.
+Ce fichier décrit l'intention de chaque parcours. En cas de différence, le code fait foi.
 
 ## Fidèle
 

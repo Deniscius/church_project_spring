@@ -23,7 +23,7 @@ Si tu crées **missanye-api** à la main (pas le Blueprint) :
 | Region | `Frankfurt (EU Central)` — sinon Oregon |
 | Root Directory | `Backend` |
 | Dockerfile Path | `./Dockerfile` |
-| Health check | `/actuator/health` |
+| Health check | `/actuator/health/liveness` |
 | Disk (optionnel) | mount `/app/uploads` |
 
 Ne laisse pas Root Directory vide : le Dockerfile est dans `Backend/`, pas à la racine.
@@ -108,7 +108,7 @@ Si le service a été créé **hors Blueprint**, recopier ces directives dans Da
 
 ### Health check
 
-`GET /actuator/health` est `permitAll` — utilisé pour le health check Render.
+`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner à Render et à UptimeRobot.
 
 ### Stockage fichiers
 
@@ -117,6 +117,34 @@ Sans disque monté, logos / scans sont **perdus** à chaque redeploy. Le bluepri
 ### Cold start (free / starter)
 
 Les instances free s’endorment : premier hit lent. Préférer `starter` pour l’API en démo client.
+
+### Rester dans les offres gratuites (Render + Neon)
+
+Neon gratuit compte le temps où la base est éveillée. Elle s'endort après cinq minutes sans requête.
+
+- Au repos, l'application n'interroge plus la base. Les tâches de fond reprennent à la première visite, et toutes les heures pendant trois minutes (`APP_DATABASE_REST=false` pour revenir au fonctionnement continu).
+- Un rappel ou une annulation peut donc partir avec une heure de retard au plus quand personne n'utilise l'application.
+- Render donne 750 heures par mois **à tout l'espace de travail**, pas à chaque service. Un service allumé jour et nuit en prend 744 sur un mois de 31 jours : il ne reste rien pour un deuxième.
+- Garder un seul service éveillé, et seulement le jour : de 5 h à 22 h, il consomme environ 535 heures. Les autres services gratuits doivent pouvoir dormir.
+- Adresse à visiter pour garder le serveur éveillé : `/actuator/health/liveness`, toutes les 10 minutes. Ne pas surveiller une page qui lit la base.
+- La nuit, la première visite réveille le serveur en une minute environ ; le site l'explique au visiteur. Les rappels et annulations en retard partent au réveil.
+- `HIKARI_MIN_IDLE` : `0`.
+- Avec Neon, ne pas garder une base PostgreSQL payante chez Render.
+- Sans disque payant, les logos et les pièces d'inscription disparaissent à chaque redémarrage.
+
+### SMS (D7 Networks)
+
+Un seul SMS est prévu : le paiement en ligne confirmé. Les autres étapes sont confirmées par e-mail.
+
+| Variable | Rôle |
+|----------|------|
+| `SMS_ENABLED` | `false` par défaut ; `true` pour envoyer |
+| `D7_API_TOKEN` | clé D7, secret du serveur |
+| `SMS_SENDER` | nom affiché, 11 caractères au plus (`Missanye`) |
+| `SMS_DAILY_LIMIT` | nombre maximum par jour (100) |
+| `SMS_UNIT_COST_XOF` | prix estimé d'un SMS, affiché dans « Mes gains » (25) |
+
+Seuls les mobiles togolais reçoivent un SMS. Un envoi douteux n'est jamais recommencé, pour ne pas payer deux fois.
 
 ### Flyway
 
@@ -161,7 +189,7 @@ docker run --rm -p 8081:8081 \
 ```
 
 Options JVM : variable `JAVA_TOOL_OPTIONS` (pas de shell dans l’`ENTRYPOINT`).
-Healthcheck image : `GET /actuator/health`.
+Healthcheck image : `GET /actuator/health/liveness`.
 
 ## Checklist go-live
 

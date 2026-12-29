@@ -66,7 +66,7 @@ ENV SPRING_PROFILES_ACTIVE=prod \
 
 # Render injecte PORT ; Spring : server.port=${PORT:8081}
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
-    CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health" || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health/liveness" || exit 1
 
 # Forme exec (PID 1 = JVM). extract --layers (Boot 3.3+) → thin application.jar + libs.
 ENTRYPOINT ["java", "-jar", "application.jar"]

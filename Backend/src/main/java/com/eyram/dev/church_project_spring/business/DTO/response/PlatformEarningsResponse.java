@@ -12,9 +12,13 @@ public record PlatformEarningsResponse(
         Total duMois,
         Total depuisLeDebut,
         List<Jour> jours,
-        List<ParParoisse> paroisses) {
+        List<ParParoisse> paroisses,
+        Sms sms) {
 
     public record Total(long montant, long nombre) {}
+
+    /** SMS envoyés dans le mois affiché, avec leur coût estimé. */
+    public record Sms(long nombre, long coutEstime) {}
 
     public record Jour(LocalDate date, long montant, long nombre) {}
 

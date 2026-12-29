@@ -28,7 +28,7 @@ class MailOutboxWorkerTest {
         .doNothing()
         .when(sender)
         .send(any(SimpleMailMessage.class));
-    new MailOutboxWorker(outbox, providers).deliver();
+    new MailOutboxWorker(outbox, providers, new com.eyram.dev.church_project_spring.shared.DatabaseRest(false)).deliver();
     verify(outbox).failed(eq(first), any(MailSendException.class));
     verify(outbox, never()).sent(first);
     verify(outbox).sent(second);

@@ -52,6 +52,9 @@ export default function GainsPage() {
               </ul>
             </>
           ) : <p role="status">Aucun gain ce mois-ci. Votre part apparaît dès qu’une demande est payée en ligne.</p>}
+          {data.sms?.nombre ? (
+            <p>{data.sms.nombre.toLocaleString('fr-FR')} SMS envoyés {month === current ? 'ce mois-ci' : 'ce mois-là'}, environ {formatCurrency(data.sms.coutEstime)} à déduire de vos gains.</p>
+          ) : null}
           <p className="muted">Les espèces reçues à la paroisse et les abonnements ne sont pas comptés ici.</p>
         </>
       ) : null}

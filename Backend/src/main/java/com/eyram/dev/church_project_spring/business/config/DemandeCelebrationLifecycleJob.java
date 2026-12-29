@@ -21,6 +21,7 @@ public class DemandeCelebrationLifecycleJob implements ApplicationRunner {
 
     private final DemandeCelebrationLifecycleService celebrationLifecycleService;
     private final DemandePaymentProperties properties;
+    private final com.eyram.dev.church_project_spring.shared.DatabaseRest rest;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -34,14 +35,14 @@ public class DemandeCelebrationLifecycleJob implements ApplicationRunner {
 
     @Scheduled(cron = "${app.demande.celebration-reminder-cron:0 */15 * * * *}")
     public void scheduledReminders() {
-        if (properties.isCelebrationReminderEnabled()) {
+        if (properties.isCelebrationReminderEnabled() && rest.awake()) {
             remind("planifié");
         }
     }
 
     @Scheduled(cron = "${app.demande.celebration-auto-complete-cron:0 */5 * * * *}")
     public void scheduledAutoComplete() {
-        if (properties.isCelebrationAutoCompleteEnabled()) {
+        if (properties.isCelebrationAutoCompleteEnabled() && rest.awake()) {
             complete("planifié");
         }
     }

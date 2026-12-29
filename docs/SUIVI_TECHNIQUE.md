@@ -12,7 +12,7 @@ Réservé au super administrateur (`system:admin`) ; ni le comptable ni les paro
 4. Corriger, puis « Marquer comme résolu ». Si la même erreur revient, l'incident se rouvre seul.
 
 **Si la page ne répond pas**, le serveur lui-même est arrêté : lire ses journaux chez l'hébergeur (Render),
-puis l'état de la base (Neon). Après la reprise, l'arrêt apparaît dans la page.
+puis l'état de la base (Neon). Quand personne n'utilise l'application, les mesures attendent en mémoire et sont écrites à la prochaine activité ou au début de l'heure suivante. Après la reprise, l'arrêt apparaît dans la page.
 
 ## Ce qui est enregistré
 

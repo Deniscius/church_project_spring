@@ -48,6 +48,8 @@ public class SasPayPaymentService {
     private final ParishLedgerService ledger;
     private final SubscriptionBillingService billing;
     private final TransactionTemplate transactions;
+    private final com.eyram.dev.church_project_spring.business.service.DemandeNotifier notifier;
+    private final com.eyram.dev.church_project_spring.shared.DatabaseRest rest;
 
     public PaymentFeeBreakdown quote(String code) {
         return withProviderFee(transactions.execute(
@@ -390,6 +392,7 @@ public class SasPayPaymentService {
                                 invoice.getMontant(),
                                 d.getCodeSuivie(),
                                 "SASPAY:" + id);
+                        notifier.paid(d, rounded(charged));
                     } else {
                         var subscription =
                                 subscriptions
@@ -440,7 +443,7 @@ public class SasPayPaymentService {
 
     @Scheduled(fixedDelayString = "${saspay.poll-delay-ms:10000}", scheduler = "saspayScheduler")
     public void poll() {
-        if (!client.configured()) return;
+        if (!client.configured() || !rest.awake()) return;
         for (var checkout : store.pending()) {
             try {
                 refresh(checkout);

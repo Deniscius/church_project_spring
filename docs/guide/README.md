@@ -428,9 +428,11 @@ Les questions les plus fréquentes.
 
 ### Pour les fidèles
 
-**J’ai perdu mon code.**<br>Touchez **Retrouver ma demande** et écrivez votre téléphone.
+**J’ai perdu mon code.**<br>Touchez **Retrouver ma demande** et écrivez votre téléphone. Le code est aussi dans l’e-mail de confirmation.
 
 **J’ai payé, mais la page dit « en cours ».**<br>Ne payez pas une deuxième fois. Attendez quelques minutes, puis touchez **Vérifier mon paiement**.
+
+**Le site dit que le service se met en route.**<br>Gardez la page ouverte. Tôt le matin ou la nuit, il lui faut parfois une minute pour démarrer.
 
 **Le paiement n’a pas marché.**<br>Votre demande est toujours enregistrée. Ouvrez-la et payez à nouveau.
 

@@ -26,7 +26,7 @@ services:
     autoDeploy: true
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: ./Backend
-    healthCheckPath: /actuator/health
+    healthCheckPath: /actuator/health/liveness
     disk:
       name: missanye-uploads
       mountPath: /app/uploads
@@ -44,7 +44,7 @@ services:
       - key: HIKARI_MAX_POOL_SIZE
         value: "8"
       - key: HIKARI_MIN_IDLE
-        value: "2"
+        value: "0"
       - key: HIKARI_CONNECTION_TIMEOUT_MS
         value: "10000"
       - key: TOMCAT_MAX_THREADS
@@ -101,6 +101,10 @@ services:
       - key: SPRING_MAIL_USERNAME
         sync: false
       - key: SPRING_MAIL_PASSWORD
+        sync: false
+      - key: SMS_ENABLED
+        value: "false"
+      - key: D7_API_TOKEN
         sync: false
 
   # ---------------------------------------------------------------------------

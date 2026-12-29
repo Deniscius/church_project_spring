@@ -140,6 +140,9 @@ class ApplicationStartupSmokeTest {
     private static final String PASSWORD = "CiStrongPassword-2026!";
 
     @Autowired private com.eyram.dev.church_project_spring.notifications.internal.MailOutbox mailOutbox;
+    @Autowired private com.eyram.dev.church_project_spring.notifications.SmsProperties smsProperties;
+    @Autowired private com.eyram.dev.church_project_spring.notifications.SmsService smsService;
+    @Autowired private com.eyram.dev.church_project_spring.notifications.internal.SmsOutboxWorker smsWorker;
 
     @Test
     void outboxInsertRollsBackWithBusinessTransaction() {
@@ -1102,6 +1105,10 @@ class ApplicationStartupSmokeTest {
                                     .getStatusCode()
                                     .value())
                     .isEqualTo(409);
+            // Aucun envoi réel : l'adresse ne répond pas, seul le dépôt dans la file est vérifié.
+            smsProperties.setApiBaseUrl("http://127.0.0.1:9");
+            smsProperties.setApiToken("cle-de-test");
+            smsProperties.setEnabled(true);
             paid.set(true);
             wrongCurrency.set(true);
             var rejected =
@@ -1174,6 +1181,8 @@ class ApplicationStartupSmokeTest {
                                         + " transaction_id=?",
                                     Long.class,
                                     java.util.UUID.fromString(tx)))
+                    .isEqualTo(1L);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sms_message WHERE reference=?", Long.class, "PAID:" + code))
                     .isEqualTo(1L);
             // Un paiement confirmé deux fois ne rapporte qu'une part ; les espèces n'en rapportent aucune.
             var gains = objectMapper.readTree(restTemplate.exchange("/comptabilite/gains", HttpMethod.GET,
@@ -1352,6 +1361,7 @@ class ApplicationStartupSmokeTest {
             sasPayProperties.setEnabled(false);
             sasPayProperties.setApiKey("");
             sasPayProperties.setWebhookSecret("");
+            smsProperties.setEnabled(false);
             sasPayProperties.setApiBaseUrl(previousUrl);
             server.stop(0);
         }
@@ -1463,6 +1473,68 @@ class ApplicationStartupSmokeTest {
     }
 
     /** Le comptable demande, l'administrateur règle le compte bancaire, la plateforme paie. */
+    @Test
+    void anSmsIsPaidOnceAndNeverBeyondTheDailyLimit() throws Exception {
+        var answers = new java.util.concurrent.ConcurrentLinkedQueue<>(java.util.List.of(402, 200, 500));
+        var bodies = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/messages/v1/send", exchange -> {
+            assertThat(exchange.getRequestHeaders().getFirst("Authorization")).isEqualTo("Bearer cle-de-test");
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(answers.remove(), -1);
+            exchange.close();
+        });
+        server.start();
+        jdbc.update("DELETE FROM sms_message");
+        try {
+            smsProperties.setApiBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+            smsProperties.setApiToken("cle-de-test");
+            smsProperties.setDailyLimit(2);
+            smsProperties.setEnabled(true);
+            for (String reference : java.util.List.of("sms-1", "sms-1"))
+                smsService.send(reference, "90123456", "Missanye: essai à 6h30");
+            assertThat(new String(jdbc.queryForObject("SELECT payload FROM sms_message", byte[].class), StandardCharsets.ISO_8859_1))
+                    .doesNotContain("90123456", "essai");
+
+            deliverSms("PENDING");
+            jdbc.update("UPDATE sms_message SET available_at=CURRENT_TIMESTAMP");
+            deliverSms("SENT");
+            var sent = objectMapper.readTree(bodies.get(1));
+            assertThat(sent.at("/messages/0/recipients/0").asText()).isEqualTo("+22890123456");
+            assertThat(sent.at("/messages/0/content").asText()).isEqualTo("Missanye: essai à 6h30");
+            assertThat(sent.at("/message_globals/originator").asText()).isEqualTo("Missanye");
+
+            // Réponse douteuse : peut-être envoyé, donc jamais recommencé.
+            smsService.send("sms-2", "90123456", "Deuxième");
+            deliverSms("DEAD");
+            assertThat(bodies).hasSize(3);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sms_message WHERE payload IS NOT NULL", Long.class)).isZero();
+            var now = java.time.LocalDateTime.now();
+            assertThat(smsService.usage(now.minusHours(1), now.plusHours(1)).coutEstime()).isEqualTo(25);
+
+            smsService.send("sms-3", "90123456", "Troisième");
+            smsService.send("sms-4", "90123456", "De trop");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sms_message WHERE reference='sms-4'", Long.class)).isZero();
+        } finally {
+            smsProperties.setEnabled(false);
+            smsProperties.setDailyLimit(100);
+            jdbc.update("DELETE FROM sms_message");
+            server.stop(0);
+        }
+    }
+
+    /** L'envoi automatique peut passer avant l'appel direct : on attend le résultat, pas l'auteur. */
+    private void deliverSms(String expected) throws Exception {
+        for (int i = 0; i < 50; i++) {
+            smsWorker.deliver();
+            String state = jdbc.queryForObject("SELECT state FROM sms_message ORDER BY created_at DESC LIMIT 1", String.class);
+            Integer attempts = jdbc.queryForObject("SELECT attempts FROM sms_message ORDER BY created_at DESC LIMIT 1", Integer.class);
+            if (state.equals(expected) && attempts > 0) return;
+            Thread.sleep(100);
+        }
+        throw new AssertionError("SMS attendu : " + expected);
+    }
+
     @Test
     void onlyTheParishAccountantRequestsAPayoutToTheAccountSetByTheAdministrator() throws Exception {
         var own = isolatedParish("CI payout own");

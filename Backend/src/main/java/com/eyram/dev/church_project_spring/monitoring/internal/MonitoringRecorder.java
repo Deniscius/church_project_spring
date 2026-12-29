@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.monitoring.internal;
 
+import com.eyram.dev.church_project_spring.shared.DatabaseRest;
+import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -11,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Prend une mesure par minute et écrit les incidents en attente. Tout reste en mémoire tant que la
- * base est injoignable : à son retour, la panne apparaît avec ses vraies dates.
+ * base dort ou reste injoignable : à son retour, les mesures sont écrites avec leurs vraies dates.
  */
 @Slf4j
 @Component
@@ -24,15 +26,16 @@ class MonitoringRecorder {
     private final HttpMetrics http;
     private final IncidentBuffer buffer;
     private final ServerIdentity server;
+    private final DatabaseRest rest;
     private final Deque<MonitoringStore.Snapshot> waiting = new ArrayDeque<>();
     private HttpMetrics.Totals previous = new HttpMetrics.Totals(0, 0, 0, 0);
 
     @Scheduled(fixedDelayString = "${app.monitoring.snapshot-ms:60000}", scheduler = "monitoringScheduler")
-    void snapshot() {
+    synchronized void snapshot() {
         // Avant la vérification : une base absente peut faire attendre plusieurs secondes.
         Instant at = Instant.now();
-        boolean databaseOk = true;
-        try { if (store.ping() > DATABASE_TIMEOUT_MS) databaseOk = false; }
+        boolean databaseOk = true, awake = rest.awake();
+        if (awake) try { if (store.ping() > DATABASE_TIMEOUT_MS) databaseOk = false; }
         catch (RuntimeException unavailable) { databaseOk = false; }
         if (!databaseOk) {
             buffer.add(new Incident(Incident.SERVER, "ERREUR", "Base de données injoignable", "Base de données",
@@ -48,7 +51,12 @@ class MonitoringRecorder {
                 http.gauge("hikaricp.connections.active"), http.gauge("hikaricp.connections.max")));
         previous = totals;
         while (waiting.size() > MAX_WAITING) waiting.removeFirst();
-        if (!databaseOk) return;
+        if (databaseOk && awake) write();
+    }
+
+    /** Un redémarrage ne doit pas ressembler à une panne : on écrit ce qui attendait. */
+    @PreDestroy
+    synchronized void write() {
         try {
             while (!waiting.isEmpty()) { store.save(waiting.peekFirst()); waiting.removeFirst(); }
         } catch (RuntimeException unavailable) {
@@ -69,7 +77,7 @@ class MonitoringRecorder {
         }
     }
 
-    @Scheduled(fixedDelay = 86_400_000, initialDelay = 300_000, scheduler = "monitoringScheduler")
+    @Scheduled(cron = "50 0 3 * * *", scheduler = "monitoringScheduler")
     void purge() { store.purge(); }
 
     private static int mega(long bytes) { return (int) (bytes / 1_048_576); }

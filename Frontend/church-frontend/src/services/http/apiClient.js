@@ -1,5 +1,6 @@
 import { currentSessionEpoch } from './sessionEpoch';
 import { getApiBaseUrl } from '../../config/apiBaseUrl';
+import { watchSlowness } from './slowService';
 
 /**
  * @param {string} path
@@ -52,12 +53,12 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
 
   let response;
   try {
-    response = await fetch(`${apiBaseUrl}${urlPath}`, {
+    response = await watchSlowness(fetch(`${apiBaseUrl}${urlPath}`, {
       ...options,
       headers,
       credentials,
       signal: signal || options.signal,
-    });
+    }));
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err || '');
     if (import.meta.env.DEV) {

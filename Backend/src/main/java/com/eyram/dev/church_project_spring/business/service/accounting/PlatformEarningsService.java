@@ -27,12 +27,14 @@ public class PlatformEarningsService {
     private static final String PERIOD = " AND p.date_details_paiement>=? AND p.date_details_paiement<?";
 
     private final JdbcTemplate jdbc;
+    private final com.eyram.dev.church_project_spring.notifications.SmsService sms;
 
     public PlatformEarningsResponse read(YearMonth month) {
         LocalDate today = LocalDate.now();
         YearMonth shown = month == null ? YearMonth.from(today) : month;
         var from = shown.atDay(1).atStartOfDay();
         var until = shown.plusMonths(1).atDay(1).atStartOfDay();
+        var texts = sms.usage(from, until);
         return new PlatformEarningsResponse(
                 shown.toString(),
                 today,
@@ -51,7 +53,8 @@ public class PlatformEarningsService {
                                 + " WHERE p.statut_paiement='PAYE' AND p.montant_frais_plateforme>0" + PERIOD
                                 + " GROUP BY o.public_id, o.nom ORDER BY 3 DESC, o.nom",
                         (r, n) -> new ParParoisse(r.getObject(1, UUID.class), r.getString(2), r.getLong(3), r.getLong(4)),
-                        from, until));
+                        from, until),
+                new Sms(texts.nombre(), texts.coutEstime()));
     }
 
     private Total total(String period, Object... bounds) {

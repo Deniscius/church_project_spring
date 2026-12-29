@@ -68,7 +68,7 @@ class IncidentCollectionTest {
         var store = mock(MonitoringStore.class);
         when(store.ping()).thenThrow(new DataAccessResourceFailureException("down"));
         doThrow(new DataAccessResourceFailureException("down")).when(store).save(any(Incident.class), any());
-        var recorder = new MonitoringRecorder(store, new HttpMetrics(new SimpleMeterRegistry()), buffer, new ServerIdentity(""));
+        var recorder = new MonitoringRecorder(store, new HttpMetrics(new SimpleMeterRegistry()), buffer, new ServerIdentity(""), new com.eyram.dev.church_project_spring.shared.DatabaseRest(false));
         buffer.add(incident(Incident.SERVER, "avant"));
         recorder.snapshot(); recorder.flush(); recorder.snapshot();
         verify(store, never()).save(any(MonitoringStore.Snapshot.class));
@@ -79,6 +79,18 @@ class IncidentCollectionTest {
         verify(store, times(1)).save(argThat((MonitoringStore.Snapshot s) -> s.databaseOk()));
         verify(store).save(argThat((Incident i) -> i.title.equals("avant")), any());
         verify(store).save(argThat((Incident i) -> i.title.equals("Base de données injoignable") && i.occurrences == 2), any());
+    }
+
+    @Test void measuresWaitWhileTheDatabaseRests() {
+        var store = mock(MonitoringStore.class);
+        var rest = mock(com.eyram.dev.church_project_spring.shared.DatabaseRest.class);
+        var recorder = new MonitoringRecorder(store, new HttpMetrics(new SimpleMeterRegistry()), buffer, new ServerIdentity(""), rest);
+        recorder.snapshot(); recorder.snapshot();
+        verifyNoInteractions(store);
+        assertThat(buffer.drain()).isEmpty();
+        when(rest.awake()).thenReturn(true);
+        recorder.snapshot();
+        verify(store, times(3)).save(argThat((MonitoringStore.Snapshot s) -> s.databaseOk()));
     }
 
     private static Incident incident(String source, String title) {

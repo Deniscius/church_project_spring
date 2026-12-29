@@ -137,10 +137,15 @@ public class FeuilleCelebrationService {
 
     private List<CelebrationMesseGroupResponse> groupByMesse(List<DemandeDate> rows) {
         List<CelebrationMesseGroupResponse> groups = new ArrayList<>();
+        Map<Long, Long> dejaCelebrees = rows.isEmpty() ? Map.of() : demandeDateRepository
+                .countCelebratedByDemandeIds(rows.stream().map(dd -> dd.getDemande().getId()).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(
+                        DemandeDateRepository.CelebrationsParDemande::getDemandeId,
+                        DemandeDateRepository.CelebrationsParDemande::getNombre));
         for (Map.Entry<LocalTime, List<DemandeDate>> entry : groupByTime(rows).entrySet()) {
             LocalTime heure = entry.getKey();
             List<CelebrationIntentionResponse> intentions = entry.getValue().stream()
-                    .map(this::toResponse)
+                    .map(dd -> toResponse(dd, dejaCelebrees.getOrDefault(dd.getDemande().getId(), 0L)))
                     .toList();
             groups.add(new CelebrationMesseGroupResponse(
                     heure,
@@ -168,14 +173,13 @@ public class FeuilleCelebrationService {
                 .orElse("Messe");
     }
 
-    private CelebrationIntentionResponse toResponse(DemandeDate dd) {
+    private CelebrationIntentionResponse toResponse(DemandeDate dd, long dejaCelebrees) {
         Demande demande = dd.getDemande();
         ForfaitTarif forfait = demande.getForfaitTarif();
         Integer nombre = forfait != null ? forfait.getNombreCelebration() : null;
         String duree = ForfaitDureeLabels.labelFor(nombre);
         String horaireLibelle = demande.getHoraire() != null ? demande.getHoraire().getLibelle() : null;
         boolean celebre = Boolean.TRUE.equals(dd.getCelebre());
-        long dejaCelebrees = demandeDateRepository.countCelebratedByDemandeId(demande.getId());
 
         return new CelebrationIntentionResponse(
                 dd.getPublicId(),

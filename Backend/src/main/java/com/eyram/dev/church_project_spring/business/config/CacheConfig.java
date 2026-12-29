@@ -3,6 +3,7 @@ package com.eyram.dev.church_project_spring.business.config;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.core.Ordered;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.cache.support.SimpleCacheManager;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +17,9 @@ import java.util.concurrent.TimeUnit;
  * Les réponses paroissiales utilisent des clés versionnées par les compteurs PostgreSQL.
  */
 @Configuration
-@EnableCaching
+// Le cache répond avant l'ouverture d'une transaction : sinon chaque clic paie deux allers-retours vers la base pour rien.
+// Les transactions passent en HIGHEST_PRECEDENCE + 1. Ne pas mettre en cache une méthode protégée par @PreAuthorize.
+@EnableCaching(order = Ordered.HIGHEST_PRECEDENCE)
 public class CacheConfig {
 
     public static final String DOYENNES = "doyennes";

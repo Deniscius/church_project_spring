@@ -47,10 +47,12 @@ public class LiturgyProgrammeSync {
         var start=from.isBefore(LocalDate.now(ZONE))?LocalDate.now(ZONE):from;if(start.isAfter(to))return;
         var slots=days(parishId,start,to);
         if(slots.values().stream().mapToInt(List::size).sum()>1000)throw new BusinessRuleException("Réduisez la période : elle contient plus de 1 000 messes.");
+        // Une seule lecture des messes déjà planifiées, au lieu d'une par créneau.
+        var planned=new HashSet<String>(jdbc.query("SELECT source_horaire_id,source_date FROM liturgy_event WHERE paroisse_id=? AND source_horaire_id IS NOT NULL AND source_date BETWEEN ? AND ?",(r,n)->r.getObject(1,UUID.class)+"@"+r.getObject(2,LocalDate.class),pid,start,to));
         for(var day:slots.entrySet())for(var slot:day.getValue()){
             var time=day.getKey().atTime(slot.heureCelebration());
             if(time.isBefore(LocalDateTime.now(ZONE)))continue;
-            if(jdbc.queryForObject("SELECT count(*) FROM liturgy_event WHERE paroisse_id=? AND source_horaire_id=? AND source_date=?",Long.class,pid,slot.horairePublicId(),day.getKey())>0)continue;
+            if(!planned.add(slot.horairePublicId()+"@"+day.getKey()))continue;
             // Adopt only a single exact legacy mass; ambiguous older plans remain explicitly separate.
             var legacy=jdbc.query("SELECT public_id FROM liturgy_event WHERE paroisse_id=? AND source_horaire_id IS NULL AND kind='MASS' AND starts_at=? AND status<>'CANCELLED'",(r,n)->r.getObject(1,UUID.class),pid,time);
             if(legacy.size()==1){

@@ -65,6 +65,7 @@ class DetailsPaiementServiceImplTest {
         DetailsPaiementServiceImpl service = new DetailsPaiementServiceImpl(
                 org.mockito.Mockito.mock(com.eyram.dev.church_project_spring.audit.AdministrativeAuditService.class),
                 detailsPaiementRepository,
+                org.mockito.Mockito.mock(com.eyram.dev.church_project_spring.business.repositories.CaisseRepository.class),
                 typePaiementRepository,
                 factureRepository,
                 demandeRepository,

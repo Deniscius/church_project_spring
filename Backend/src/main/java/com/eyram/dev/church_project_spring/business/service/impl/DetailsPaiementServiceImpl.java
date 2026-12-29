@@ -3,7 +3,7 @@ package com.eyram.dev.church_project_spring.business.service.impl;
 import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.DetailsPaiementRequest;
-import com.eyram.dev.church_project_spring.business.DTO.response.CaisseEncaissementResponse;
+import com.eyram.dev.church_project_spring.business.DTO.response.CaissePageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.CaisseResumeResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DetailsPaiementResponse;
 import com.eyram.dev.church_project_spring.business.entities.Demande;
@@ -14,6 +14,7 @@ import com.eyram.dev.church_project_spring.business.entities.TypePaiement;
 import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
 import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
 import com.eyram.dev.church_project_spring.business.mappers.DetailsPaiementMapper;
+import com.eyram.dev.church_project_spring.business.repositories.CaisseRepository;
 import com.eyram.dev.church_project_spring.business.repositories.DemandeRepository;
 import com.eyram.dev.church_project_spring.business.repositories.DetailsPaiementRepository;
 import com.eyram.dev.church_project_spring.business.repositories.FactureRepository;
@@ -27,6 +28,7 @@ import com.eyram.dev.church_project_spring.business.service.payment.CashPaymentS
 import com.eyram.dev.church_project_spring.business.utils.BusinessCodeGenerator;
 import com.eyram.dev.church_project_spring.business.utils.exception.AlreadyExistException;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
+import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -45,6 +47,7 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
 
     private final com.eyram.dev.church_project_spring.audit.AdministrativeAuditService auditService;
     private final DetailsPaiementRepository detailsPaiementRepository;
+    private final CaisseRepository caisseRepository;
     private final TypePaiementRepository typePaiementRepository;
     private final FactureRepository factureRepository;
     private final DemandeRepository demandeRepository;
@@ -287,45 +290,23 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
         tenantAccessService.checkParoisseAccess(paroisse);
 
-        List<DetailsPaiement> lignes = detailsPaiementRepository
-                .findCaisseLocaleByParoisse(paroissePublicId, ModePaiement.ESPECES);
+        CaisseRepository.Totaux totaux = caisseRepository.totaux(paroisse.getId(), null, LocalDate.now());
+        return new CaisseResumeResponse(totaux.total(), totaux.jour(), totaux.mois(), totaux.nombre(),
+                caisseRepository.lignes(paroisse.getId(), null, null, 0));
+    }
 
-        LocalDate today = LocalDate.now();
-        int total = 0;
-        int totalDuJour = 0;
-        int totalDuMois = 0;
-        List<CaisseEncaissementResponse> encaissements = new java.util.ArrayList<>();
-
-        for (DetailsPaiement dp : lignes) {
-            int montant = dp.getMontant() != null ? dp.getMontant() : 0;
-            total += montant;
-            LocalDateTime date = dp.getDateDetailsPaiement();
-            if (date != null) {
-                if (date.toLocalDate().equals(today)) {
-                    totalDuJour += montant;
-                }
-                if (date.getYear() == today.getYear() && date.getMonth() == today.getMonth()) {
-                    totalDuMois += montant;
-                }
-            }
-            Demande demande = dp.getFacture() != null ? dp.getFacture().getDemande() : null;
-            String fidele = demande == null ? "—"
-                    : com.eyram.dev.church_project_spring.business.utils.FideleNameUtils.format(
-                            demande.getPrenomFidele(), demande.getNomFidele());
-            encaissements.add(new CaisseEncaissementResponse(
-                    dp.getPublicId(),
-                    date,
-                    montant,
-                    demande != null ? demande.getCodeSuivie() : null,
-                    demande != null ? demande.getIntention() : null,
-                    fidele,
-                    dp.getFacture() != null ? dp.getFacture().getRefFacture() : null,
-                    dp.getIdTransaction(),
-                    dp.getEncaisseurNom()
-            ));
-        }
-
-        return new CaisseResumeResponse(total, totalDuJour, totalDuMois, encaissements.size(), encaissements);
+    @Override
+    @Transactional(readOnly = true)
+    public CaissePageResponse pageCaisse(UUID paroissePublicId, String recherche, int page, int size) {
+        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
+        tenantAccessService.checkParoisseAccess(paroisse);
+        int numero = Math.max(page, 0);
+        int taille = Math.min(Math.max(size, 1), 100);
+        CaisseRepository.Totaux totaux = caisseRepository.totaux(paroisse.getId(), recherche, LocalDate.now());
+        return new CaissePageResponse(totaux.total(), totaux.jour(), totaux.mois(), totaux.nombre(),
+                PageResponse.of(caisseRepository.lignes(paroisse.getId(), recherche, taille, (long) numero * taille),
+                        numero, taille, totaux.trouves()));
     }
 
     private void creditParishIfPaid(DetailsPaiement details, Facture facture, StatutPaiementEnum statut) {

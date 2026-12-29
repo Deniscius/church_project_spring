@@ -82,3 +82,35 @@ jobs:
           VITE_API_BASE_URL: https://api.example.com
           VITE_PUBLIC_SITE_URL: https://www.example.com
         run: npm run build
+
+  frontend-browser:
+    name: Site dans un navigateur
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Frontend/church-frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Frontend/church-frontend/package-lock.json
+      - name: Install
+        run: |
+          npm ci
+          pip install playwright==1.66.1
+          python3 -m playwright install --with-deps chromium
+          echo "CHROMIUM_PATH=$(python3 -c 'from playwright.sync_api import sync_playwright as s; p=s().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          VITE_API_BASE_URL: https://api.example.test
+        run: npm run build
+      - name: Reçu, profil et paiement, avec des réponses simulées
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:4173/
+          python3 tests/receipt_browser.py
+          python3 tests/profile_browser.py
+          python3 tests/saspay_browser.py

@@ -69,7 +69,7 @@ async def main():
                         await r.abort()
                 await page.route('**/*', route)
                 await page.goto(FRONT + '/admin/demandes/fixture-demand')
-                button = page.get_by_role('button', name='Aperçu / imprimer le reçu')
+                button = page.get_by_role('button', name='Imprimer le reçu')
                 await button.click()
                 canvas = page.locator('[role=dialog] canvas')
                 await expect(canvas).to_be_visible()

@@ -1,6 +1,7 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.DetailsPaiementRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.CaissePageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.CaisseResumeResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DetailsPaiementResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.FacturePublicResponse;
@@ -39,6 +40,14 @@ public class DetailsPaiementController {
     @GetMapping("/caisse/paroisse/{paroissePublicId}")
     public CaisseResumeResponse resumeCaisse(@PathVariable UUID paroissePublicId) {
         return detailsPaiementService.resumeCaisse(paroissePublicId);
+    }
+
+    @GetMapping("/caisse/paroisse/{paroissePublicId}/liste")
+    public CaissePageResponse pageCaisse(@PathVariable UUID paroissePublicId,
+                                         @RequestParam(required = false) String q,
+                                         @RequestParam(defaultValue = "0") int page,
+                                         @RequestParam(defaultValue = "20") int size) {
+        return detailsPaiementService.pageCaisse(paroissePublicId, q, page, size);
     }
 
     @GetMapping("/{publicId}")

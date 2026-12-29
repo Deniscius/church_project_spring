@@ -215,6 +215,16 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE, request, traceId);
     }
 
+    /** Aucune connexion à la base n'est libre : une affluence passagère, pas un défaut du programme. */
+    @ExceptionHandler(org.springframework.transaction.CannotCreateTransactionException.class)
+    public ResponseEntity<ErrorMessage> handleDatabaseBusy(
+            org.springframework.transaction.CannotCreateTransactionException ex, WebRequest request) {
+        withRoute(request, () -> log.error("Database connection unavailable on {}: {}",
+                request.getDescription(false), String.valueOf(ex.getMostSpecificCause().getMessage())));
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                "Le service est très demandé en ce moment. Patientez un instant, puis réessayez.", request);
+    }
+
     @ExceptionHandler(ParishStorageUnavailableException.class)
     public ResponseEntity<ErrorMessage> handleStorageUnavailable(ParishStorageUnavailableException ex, WebRequest request) {
         withRoute(request, () -> log.error("Missing or unsupported parish storage placement on {}",

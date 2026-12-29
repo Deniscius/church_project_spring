@@ -217,10 +217,17 @@ public interface DemandeDateRepository extends JpaRepository<DemandeDate, Long> 
     long countPendingCelebrationsByDemandeId(@Param("demandeId") Long demandeId);
 
     @Query("""
-            SELECT COUNT(dd) FROM DemandeDate dd
+            SELECT dd.demande.id AS demandeId, COUNT(dd) AS nombre FROM DemandeDate dd
             WHERE dd.statusDel = false
-              AND dd.demande.id = :demandeId
+              AND dd.demande.id IN :demandeIds
               AND dd.celebre = true
+            GROUP BY dd.demande.id
             """)
-    long countCelebratedByDemandeId(@Param("demandeId") Long demandeId);
+    List<CelebrationsParDemande> countCelebratedByDemandeIds(@Param("demandeIds") Collection<Long> demandeIds);
+
+    interface CelebrationsParDemande {
+        Long getDemandeId();
+
+        long getNombre();
+    }
 }

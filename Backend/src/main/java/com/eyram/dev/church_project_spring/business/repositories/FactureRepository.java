@@ -24,7 +24,7 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
 
     Optional<Facture> findByDemandePublicIdAndStatusDelFalse(UUID demandePublicId);
 
-    @Query("select f from Facture f join f.demande d where f.statusDel=false and d.statusDel=false and (d.codeSuivie=:codeSuivie or exists (select r.reference from DesktopTrackingReference r where r.demandePublicId=d.publicId and r.reference=:codeSuivie))")
+    @Query("select f from Facture f join f.demande d where f.statusDel=false and d.statusDel=false and d.publicId = coalesce((select x.publicId from Demande x where x.codeSuivie=:codeSuivie), (select r.demandePublicId from DesktopTrackingReference r where r.reference=:codeSuivie))")
     Optional<Facture> findByDemandeCodeSuivieAndStatusDelFalse(@Param("codeSuivie") String codeSuivie);
 
     List<Facture> findAllByStatusDelFalse();

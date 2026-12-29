@@ -23,7 +23,7 @@ Si tu crées **missanye-api** à la main (pas le Blueprint) :
 | Region | `Frankfurt (EU Central)` — sinon Oregon |
 | Root Directory | `Backend` |
 | Dockerfile Path | `./Dockerfile` |
-| Health check | `/actuator/health/liveness` |
+| Health check | laisser vide : à pleine charge la réponse peut dépasser 5 s, et Render redémarrerait un serveur qui travaille |
 | Disk (optionnel) | mount `/app/uploads` |
 
 Ne laisse pas Root Directory vide : le Dockerfile est dans `Backend/`, pas à la racine.
@@ -108,7 +108,7 @@ Si le service a été créé **hors Blueprint**, recopier ces directives dans Da
 
 ### Health check
 
-`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner à Render et à UptimeRobot.
+`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner au service qui garde le serveur éveillé.
 
 ### Stockage fichiers
 
@@ -127,7 +127,7 @@ Neon gratuit compte le temps où la base est éveillée. Elle s'endort après ci
 - Render donne 750 heures par mois **à tout l'espace de travail**, pas à chaque service. Un service allumé jour et nuit en prend 744 sur un mois de 31 jours : il ne reste rien pour un deuxième.
 - Garder un seul service éveillé, et seulement le jour : de 5 h à 22 h, il consomme environ 535 heures. Les autres services gratuits doivent pouvoir dormir.
 - Adresse à visiter pour garder le serveur éveillé : `/actuator/health/liveness`, toutes les 10 minutes. Ne pas surveiller une page qui lit la base.
-- La nuit, la première visite réveille le serveur. Avec 0,1 processeur, le démarrage mesuré est d'environ 3 min 20 (7 min 18 avant la répétition de démarrage faite dans le `Dockerfile`). Les rappels et annulations en retard partent au réveil.
+- La nuit, la première visite réveille le serveur. Avec 0,1 processeur, le serveur répond après environ 2 min 20 sur une machine d'essai (2 min 55 avant de reporter la préparation des accès à la base, voir `StartupWarmup`). Sur Render, compter un peu plus. Les rappels et annulations en retard partent au réveil.
 - Pendant ce temps, le site affiche paroisses, horaires et tarifs depuis la dernière copie connue : celle du téléphone, sinon celle de Vercel (`Frontend/church-frontend/api/catalogue.js`, qui utilise `VITE_API_BASE_URL`). Seul l'envoi d'une demande attend le serveur.
 - `HIKARI_MIN_IDLE` : `0`. Une connexion inutilisée se ferme après une minute (`HIKARI_IDLE_TIMEOUT_MS`), sinon elle garde la base éveillée.
 - Avec Neon, ne pas garder une base PostgreSQL payante chez Render.
@@ -191,6 +191,8 @@ docker run --rm -p 8081:8081 \
 
 Options JVM : variable `JAVA_TOOL_OPTIONS` (pas de shell dans l’`ENTRYPOINT`).
 La mémoire est plafonnée dans l’`ENTRYPOINT` (`-Xmx224m`), qui l’emporte sur `JAVA_TOOL_OPTIONS`. Mesuré avec 512 Mo : 414 Mo au plus fort de la charge, tas entièrement occupé. Avec 75 % réservés au tas, le serveur était coupé dès le démarrage dans le même essai ; Render l’a coupé 83 fois du 2 au 20 décembre 2026.
+Contrôle automatique : le travail « Image livrée à Render » construit cette image à chaque demande de fusion, la lance avec 512 Mo et lit les pages publiques (`Backend/scripts/verifier_image.sh`).
+Réglages essayés et écartés : Java 25 (démarrage à peine plus court, changement de version), assemblage Spring à la construction (aucun gain), compilateur C2 (plus lent au réveil, plus de mémoire).
 Healthcheck image : `GET /actuator/health/liveness`.
 
 ## Checklist go-live

@@ -142,7 +142,7 @@ function mock(path, authed, platform) {
   }
   if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
   if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00', demandeParNom: 'Kodjo Mensah' }];
-  if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, encaissements: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] };
+  if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, nombre: 1, encaissements: { page: 0, size: 20, totalElements: 1, content: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] } };
   if (/\/facture\/(paroisse\/[^/]+\/liste|[^/]+$)/.test(path)) {
     const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
     return path.includes('/liste') ? { factures: { content: [facture], page: 0, size: 20, totalElements: 1, totalPages: 1 }, revientParoisse: 1850, resteAPayer: 0 } : facture;

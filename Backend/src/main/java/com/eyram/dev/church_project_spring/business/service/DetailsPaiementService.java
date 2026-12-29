@@ -1,6 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service;
 
 import com.eyram.dev.church_project_spring.business.DTO.request.DetailsPaiementRequest;
+import com.eyram.dev.church_project_spring.business.DTO.response.CaissePageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.CaisseResumeResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DetailsPaiementResponse;
 
@@ -23,5 +24,8 @@ public interface DetailsPaiementService {
      */
     DetailsPaiementResponse encaisserCaisse(UUID demandePublicId);
 
+    /** Tout l'historique : utilisé par l'application Windows, qui le garde hors connexion. */
     CaisseResumeResponse resumeCaisse(UUID paroissePublicId);
+
+    CaissePageResponse pageCaisse(UUID paroissePublicId, String recherche, int page, int size);
 }

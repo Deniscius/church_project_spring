@@ -333,6 +333,39 @@ VALUES (?,?,'MENSUEL',2500,1,'EN_ATTENTE',?)
     assertThat(totals.resteAPayer()).isEqualTo(2400);
   }
 
+  @Autowired com.eyram.dev.church_project_spring.business.repositories.CaisseRepository cashList;
+
+  @Test
+  void cashRegisterIsPagedAndTotalledByTheDatabase() {
+    cash(demand(), 500, 0);
+    cash(demand(), 700, 0);
+    cash(demand(), 900, 400);
+    service.confirm(demand(), payment(UUID.randomUUID()));
+    entities.flush();
+    var today = java.time.LocalDate.now();
+    var all = cashList.totaux(parish, null, today);
+    assertThat(all.total()).isEqualTo(2100);
+    assertThat(all.jour()).isEqualTo(1200);
+    assertThat(all.mois()).isEqualTo(1200);
+    assertThat(all.nombre()).isEqualTo(3);
+    assertThat(all.trouves()).isEqualTo(3);
+    assertThat(cashList.lignes(parish, null, 2, 2)).singleElement()
+        .satisfies(line -> assertThat(line.montant()).isEqualTo(900));
+    assertThat(cashList.lignes(parish, null, null, 0)).hasSize(3);
+    var none = cashList.totaux(parish, "introuvable", today);
+    assertThat(none.total()).isEqualTo(2100);
+    assertThat(none.trouves()).isZero();
+    assertThat(cashList.lignes(parish, "introuvable", 20, 0)).isEmpty();
+  }
+
+  private void cash(SasPayCheckoutStore.Checkout demand, int amount, int daysAgo) {
+    jdbc.update("""
+        UPDATE details_paiement SET montant=?, statut_paiement='PAYE', date_details_paiement=?,
+          type_paiement_id=(SELECT min(id) FROM type_paiement WHERE mode='ESPECES')
+        WHERE facture_id=(SELECT id FROM facture WHERE public_id=?)""",
+        amount, java.time.LocalDate.now().minusDays(daysAgo).atTime(8, 0), demand.target());
+  }
+
   @Test
   void badSignatureAndExpiredTimestampCannotPersistAnyEvent() throws Exception {
     UUID transaction = UUID.randomUUID();

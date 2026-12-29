@@ -29,21 +29,4 @@ public interface DetailsPaiementRepository extends JpaRepository<DetailsPaiement
     boolean existsByIdTransactionAndStatusDelFalse(String idTransaction);
 
     List<DetailsPaiement> findByFacture_PublicIdInAndStatusDelFalse(Collection<UUID> facturePublicIds);
-
-    @Query("""
-            SELECT DISTINCT dp FROM DetailsPaiement dp
-            JOIN FETCH dp.facture f
-            JOIN FETCH dp.typePaiement tp
-            JOIN FETCH f.demande d
-            JOIN FETCH d.paroisse p
-            WHERE dp.statusDel = false
-              AND dp.statutPaiement = com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum.PAYE
-              AND tp.mode = :mode
-              AND p.publicId = :paroissePublicId
-            ORDER BY dp.dateDetailsPaiement DESC
-            """)
-    List<DetailsPaiement> findCaisseLocaleByParoisse(
-            @Param("paroissePublicId") UUID paroissePublicId,
-            @Param("mode") ModePaiement mode
-    );
 }

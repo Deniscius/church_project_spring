@@ -41,7 +41,10 @@ export const paymentService = {
   encaisserCaisse: (demandePublicId) =>
     apiClient(`/details-paiement/caisse/${demandePublicId}`, { method: 'POST' }, { auth: true }),
 
-  /** Journal de caisse locale de la paroisse. */
-  resumeCaisse: (paroissePublicId) =>
-    apiClient(`/details-paiement/caisse/paroisse/${paroissePublicId}`, {}, { auth: true }),
+  /** Une page de la caisse locale et ses totaux ; le serveur filtre et compte. */
+  pageCaisse: (paroissePublicId, { q, page = 0, size = 20, signal } = {}) => {
+    const params = new URLSearchParams({ page, size });
+    if (q) params.set('q', q);
+    return apiClient(`/details-paiement/caisse/paroisse/${paroissePublicId}/liste?${params}`, {}, { auth: true, signal });
+  },
 };

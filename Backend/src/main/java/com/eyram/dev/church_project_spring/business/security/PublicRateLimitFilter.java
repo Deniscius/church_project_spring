@@ -51,17 +51,14 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = clientAddress.of(request) + "|" + bucketName(request);
+        String address = clientAddress.of(request);
+        String bucket = bucketName(request);
         long now = System.currentTimeMillis();
-        WindowCounter counter = counters.compute(key, (k, existing) -> {
-            if (existing == null || now - existing.windowStartMs >= 60_000L) {
-                return new WindowCounter(now, new AtomicInteger(1));
-            }
-            existing.count.incrementAndGet();
-            return existing;
-        });
-
-        int used = counter.count.get();
+        int used = increment(address + "|" + bucket, now);
+        boolean byCode = bucket.equals("code-lookup") || bucket.equals("payment");
+        if (byCode && current(address + "|unknown-code", now) >= properties.unknownCodePerMinute()) {
+            used = limit + 1;
+        }
         response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
         response.setHeader("X-RateLimit-Remaining", String.valueOf(Math.max(0, limit - used)));
 
@@ -79,6 +76,24 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+        if (byCode && response.getStatus() == HttpStatus.NOT_FOUND.value()) {
+            increment(address + "|unknown-code", now);
+        }
+    }
+
+    private int increment(String key, long now) {
+        return counters.compute(key, (k, existing) -> {
+            if (existing == null || now - existing.windowStartMs >= 60_000L) {
+                return new WindowCounter(now, new AtomicInteger(1));
+            }
+            existing.count.incrementAndGet();
+            return existing;
+        }).count.get();
+    }
+
+    private int current(String key, long now) {
+        WindowCounter counter = counters.get(key);
+        return counter == null || now - counter.windowStartMs >= 60_000L ? 0 : counter.count.get();
     }
 
     private Integer resolveLimit(HttpServletRequest request) {
@@ -98,6 +113,9 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
                 && !path.contains("/otp")) {
             return properties.demandeCreatePerMinute();
         }
+        if (payment(method, path)) {
+            return properties.paymentPerMinute();
+        }
         if (("POST".equals(method) || "PATCH".equals(method)) && (
                 path.contains("/auth/forgot-password")
                         || path.contains("/auth/reset-password")
@@ -105,10 +123,6 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
                         || path.contains("/integrations/chorale-management/invitations/")
                         || path.contains("/demandes/suivi/par-telephone")
                         || path.contains("/inscriptions-paroisse/otp")
-                        || path.contains("/paiements/checkout")
-                        || path.contains("/paiements/retour")
-                        || path.contains("/paiements/reconcile")
-                        || (path.contains("/demandes/code/") && path.contains("/type-paiement"))
         )) {
             return properties.authSensitivePerMinute();
         }
@@ -133,11 +147,19 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         return null;
     }
 
+    private static boolean payment(String method, String path) {
+        return "POST".equals(method) && (path.contains("/paiements/checkout")
+                        || path.contains("/paiements/retour")
+                        || path.contains("/paiements/reconcile"))
+                || "PATCH".equals(method) && path.contains("/demandes/code/") && path.contains("/type-paiement");
+    }
+
     private static String bucketName(HttpServletRequest request) {
         String path = path(request);
         String method = request.getMethod() == null ? "GET" : request.getMethod();
         if (path.contains("/webhooks/saspay")) return "webhook";
         if (path.endsWith("/monitoring/browser-errors")) return "browser-errors";
+        if (payment(method.toUpperCase(), path)) return "payment";
         if (path.contains("/demandes") && "POST".equalsIgnoreCase(method) && !path.contains("/suivi")) {
             return "demande-create";
         }
@@ -148,8 +170,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
                 || path.contains("/integrations/chorale-management/invitations/")) {
             return "auth";
         }
-        if (path.contains("/otp") || path.contains("/suivi/par-telephone")
-                || path.contains("/checkout") || path.contains("/reconcile")) {
+        if (path.contains("/otp") || path.contains("/suivi/par-telephone")) {
             return "sensitive";
         }
         return "public-read";

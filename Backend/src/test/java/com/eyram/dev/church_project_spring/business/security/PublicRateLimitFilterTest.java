@@ -14,7 +14,7 @@ class PublicRateLimitFilterTest {
 
     @Test
     void refusedRequestKeepsItsAccents() throws Exception {
-        PublicRateLimitFilter filter = new PublicRateLimitFilter(new RateLimitProperties(true, 1, 1, 1, 1, 1), new ClientAddress(""));
+        PublicRateLimitFilter filter = new PublicRateLimitFilter(new RateLimitProperties(true, 1, 1, 1, 1, 1, 1, 1), new ClientAddress(""));
         MockHttpServletResponse response = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             response = new MockHttpServletResponse();
@@ -29,10 +29,36 @@ class PublicRateLimitFilterTest {
     @Test
     void neitherAnEncodedPathNorAForgedAddressEscapesTheLimit() throws Exception {
         PublicRateLimitFilter filter = new PublicRateLimitFilter(
-                new RateLimitProperties(true, 9, 9, 1, 9, 9), new ClientAddress("CF-Connecting-IP"));
+                new RateLimitProperties(true, 9, 9, 1, 9, 9, 9, 9), new ClientAddress("CF-Connecting-IP"));
         assertThat(login(filter, "/auth/login", "10.0.0.1")).isEqualTo(200);
         assertThat(login(filter, "/auth/l%6fgin", "10.0.0.2")).isEqualTo(429);
         assertThat(login(filter, "/auth//login;a=1", "10.0.0.3")).isEqualTo(429);
+    }
+
+    @Test
+    void aSharedAddressIsNotBlockedByGoodCodesButGuessingIs() throws Exception {
+        PublicRateLimitFilter filter = new PublicRateLimitFilter(
+                new RateLimitProperties(true, 9, 9, 1, 9, 9, 9, 2), new ClientAddress(""));
+        for (int i = 0; i < 5; i++) assertThat(byCode(filter, "GET", "/demandes/code/MS-BON", 200)).isEqualTo(200);
+        assertThat(byCode(filter, "GET", "/demandes/code/MS-FAUX1", 404)).isEqualTo(404);
+        assertThat(byCode(filter, "POST", "/paiements/checkout/MS-FAUX2", 404)).isEqualTo(404);
+        assertThat(byCode(filter, "GET", "/demandes/code/MS-FAUX3", 404)).isEqualTo(429);
+        assertThat(byCode(filter, "POST", "/paiements/checkout/MS-FAUX4", 404)).isEqualTo(429);
+    }
+
+    @Test
+    void readingThePublicPagesDoesNotBlockTheReturnFromPayment() throws Exception {
+        PublicRateLimitFilter filter = new PublicRateLimitFilter(
+                new RateLimitProperties(true, 9, 9, 1, 9, 9, 3, 9), new ClientAddress(""));
+        for (int i = 0; i < 9; i++) assertThat(byCode(filter, "GET", "/paroisses/public", 200)).isEqualTo(200);
+        assertThat(byCode(filter, "POST", "/paiements/retour/resoudre", 200)).isEqualTo(200);
+    }
+
+    private static int byCode(PublicRateLimitFilter filter, String method, String path, int answer) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(new MockHttpServletRequest(method, path), response,
+                (req, res) -> ((MockHttpServletResponse) res).setStatus(answer));
+        return response.getStatus();
     }
 
     /** L'adresse vue par le serveur change à chaque essai, celle donnée par le proxy reste la même. */

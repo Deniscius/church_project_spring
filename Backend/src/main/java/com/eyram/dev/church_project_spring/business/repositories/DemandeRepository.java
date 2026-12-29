@@ -31,7 +31,8 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
 
     Optional<Demande> findByPublicIdAndStatusDelFalse(UUID publicId);
 
-    @Query("select d.publicId from Demande d where d.statusDel=false and (d.codeSuivie=:code or exists(select r.reference from DesktopTrackingReference r where r.demandePublicId=d.publicId and r.reference=:code))")
+    // Le code d'abord, sinon la référence de l'application Windows : un « ou » ferait parcourir toutes les demandes.
+    @Query("select d.publicId from Demande d where d.statusDel=false and d.publicId = coalesce((select x.publicId from Demande x where x.codeSuivie=:code), (select r.demandePublicId from DesktopTrackingReference r where r.reference=:code))")
     Optional<UUID> findPublicIdByTrackingCode(@Param("code") String code);
 
     /** Serialize cash desk operations across web and desktop clients. */
@@ -39,7 +40,7 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
     @Query("select d from Demande d where d.publicId = :publicId and d.statusDel = false")
     Optional<Demande> findForCashByPublicId(@Param("publicId") UUID publicId);
 
-    @Query("select d from Demande d where d.statusDel=false and (d.codeSuivie=:codeSuivie or exists (select r.reference from DesktopTrackingReference r where r.demandePublicId=d.publicId and r.reference=:codeSuivie))")
+    @Query("select d from Demande d where d.statusDel=false and d.publicId = coalesce((select x.publicId from Demande x where x.codeSuivie=:codeSuivie), (select r.demandePublicId from DesktopTrackingReference r where r.reference=:codeSuivie))")
     Optional<Demande> findByCodeSuivieAndStatusDelFalse(@Param("codeSuivie") String codeSuivie);
 
     @Query("""
@@ -214,7 +215,7 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
             LEFT JOIN FETCH d.horaire
             LEFT JOIN FETCH d.user
             LEFT JOIN FETCH d.typePaiement
-            WHERE d.statusDel = false AND (d.codeSuivie = :codeSuivie OR EXISTS (SELECT r.reference FROM DesktopTrackingReference r WHERE r.demandePublicId = d.publicId AND r.reference = :codeSuivie))
+            WHERE d.statusDel = false AND d.publicId = coalesce((select x.publicId from Demande x where x.codeSuivie=:codeSuivie), (select r.demandePublicId from DesktopTrackingReference r where r.reference=:codeSuivie))
             """)
     Optional<Demande> findByCodeSuivieWithAssociations(@Param("codeSuivie") String codeSuivie);
 

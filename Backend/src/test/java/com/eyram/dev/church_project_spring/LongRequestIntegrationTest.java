@@ -79,6 +79,13 @@ class LongRequestIntegrationTest {
                 created.publicId()))
         .isEqualTo(30);
 
+    // Le compteur de la paroisse n'est pris qu'à l'enregistrement final : les autres dépôts n'attendent pas.
+    String changes = "SELECT count(*) FROM desktop_demand_change WHERE demand_public_id=?";
+    assertThat(jdbc.queryForObject(changes, Long.class, created.publicId())).isZero();
+    jdbc.execute("SET CONSTRAINTS ALL IMMEDIATE");
+    assertThat(jdbc.queryForObject(changes, Long.class, created.publicId())).isEqualTo(1);
+    jdbc.execute("SET CONSTRAINTS ALL DEFERRED");
+
     // Un créneau ordinaire le jour de la messe unique reste refusé.
     slots.set(12, new CelebrationSlotRequest(single, slots.get(5).horairePublicId(), null));
     assertThatThrownBy(() -> demands.create(request(offer, slots))).isInstanceOf(BusinessRuleException.class);

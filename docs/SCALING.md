@@ -17,19 +17,27 @@ Checklist opérationnelle pour passer d’un nœud unique à une plateforme rés
 ## Mesures (décembre 2026)
 
 Serveur limité à 0,1 processeur et 512 Mo comme l'offre gratuite de Render, base locale de 40 000 demandes,
-serveur déjà en marche. Tous les fidèles arrivent dans les six premières secondes et enchaînent les écrans en
-trois à neuf secondes ; un secrétariat travaille pour dix fidèles. La base distante de Neon ajoute son délai.
+serveur déjà en marche. Les personnes s'ajoutent sans que personne ne parte et enchaînent les écrans en trois à
+neuf secondes, toutes dans la même paroisse ; une personne sur onze travaille au secrétariat. La base distante de
+Neon ajoute son délai.
 
-| Fidèles en même temps | Attente médiane | 95 % des pages sous | Échecs |
+| Personnes en même temps | Attente médiane | 95 % des pages sous | Échecs |
 |---|---|---|---|
-| 20 | instantanée | 0,2 s | 0 |
-| 50 | 0,2 s | 5,9 s | 0 |
-| 100 | 0,9 s | 5,4 s | 0 |
+| 10 | instantanée | 0,3 s | 0 |
+| 50 | 1,6 s | 6,9 s | 0 |
+| 100 | 4,9 s | 9,3 s | 0 |
+| 200 | 10,1 s | 13,7 s | 0 |
+| 400 | 17,1 s | 22,1 s | 0 |
 
-Le processeur est la limite, pas la mémoire (475 Mo) ni la base. Une connexion coûte 120 ms de processeur, donc
+Le serveur rend une dizaine de pages par seconde au plus : au-delà, les demandes attendent leur tour.
+Le processeur est la limite, pas la mémoire (350 Mo) ni la base. Une connexion coûte 120 ms de processeur, donc
 plus d'une seconde sur cette offre : c'est le prix du chiffrement du mot de passe, à ne pas affaiblir.
-Au-delà d'une cinquantaine de fidèles simultanés, l'attente augmente, mais les demandes passent.
 
+- Dix demandes traitées à la fois (`APP_MAX_SIMULTANEOUS_REQUESTS`), les autres attendent à l'entrée. Avec quarante,
+  des dépôts échouaient faute de connexion à la base. Avec un processeur entier, essayer 40.
+- Le compteur de synchronisation d'une paroisse n'est pris qu'à l'enregistrement final (V58) : deux dépôts ne
+  s'attendent plus.
+- Une lecture refusée parce que le service est saturé (503) est redemandée deux fois par le site.
 - Pages publiques gardées 30 s en mémoire (`PublicCatalogueCache`), vidées à chaque modification du personnel.
 - Limites par adresse IP pensées pour les réseaux mobiles, où beaucoup d'abonnés partagent la même adresse.
   Les codes de suivi inconnus ont leur propre limite, plus stricte.
@@ -66,7 +74,7 @@ Au-delà d'une cinquantaine de fidèles simultanés, l'attente augmente, mais le
 
 ```bash
 HIKARI_MAX_POOL_SIZE=30
-TOMCAT_MAX_THREADS=80
+APP_MAX_SIMULTANEOUS_REQUESTS=40
 APP_RATE_LIMIT_ENABLED=true
 APP_RATE_LIMIT_PUBLIC=300
 APP_RATE_LIMIT_DEMANDE=60

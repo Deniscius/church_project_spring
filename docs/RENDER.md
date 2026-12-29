@@ -23,7 +23,7 @@ Si tu crées **missanye-api** à la main (pas le Blueprint) :
 | Region | `Frankfurt (EU Central)` — sinon Oregon |
 | Root Directory | `Backend` |
 | Dockerfile Path | `./Dockerfile` |
-| Health check | `/actuator/health/liveness` |
+| Health check | laisser vide : à pleine charge la réponse peut dépasser 5 s, et Render redémarrerait un serveur qui travaille |
 | Disk (optionnel) | mount `/app/uploads` |
 
 Ne laisse pas Root Directory vide : le Dockerfile est dans `Backend/`, pas à la racine.
@@ -108,7 +108,7 @@ Si le service a été créé **hors Blueprint**, recopier ces directives dans Da
 
 ### Health check
 
-`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner à Render et à UptimeRobot.
+`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner au service qui garde le serveur éveillé.
 
 ### Stockage fichiers
 

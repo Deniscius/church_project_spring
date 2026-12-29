@@ -26,7 +26,7 @@ services:
     autoDeploy: true
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: ./Backend
-    healthCheckPath: /actuator/health/liveness
+    # Pas de healthCheckPath : à pleine charge la réponse tarde, et Render redémarrerait un serveur qui travaille.
     disk:
       name: missanye-uploads
       mountPath: /app/uploads
@@ -47,8 +47,8 @@ services:
         value: "0"
       - key: HIKARI_CONNECTION_TIMEOUT_MS
         value: "10000"
-      - key: TOMCAT_MAX_THREADS
-        value: "40"
+      - key: APP_MAX_SIMULTANEOUS_REQUESTS
+        value: "10"
       - key: JWT_ISSUER
         value: missanye-api
       - key: JWT_AUDIENCE

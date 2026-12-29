@@ -21,7 +21,7 @@ services:
     autoDeploy: true
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: ./Backend
-    healthCheckPath: /actuator/health
+    # Pas de healthCheckPath : à pleine charge la réponse tarde, et Render redémarrerait un serveur qui travaille.
     disk:
       name: missanye-uploads
       mountPath: /app/uploads
@@ -35,13 +35,13 @@ services:
         value: /app/uploads
       # Pool limité pour la connexion directe Neon.
       - key: HIKARI_MAX_POOL_SIZE
-        value: "5"
+        value: "8"
       - key: HIKARI_MIN_IDLE
         value: "0"
       - key: HIKARI_CONNECTION_TIMEOUT_MS
         value: "10000"
-      - key: TOMCAT_MAX_THREADS
-        value: "40"
+      - key: APP_MAX_SIMULTANEOUS_REQUESTS
+        value: "10"
       - key: JWT_ISSUER
         value: missanye-api
       - key: JWT_AUDIENCE

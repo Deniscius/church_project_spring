@@ -2,6 +2,18 @@ import { currentSessionEpoch } from './sessionEpoch';
 import { getApiBaseUrl } from '../../config/apiBaseUrl';
 import { watchSlowness } from './slowService';
 
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** Une lecture refusée parce que le service est saturé (503) est redemandée deux fois, à des moments différents pour chacun. */
+async function readWithPatience(send) {
+  let response = await send();
+  for (let attempt = 1; attempt <= 2 && response.status === 503; attempt += 1) {
+    await pause(attempt * 2_000 + Math.random() * 2_000);
+    response = await send();
+  }
+  return response;
+}
+
 /**
  * @param {string} path
  * @param {RequestInit} [options]
@@ -54,12 +66,13 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
 
   let response;
   try {
-    const sent = fetch(`${apiBaseUrl}${urlPath}`, {
+    const send = () => fetch(`${apiBaseUrl}${urlPath}`, {
       ...options,
       headers,
       credentials,
       signal: signal || options.signal,
     });
+    const sent = isMutation ? send() : readWithPatience(send);
     response = await (quiet ? sent : watchSlowness(sent));
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err || '');
@@ -99,7 +112,7 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
     } catch {
       /* corps non JSON */
     }
-    if (response.status >= 500 && traceId) {
+    if (response.status >= 500 && response.status !== 503 && traceId) {
       message = `${message} Référence support : ${traceId}.`;
     }
     const error = new Error(message);

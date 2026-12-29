@@ -165,7 +165,7 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
             case "types"->{people("Demande",r->r.path("libelle").asText(),r->r.path("description").asText(""));state("",r->proposed(r,"Non proposé"));}
             case "prices"->{people("Tarif",r->r.path("nomForfait").asText(),r->label(r.path("natureForfait").asText(""))+(r.path("nombreCelebration").asInt(1)>1?", "+r.path("nombreCelebration").asInt()+" messes":"")+(r.path("isActive").asBoolean(true)?"":", non proposé"));money();}
             case "team"->{people("Nom",AdministrationPane::person,r->label(r.path("role").asText("")));state("",r->proposed(r,"Accès fermé"));}
-            case "choirs"->people("Chorale",r->r.path("nom").asText(),r->r.path("description").asText(""));
+            case "choirs"->{people("Chorale",r->r.path("nom").asText(),r->r.path("description").asText(""));state("",r->r.path("linkedAt").asText("").isBlank()||r.path("linkedAt").isNull()?"":"Reliée");}
             case "transfers"->{people("Demandé le",r->ScreenFormats.date(r.path("createdAt").asText()),r->r.path("motif").asText(""));money();state("État",r->label(r.path("statut").asText("")));}
             case "cash"->{people("Fidèle",r->r.path("fidele").asText("Un(e) chrétien(ne)"),r->ScreenFormats.date(r.path("dateEncaissement").asText()));money();}
             case "invoices"->{people("Facture",r->r.path("refFacture").asText(),r->ScreenFormats.date(r.path("dateEmission").asText()));money();state("État",r->label(r.path("statutPaiement").asText("")));}
@@ -238,7 +238,7 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
             extra("Voir un reçu modèle",service.allowed("parish:read"),()->{var chooser=new FileChooser();chooser.setTitle("Où garder le reçu modèle ?");chooser.setInitialFileName("recu-modele.pdf");var file=chooser.showSaveDialog(getScene().getWindow());if(file!=null)execute(()->{com.missanye.desktop.service.ReceiptExporter.write(file.toPath(),service.sampleReceipt());return true;},r->message.setText("Le reçu modèle est enregistré."));},"secondary-button");
             extra("Retirer le logo",service.allowed("parish-settings:manage"),()->{if(confirm("Retirer le logo ?","Vos reçus n’auront plus d’image.","Retirer le logo",true))execute(()->service.logo(null),r->{changed.run();afterLoad="Le logo est retiré.";load();});},"link-button");
         }
-        if(kind.equals("choirs"))extra("Inviter le responsable",selected!=null&&service.allowed("choir:invite"),()->execute(()->service.invite(selected),this::invitation),"secondary-button");
+        if(kind.equals("choirs"))extra("Relier à Chorale Management",selected!=null&&service.allowed("choir:invite"),()->execute(()->service.invite(selected),this::invitation),"secondary-button");
         filling=false;buttons();
     }
     private VBox emailRow(String kind,String title,JsonNode source){
@@ -250,7 +250,7 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
     private void invitation(JsonNode answer){
         String token=answer.path("token").asText("");var dialog=view.decorate(new Dialog<Void>(),520);dialog.setTitle("Invitation de la chorale");dialog.setHeaderText("Invitation à transmettre");dialog.getDialogPane().getButtonTypes().add(new ButtonType("Fermer",ButtonBar.ButtonData.CANCEL_CLOSE));
         var text=new TextField(token);text.setEditable(false);var copy=new Button("Copier l’invitation");copy.getStyleClass().add("primary-button");copy.setOnAction(e->{var content=new javafx.scene.input.ClipboardContent();content.putString(token);javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);copy.setText("Copiée");});
-        dialog.getDialogPane().setContent(new VBox(12,Ui.text("Envoyez ce code au responsable de la chorale. Il est valable jusqu’au "+ScreenFormats.date(answer.path("expiresAt").asText(""))+"."),text,copy));dialog.showAndWait();
+        dialog.getDialogPane().setContent(new VBox(12,Ui.text("Envoyez ce code au responsable de la chorale. Il l’écrit dans Chorale Management, page « Informations de la chorale ». Le code est valable jusqu’au "+ScreenFormats.date(answer.path("expiresAt").asText(""))+"."),text,copy));dialog.showAndWait();
     }
     private void extra(String title,boolean allowed,Runnable action,String style){if(!allowed)return;var button=new Button(title);button.getStyleClass().add(style);button.setDisable(!service.online());button.setOnAction(e->action.run());extras.getChildren().add(button);}
     private Node control(Field field,JsonNode initial){

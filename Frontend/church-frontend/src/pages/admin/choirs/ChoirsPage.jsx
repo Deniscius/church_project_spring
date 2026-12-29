@@ -10,9 +10,9 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
 import { choirService } from '../../../services/choir.service';
 import { copyText } from '../../../utils/clipboard';
-import { formatJour } from '../../../utils/formatDate';
+import { formatDate, formatJour } from '../../../utils/formatDate';
 
-function ChoirDialog({ choir, save, onClose, onSubmit, onRemove }) {
+function ChoirDialog({ choir, save, onClose, onSubmit, onInvite, onRemove }) {
   const [name, setName] = useState(choir?.nom || '');
   const [description, setDescription] = useState(choir?.description || '');
   const [problem, setProblem] = useState('');
@@ -27,6 +27,7 @@ function ChoirDialog({ choir, save, onClose, onSubmit, onRemove }) {
         <div className="form-field"><label htmlFor="choir-name">Nom</label><AppInput id="choir-name" maxLength={150} value={name} onChange={(event) => setName(event.target.value)} /></div>
         <div className="form-field"><label htmlFor="choir-text">Description <span className="optional">(facultatif)</span></label><AppInput id="choir-text" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
         {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
+        {onInvite ? <button type="button" className="text-action" onClick={onInvite}>Donner un nouveau code</button> : null}
         {onRemove ? <button type="button" className="text-action danger" onClick={onRemove}>Retirer cette chorale</button> : null}
       </div>
     </AppDialog>
@@ -38,14 +39,14 @@ function InvitationDialog({ invitation, onClose }) {
   return (
     <AppDialog
       open
-      title={`Inviter ${invitation.name}`}
+      title={`Relier ${invitation.name}`}
       confirmLabel="Copier le code"
       cancelLabel="Fermer"
       onCancel={onClose}
       onConfirm={async () => setCopied((await copyText(invitation.token)) ? 'Code copié.' : 'La copie n’a pas marché : sélectionnez le code et copiez-le.')}
     >
       <div className="dialog-form">
-        <p>Envoyez ce code au responsable, en privé. Il sert une seule fois, jusqu’au {formatJour(invitation.expiresAt)}.</p>
+        <p>Envoyez ce code au responsable, en privé. Il l’écrit dans Chorale Management, page « Informations de la chorale ». Le code sert une seule fois, jusqu’au {formatJour(invitation.expiresAt)}.</p>
         <div className="form-field"><label htmlFor="choir-code">Code d’invitation</label><AppInput id="choir-code" readOnly value={invitation.token} onFocus={(event) => event.target.select()} /></div>
         <p role="status">{copied}</p>
       </div>
@@ -76,6 +77,7 @@ export default function ChoirsPage() {
     },
   });
   const open = (next) => { save.reset(); setInfo(''); setDialog(next); };
+  const invite = (choir) => { open(null); save.mutate({ action: () => choirService.invite(choir.publicId), choir }); };
 
   return (
     <div className="stack">
@@ -88,8 +90,8 @@ export default function ChoirsPage() {
       <ul className="rows">
         {(data || []).map((choir) => (
           <li key={choir.publicId} className="row-item">
-            <div><p><strong>{choir.nom}</strong></p>{choir.description ? <small>{choir.description}</small> : null}</div>
-            {canInvite ? <button type="button" className="text-action" aria-label={`Inviter le responsable, ${choir.nom}`} disabled={save.isPending} onClick={() => { open(null); save.mutate({ action: () => choirService.invite(choir.publicId), choir }); }}>Inviter le responsable</button> : null}
+            <div><p><strong>{choir.nom}</strong></p>{choir.description ? <small>{choir.description}</small> : null}{choir.linkedAt ? <small>Reliée le {formatDate(choir.linkedAt)}</small> : null}</div>
+            {canInvite && !(choir.linkedAt && canEdit) ? <button type="button" className="text-action" aria-label={`${choir.linkedAt ? 'Nouveau code' : 'Relier'}, ${choir.nom}`} disabled={save.isPending} onClick={() => invite(choir)}>{choir.linkedAt ? 'Nouveau code' : 'Relier'}</button> : null}
             {canEdit ? <button type="button" className="text-action" aria-label={`Modifier ${choir.nom}`} onClick={() => open({ type: 'form', choir })}>Modifier</button> : null}
           </li>
         ))}
@@ -99,6 +101,7 @@ export default function ChoirsPage() {
           choir={dialog.choir}
           save={save}
           onClose={() => setDialog(null)}
+          onInvite={dialog.choir?.linkedAt && canInvite ? () => invite(dialog.choir) : null}
           onRemove={dialog.choir ? () => open({ type: 'remove', choir: dialog.choir }) : null}
           onSubmit={(values) => save.mutate({
             action: () => (dialog.choir ? choirService.update(dialog.choir.publicId, values) : choirService.create(parishId, values)),

@@ -29,7 +29,9 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -65,8 +67,9 @@ public class ChoraleServiceImpl implements ChoraleService {
     public List<ChoraleResponse> list(UUID paroissePublicId) {
         Paroisse paroisse = parish(paroissePublicId);
         tenantAccessService.checkParoisseAccess(paroisse);
-        return choraleRepository.findAllByParoisse_PublicIdAndStatusDelFalseOrderByNomAsc(paroissePublicId)
-                .stream().map(this::response).toList();
+        var choirs = choraleRepository.findAllByParoisse_PublicIdAndStatusDelFalseOrderByNomAsc(paroissePublicId);
+        var links = links(choirs);
+        return choirs.stream().map(choir -> response(choir, links.get(choir.getId()))).toList();
     }
 
     @Override
@@ -171,11 +174,21 @@ public class ChoraleServiceImpl implements ChoraleService {
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse non trouvée"));
     }
 
+    private Map<Long, LocalDateTime> links(List<Chorale> choirs) {
+        if (choirs.isEmpty()) return Map.of();
+        return invitationRepository.findLinks(choirs.stream().map(Chorale::getId).toList()).stream()
+                .collect(Collectors.toMap(ChoraleInvitationRepository.Link::choraleId, ChoraleInvitationRepository.Link::linkedAt));
+    }
+
     private ChoraleResponse response(Chorale c) {
+        return response(c, links(List.of(c)).get(c.getId()));
+    }
+
+    private ChoraleResponse response(Chorale c, LocalDateTime linkedAt) {
         Paroisse p = c.getParoisse();
         Doyenne d = p.getDoyenne();
         return new ChoraleResponse(c.getPublicId(), c.getNom(), c.getDescription(), c.getIsActive(),
-                p.getPublicId(), p.getNom(), d.getPublicId(), d.getNom(), c.getCreatedAt(), c.getUpdatedAt());
+                p.getPublicId(), p.getNom(), d.getPublicId(), d.getNom(), c.getCreatedAt(), c.getUpdatedAt(), linkedAt);
     }
 
     private ChoraleClaimResponse claim(Chorale c) {

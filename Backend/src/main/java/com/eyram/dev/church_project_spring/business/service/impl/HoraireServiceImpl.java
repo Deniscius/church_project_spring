@@ -362,13 +362,24 @@ public class HoraireServiceImpl implements HoraireService {
         if (date == null) {
             return List.of();
         }
-        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
-                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
-
-        List<Horaire> weekly = horaireRepository
-                .findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueIsNull(paroisse);
-        List<Horaire> oneOffs = horaireRepository
-                .findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueBetween(paroisse, date, date);
+        LecturesDepot lectures = LecturesDepot.enCours();
+        LecturesDepot.Programme programme = lectures == null ? null : lectures.programmes.get(paroissePublicId);
+        if (programme == null || !programme.couvre(date)) {
+            Paroisse paroisse = programme != null ? programme.paroisse()
+                    : paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
+                            .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
+            // Pendant un dépôt, une seule lecture couvre toutes les dates d'une trentaine.
+            LocalDate fin = lectures == null ? date : date.plusDays(60);
+            programme = new LecturesDepot.Programme(paroisse,
+                    programme != null ? programme.semaine() : horaireRepository
+                            .findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueIsNull(paroisse),
+                    horaireRepository.findByParoisseAndIsActiveTrueAndStatusDelFalseAndDateSpecifiqueBetween(
+                            paroisse, date, fin),
+                    date, fin);
+            if (lectures != null) lectures.programmes.put(paroissePublicId, programme);
+        }
+        List<Horaire> weekly = programme.semaine();
+        List<Horaire> oneOffs = programme.dates().stream().filter(h -> date.equals(h.getDateSpecifique())).toList();
 
         ProgrammeJourResponse day = buildProgrammeDay(date, weekly, oneOffs);
         if (day.creneaux().isEmpty()) {

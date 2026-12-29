@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** Choisit, contrôle et enregistre les dates et les heures des messes d'une demande. */
@@ -34,6 +36,16 @@ class DemandeDatesPlanner {
     private final DemandeDateRepository demandeDateRepository;
     private final DemandeSchedulingPolicy demandeSchedulingPolicy;
     private final HoraireService horaireService;
+
+    private Optional<Horaire> horaire(UUID publicId) {
+        LecturesDepot lectures = LecturesDepot.enCours();
+        if (lectures == null) return horaireRepository.findByPublicIdAndStatusDelFalse(publicId);
+        Horaire connu = lectures.horaires.get(publicId);
+        if (connu != null) return Optional.of(connu);
+        Optional<Horaire> lu = horaireRepository.findByPublicIdAndStatusDelFalse(publicId);
+        lu.ifPresent(horaire -> lectures.horaires.put(publicId, horaire));
+        return lu;
+    }
 
     void validateDates(DemandeRequest request, ForfaitTarif forfaitTarif) {
         Integer nombreCelebrations = forfaitTarif.getNombreCelebration();
@@ -151,7 +163,7 @@ class DemandeDatesPlanner {
             CelebrationSlotRequest slot = byDate.get(date);
             Horaire slotHoraire = null;
             if (slot.horairePublicId() != null) {
-                slotHoraire = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
+                slotHoraire = horaire(slot.horairePublicId())
                         .orElseThrow(() -> new ResourceNotFoundException("Horaire introuvable"));
                 DemandeServiceImpl.requireActive(Boolean.TRUE.equals(slotHoraire.getIsActive()), "Cet horaire n'est plus disponible");
                 if (!slotHoraire.getParoisse().getPublicId().equals(paroisse.getPublicId())) {
@@ -204,7 +216,7 @@ class DemandeDatesPlanner {
                 .filter(slot -> slot != null && slot.horairePublicId() != null)
                 .findFirst()
                 .map(slot -> {
-                    Horaire h = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
+                    Horaire h = horaire(slot.horairePublicId())
                             .orElse(null);
                     if (h != null && !h.getParoisse().getPublicId().equals(paroisse.getPublicId())) {
                         return null;
@@ -439,7 +451,7 @@ class DemandeDatesPlanner {
             CelebrationSlotRequest slot = slotsByDate.get(date);
             if (slot != null) {
                 if (slot.horairePublicId() != null) {
-                    Horaire slotHoraire = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
+                    Horaire slotHoraire = horaire(slot.horairePublicId())
                             .orElseThrow(() -> new ResourceNotFoundException("Horaire introuvable"));
                     demandeDate.setHoraire(slotHoraire);
                 }

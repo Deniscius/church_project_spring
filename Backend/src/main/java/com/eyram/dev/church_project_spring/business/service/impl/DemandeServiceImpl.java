@@ -107,6 +107,12 @@ public class DemandeServiceImpl implements DemandeService {
     @Override
     @com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope
     public DemandeResponse create(DemandeRequest request) {
+        try (LecturesDepot lectures = LecturesDepot.ouvrir()) {
+            return deposer(request);
+        }
+    }
+
+    private DemandeResponse deposer(DemandeRequest request) {
 
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(request.paroissePublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));

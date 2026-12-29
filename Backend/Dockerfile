@@ -62,6 +62,7 @@ ENV SPRING_PROFILES_ACTIVE=prod \
     APP_STORAGE_ROOT=/app/uploads \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
+    MALLOC_ARENA_MAX=2 \
     JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
 # Répétition du démarrage, sans base ni réseau : Java garde les classes déjà lues (application.jsa) et
@@ -83,4 +84,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health/liveness" || exit 1
 
 # Forme exec (PID 1 = JVM). extract --layers (Boot 3.3+) → thin application.jar + libs.
-ENTRYPOINT ["java", "-XX:SharedArchiveFile=application.jsa", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-jar", "application.jar"]
+# Mémoire plafonnée pour 512 Mo : à 75 % pour les objets seuls, Render coupait le serveur plusieurs fois par jour.
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=application.jsa", "-XX:TieredStopAtLevel=1", \
+    "-Xms64m", "-Xmx224m", "-Xss512k", "-XX:ReservedCodeCacheSize=64m", "-jar", "application.jar"]

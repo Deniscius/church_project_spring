@@ -1,12 +1,12 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { paymentService } from '../../services/payment.service';
+import { catalogueQuery } from '../../services/http/catalogue';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const toAmount = (montant) => Math.round(Number(montant) || 0);
 const byMode = (rows) => Object.fromEntries((rows || []).map((row) => [row.mode, row]));
 const feesQuery = (amount) => ({
   queryKey: ['paiements', 'frais', amount],
-  queryFn: () => paymentService.feesForAmount(amount),
+  queryFn: catalogueQuery(`/paiements/frais?montant=${amount}`),
   enabled: amount > 0,
   staleTime: 10 * 60_000,
   select: byMode,

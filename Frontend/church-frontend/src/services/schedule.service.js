@@ -1,14 +1,8 @@
 import { apiClient } from './http/apiClient';
 
 export const scheduleService = {
-  /** Accueil : horaires des paroisses à abonnement actif. */
-  listPublicForActiveParishes: () =>
-    apiClient('/horaires/public/paroisses-actives', {}, { auth: false }),
   getByParish: (paroissePublicId) =>
     apiClient(`/horaires/paroisse/${paroissePublicId}`, {}, { auth: true }),
-
-  getByParishPublic: (paroissePublicId) =>
-    apiClient(`/horaires/paroisse/${paroissePublicId}`, {}, { auth: false }),
 
   /** Programme résolu (hebdo + ajouts ponctuels + personnalisation de date). */
   getProgramme: (paroissePublicId, { debut, fin, signal } = {}) => {

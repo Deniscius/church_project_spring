@@ -34,11 +34,11 @@ public class SmsOutboxWorker {
   public void deliver() {
     if (!properties.ready() || !rest.awake()) return;
     for (var sms : outbox.claim()) {
-      rest.touch();
       try {
         var message = outbox.decode(sms);
         post(message.to(), message.body());
         outbox.finish(sms, true, null);
+        rest.touch();
       } catch (Exception failure) {
         String reason =
             failure instanceof RestClientResponseException e

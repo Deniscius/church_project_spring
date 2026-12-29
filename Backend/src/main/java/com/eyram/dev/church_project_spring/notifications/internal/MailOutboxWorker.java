@@ -28,7 +28,6 @@ public class MailOutboxWorker {
     var sender = senders.getIfAvailable();
     if (sender == null || !rest.awake()) return;
     for (var mail : outbox.claim()) {
-      rest.touch();
       try {
         var content = outbox.decode(mail);
         var message = new SimpleMailMessage();
@@ -38,6 +37,7 @@ public class MailOutboxWorker {
         message.setText(content.body());
         sender.send(message);
         outbox.sent(mail);
+        rest.touch();
       } catch (Exception failure) {
         outbox.failed(mail, failure);
         // No recipient, token, SMTP response or body in logs.

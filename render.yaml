@@ -66,8 +66,9 @@ services:
         value: noreply@missanye.com
       - key: SPRING_MAIL_HOST
         value: smtp-relay.brevo.com
+      # Render gratuit bloque 25, 465 et 587 ; Brevo accepte 2525.
       - key: SPRING_MAIL_PORT
-        value: "587"
+        value: "2525"
       - key: SPRING_MAIL_SMTP_AUTH
         value: "true"
       - key: SPRING_MAIL_STARTTLS_ENABLE

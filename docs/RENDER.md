@@ -54,7 +54,7 @@ Il reste à créer **Postgres** (`missanye-db`, même région) et le **static si
    | `JWT_SECRET` | `(openssl rand -base64 32)` |
    | `APP_CORS_ALLOWED_ORIGINS` | `https://missanye-web.onrender.com` |
    | `SPRING_MAIL_HOST` | `smtp-relay.brevo.com` (défini par le Blueprint) |
-   | `SPRING_MAIL_PORT` | `587` (STARTTLS) |
+   | `SPRING_MAIL_PORT` | `2525` (STARTTLS) : Render gratuit bloque 25, 465 et 587 |
    | `SPRING_MAIL_USERNAME` | identifiant SMTP fourni par Brevo |
    | `SPRING_MAIL_PASSWORD` | **clé SMTP Brevo**, jamais la clé API |
    | `APP_MAIL_FROM` | expéditeur vérifié dans Brevo (ex. `noreply@missanye.com`) |
@@ -112,7 +112,7 @@ Si le service a été créé **hors Blueprint**, recopier ces directives dans Da
 
 ### Stockage fichiers
 
-Sans disque monté, logos / scans sont **perdus** à chaque redeploy. Le blueprint monte `/app/uploads` (`APP_STORAGE_ROOT`, user non-root du Dockerfile). Pour multi-instances, prévoir S3/MinIO plus tard (voir `docs/SCALING.md`).
+Les logos et les scans sont enregistrés dans PostgreSQL et recopiés sur le disque à la demande : un redémarrage ne les efface plus. Le disque `/app/uploads` du blueprint est facultatif ; en offre gratuite, retirer le bloc `disk`.
 
 ### Cold start (free / starter)
 
@@ -127,10 +127,11 @@ Neon gratuit compte le temps où la base est éveillée. Elle s'endort après ci
 - Render donne 750 heures par mois **à tout l'espace de travail**, pas à chaque service. Un service allumé jour et nuit en prend 744 sur un mois de 31 jours : il ne reste rien pour un deuxième.
 - Garder un seul service éveillé, et seulement le jour : de 5 h à 22 h, il consomme environ 535 heures. Les autres services gratuits doivent pouvoir dormir.
 - Adresse à visiter pour garder le serveur éveillé : `/actuator/health/liveness`, toutes les 10 minutes. Ne pas surveiller une page qui lit la base.
-- La nuit, la première visite réveille le serveur en une minute environ ; le site l'explique au visiteur. Les rappels et annulations en retard partent au réveil.
-- `HIKARI_MIN_IDLE` : `0`.
+- La nuit, la première visite réveille le serveur. Avec 0,1 processeur, le démarrage mesuré est d'environ 3 min 20 (7 min 18 avant la répétition de démarrage faite dans le `Dockerfile`). Les rappels et annulations en retard partent au réveil.
+- Pendant ce temps, le site affiche paroisses, horaires et tarifs depuis la dernière copie connue : celle du téléphone, sinon celle de Vercel (`Frontend/church-frontend/api/catalogue.js`, qui utilise `VITE_API_BASE_URL`). Seul l'envoi d'une demande attend le serveur.
+- `HIKARI_MIN_IDLE` : `0`. Une connexion inutilisée se ferme après une minute (`HIKARI_IDLE_TIMEOUT_MS`), sinon elle garde la base éveillée.
 - Avec Neon, ne pas garder une base PostgreSQL payante chez Render.
-- Sans disque payant, les logos et les pièces d'inscription disparaissent à chaque redémarrage.
+- Logos et pièces d'inscription : conservés dans la base (`stored_file`). Le disque n'est qu'une copie de lecture ; aucun disque payant n'est nécessaire. Les fichiers perdus avant cette version sont à envoyer de nouveau.
 
 ### SMS (D7 Networks)
 

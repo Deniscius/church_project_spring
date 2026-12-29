@@ -1,4 +1,4 @@
-/** Signale à l'écran une réponse qui tarde : en offre gratuite, le serveur peut mettre une minute à démarrer. */
+/** Signale à l'écran une réponse qui tarde : en offre gratuite, le serveur peut mettre quelques minutes à démarrer. */
 const SLOW_AFTER_MS = 5_000;
 const listeners = new Set();
 let slow = 0;

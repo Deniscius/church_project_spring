@@ -45,7 +45,7 @@ public class DatabaseRest extends OncePerRequestFilter {
         return !enabled || now.isBefore(lastUse.plus(ACTIVE)) || now.atZone(ZoneOffset.UTC).getMinute() < HOURLY_MINUTES;
     }
 
-    /** Il reste du travail à finir. */
+    /** Un travail vient d'aboutir : il en reste peut-être. Un échec répété, lui, ne tient pas la base éveillée. */
     public void touch() {
         lastUse = clock.instant();
     }

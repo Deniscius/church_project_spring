@@ -1472,7 +1472,18 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, role, label, new HttpHeaders())).isIn(401, 403);
     }
 
-    /** Le comptable demande, l'administrateur règle le compte bancaire, la plateforme paie. */
+    @Test
+    void aFileSurvivesARestartThatEmptiesTheDisk(@Autowired com.eyram.dev.church_project_spring.documents.StoredFileService files) throws Exception {
+        byte[] pdf = "%PDF-1.4 mandat".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String path = files.storeInscriptionDocument(new org.springframework.mock.web.MockMultipartFile(
+                "mandat", "mandat.pdf", "application/pdf", pdf), "mandat");
+        java.nio.file.Files.delete(files.resolveAbsolute(path));
+        org.assertj.core.api.Assertions.assertThat(files.loadAsResource(path).getContentAsByteArray()).isEqualTo(pdf);
+
+        files.deleteAfterCommit(path);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> files.loadAsResource(path)).hasMessage("Fichier introuvable");
+    }
+
     @Test
     void anSmsIsPaidOnceAndNeverBeyondTheDailyLimit() throws Exception {
         var answers = new java.util.concurrent.ConcurrentLinkedQueue<>(java.util.List.of(402, 200, 500));
@@ -1535,6 +1546,7 @@ class ApplicationStartupSmokeTest {
         throw new AssertionError("SMS attendu : " + expected);
     }
 
+    /** Le comptable demande, l'administrateur règle le compte bancaire, la plateforme paie. */
     @Test
     void onlyTheParishAccountantRequestsAPayoutToTheAccountSetByTheAdministrator() throws Exception {
         var own = isolatedParish("CI payout own");

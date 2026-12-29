@@ -12,8 +12,7 @@ import { validateOptionalPhone } from '../../utils/phone';
 import { FieldLabel } from '../../components/ui/HelpTip';
 import StepHelpBanner from '../../components/ui/StepHelpBanner';
 import { inscriptionService } from '../../services/inscription.service';
-import { planSaasService } from '../../services/planSaas.service';
-import { apiClient } from '../../services/http/apiClient';
+import { catalogueQuery } from '../../services/http/catalogue';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { emailError } from '../../utils/email';
 import { HELP } from '../../constants/helpTips';
@@ -123,14 +122,14 @@ export default function ParishRegistrationPage() {
 
   const { data: doyennes = [], isLoading: loadingDoyennes } = useQuery({
     queryKey: ['doyennes', 'public'],
-    queryFn: () => apiClient('/doyennes'),
+    queryFn: catalogueQuery('/doyennes'),
     staleTime: 10 * 60_000,
     select: (data) => (Array.isArray(data) ? data : []),
   });
 
   const { data: annuaire = [], isLoading: loadingAnnuaire } = useQuery({
     queryKey: ['annuaire', form.doyennePublicId],
-    queryFn: () => apiClient(`/paroisses/annuaire/${form.doyennePublicId}`),
+    queryFn: catalogueQuery(`/paroisses/annuaire/${form.doyennePublicId}`),
     enabled: Boolean(form.doyennePublicId),
     staleTime: 10 * 60_000,
     select: (data) => (Array.isArray(data) ? data : []),
@@ -142,7 +141,7 @@ export default function ParishRegistrationPage() {
     isError: plansError,
   } = useQuery({
     queryKey: ['plans-saas', 'public'],
-    queryFn: planSaasService.listPublic,
+    queryFn: catalogueQuery('/plans-saas/public'),
     staleTime: 5 * 60_000,
     select: (data) => (Array.isArray(data) ? data : []).map((plan) => ({
       value: plan.code,

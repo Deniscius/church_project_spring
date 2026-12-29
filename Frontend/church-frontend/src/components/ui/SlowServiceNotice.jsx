@@ -12,7 +12,7 @@ export default function SlowServiceNotice() {
 
   return (
     <div role="status">
-      {slow ? <p className="slow-service">Le service se met en route. Gardez cette page ouverte, cela peut prendre une minute.</p> : null}
+      {slow ? <p className="slow-service">Le service se met en route. Gardez cette page ouverte, cela peut prendre quelques minutes.</p> : null}
     </div>
   );
 }

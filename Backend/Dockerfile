@@ -64,9 +64,23 @@ ENV SPRING_PROFILES_ACTIVE=prod \
     LC_ALL=C.UTF-8 \
     JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
+# Répétition du démarrage, sans base ni réseau : Java garde les classes déjà lues (application.jsa) et
+# le serveur se réveille plus vite. La connexion refusée à la fin est attendue ; les valeurs sont factices.
+RUN SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:1/repetition \
+    SPRING_DATASOURCE_USERNAME=repetition SPRING_DATASOURCE_PASSWORD=repetition \
+    JWT_SECRET=cmVwZXRpdGlvbi1kdS1kZW1hcnJhZ2Utc2Fucy12YWxldXI= \
+    APP_CORS_ALLOWED_ORIGINS=https://repetition.invalid SPRING_FLYWAY_ENABLED=false \
+    SPRING_JPA_HIBERNATE_DDL_AUTO=none \
+    SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect \
+    SPRING_JPA_PROPERTIES_HIBERNATE_BOOT_ALLOW_JDBC_METADATA_ACCESS=false \
+    HIKARI_CONNECTION_TIMEOUT_MS=250 \
+    java -XX:ArchiveClassesAtExit=application.jsa -jar application.jar > /tmp/repetition.log 2>&1 \
+    || test -s application.jsa || echo "Démarrage rapide indisponible, démarrage normal conservé"; \
+    rm -f /tmp/repetition.log
+
 # Render injecte PORT ; Spring : server.port=${PORT:8081}
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/actuator/health/liveness" || exit 1
 
 # Forme exec (PID 1 = JVM). extract --layers (Boot 3.3+) → thin application.jar + libs.
-ENTRYPOINT ["java", "-jar", "application.jar"]
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=application.jsa", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-jar", "application.jar"]

@@ -22,13 +22,15 @@ class StoredFileServiceTest {
     @TempDir
     Path tempDir;
 
+    private final com.eyram.dev.church_project_spring.documents.internal.FileArchive archive =
+            org.mockito.Mockito.mock(com.eyram.dev.church_project_spring.documents.internal.FileArchive.class);
     private StoredFileService service;
 
     @BeforeEach
     void setUp() throws Exception {
         StorageProperties properties = new StorageProperties();
         properties.setRoot(tempDir.toString());
-        service = new StoredFileService(properties);
+        service = new StoredFileService(properties, archive);
         service.init();
     }
 
@@ -37,6 +39,17 @@ class StoredFileServiceTest {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @Test
+    void aFileLostByARestartComesBackFromTheDatabase() throws Exception {
+        String path = storePdf();
+        byte[] content = Files.readAllBytes(service.resolveAbsolute(path));
+        org.mockito.Mockito.verify(archive).save(path, content);
+        Files.delete(service.resolveAbsolute(path));
+        org.mockito.Mockito.when(archive.find(path)).thenReturn(java.util.Optional.of(content));
+
+        org.junit.jupiter.api.Assertions.assertArrayEquals(content, service.loadAsResource(path).getContentAsByteArray());
     }
 
     @Test

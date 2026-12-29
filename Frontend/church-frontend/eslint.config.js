@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist']),
   {
-    files: ['vite.config.js', 'eslint.config.js'],
+    files: ['vite.config.js', 'eslint.config.js', 'api/**'],
     extends: [js.configs.recommended],
     languageOptions: {
       globals: globals.node,
@@ -15,7 +15,7 @@ export default defineConfig([
   },
   {
     files: ['**/*.{js,jsx}'],
-    ignores: ['vite.config.js', 'eslint.config.js'],
+    ignores: ['vite.config.js', 'eslint.config.js', 'api/**'],
     extends: [
       js.configs.recommended,
       reactHooks.configs.flat.recommended,

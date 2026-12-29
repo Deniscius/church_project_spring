@@ -1344,6 +1344,13 @@ a.btn-ghost:focus {
   pointer-events: none;
 }
 
+.slow-service {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--tint);
+  text-align: center;
+}
+
 .toast-bubble {
   pointer-events: auto;
   display: flex;

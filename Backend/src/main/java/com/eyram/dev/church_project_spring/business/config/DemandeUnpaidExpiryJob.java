@@ -24,6 +24,7 @@ public class DemandeUnpaidExpiryJob implements ApplicationRunner {
 
     private final DemandeService demandeService;
     private final DemandePaymentProperties properties;
+    private final com.eyram.dev.church_project_spring.shared.DatabaseRest rest;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -44,7 +45,7 @@ public class DemandeUnpaidExpiryJob implements ApplicationRunner {
 
     @Scheduled(cron = "${app.demande.unpaid-cancel-cron:0 20 * * * *}")
     public void scheduledSweep() {
-        if (properties.isUnpaidAutoCancelEnabled()) {
+        if (properties.isUnpaidAutoCancelEnabled() && rest.awake()) {
             sweepCancel("planifié");
         }
     }

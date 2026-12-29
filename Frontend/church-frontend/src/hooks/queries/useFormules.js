@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { qk, useTypeDemandesByParishQuery } from './usePublicReferentiel';
-import { pricingService } from '../../services/pricing.service';
+import { catalogueQuery } from '../../services/http/catalogue';
 import {
   getForfaitDureeLabel,
   isMultiCelebrationForfait,
@@ -60,7 +60,7 @@ export function useFormules(paroissePublicId) {
   const forfaitQueries = useQueries({
     queries: (types || []).map((type) => ({
       queryKey: qk.forfaitsActifs(type.publicId),
-      queryFn: () => pricingService.getActiveByTypeDemandePublic(type.publicId),
+      queryFn: catalogueQuery(`/forfait-tarifs/type-demande/${type.publicId}/actifs`),
       staleTime: 10 * 60_000,
       select: active,
     })),

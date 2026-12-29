@@ -50,28 +50,32 @@ public class MailOutbox {
   public void enqueue(String to, String subject, String body) {
     if (to == null || to.isBlank()) return;
     UUID id = UUID.randomUUID();
-    try {
-      byte[] nonce = new byte[12];
-      random.nextBytes(nonce);
-      Cipher cipher = cipher(Cipher.ENCRYPT_MODE, id, nonce);
-      byte[] encrypted =
-          cipher.doFinal(json.writeValueAsBytes(new Message(to.trim(), subject, body)));
-      byte[] payload =
-          ByteBuffer.allocate(nonce.length + encrypted.length).put(nonce).put(encrypted).array();
-      jdbc.update("INSERT INTO mail_outbox(id,payload) VALUES (?,?)", id, payload);
-    } catch (Exception e) {
-      throw new IllegalStateException("Impossible de conserver l'e-mail à envoyer", e);
-    }
+    jdbc.update("INSERT INTO mail_outbox(id,payload) VALUES (?,?)", id, seal(id, new Message(to.trim(), subject, body)));
   }
 
   public Message decode(Claimed mail) throws Exception {
-    var buffer = ByteBuffer.wrap(mail.payload());
+    return open(mail.id(), mail.payload());
+  }
+
+  byte[] seal(UUID id, Message message) {
+    try {
+      byte[] nonce = new byte[12];
+      random.nextBytes(nonce);
+      byte[] encrypted = cipher(Cipher.ENCRYPT_MODE, id, nonce).doFinal(json.writeValueAsBytes(message));
+      return ByteBuffer.allocate(nonce.length + encrypted.length).put(nonce).put(encrypted).array();
+    } catch (Exception e) {
+      throw new IllegalStateException("Impossible de conserver le message à envoyer", e);
+    }
+  }
+
+  Message open(UUID id, byte[] payload) throws Exception {
+    var buffer = ByteBuffer.wrap(payload);
     byte[] nonce = new byte[12];
     buffer.get(nonce);
     byte[] encrypted = new byte[buffer.remaining()];
     buffer.get(encrypted);
     return json.readValue(
-        cipher(Cipher.DECRYPT_MODE, mail.id(), nonce).doFinal(encrypted), Message.class);
+        cipher(Cipher.DECRYPT_MODE, id, nonce).doFinal(encrypted), Message.class);
   }
 
   private Cipher cipher(int mode, UUID id, byte[] nonce) throws GeneralSecurityException {

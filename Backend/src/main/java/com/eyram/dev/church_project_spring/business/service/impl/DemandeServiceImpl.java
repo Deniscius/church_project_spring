@@ -116,6 +116,7 @@ public class DemandeServiceImpl implements DemandeService {
     private final DemandePaymentProperties demandePaymentProperties;
     private final Clock clock;
     private final AppMailService appMailService;
+    private final com.eyram.dev.church_project_spring.business.service.DemandeNotifier notifier;
     private final ParishResponseCache responseCache;
 
     @Override
@@ -212,6 +213,7 @@ public class DemandeServiceImpl implements DemandeService {
         factureRepository.save(facture);
 
         auditDemand("DEMAND_CREATED", savedDemande);
+        notifier.created(savedDemande, savedDemande.getStatutValidation() == StatutValidationEnum.EN_ATTENTE);
         return buildDemandeResponse(savedDemande);
     }
 
@@ -998,6 +1000,7 @@ public class DemandeServiceImpl implements DemandeService {
     }
 
     private void cancelDemande(Demande demande, String deletedByNom) {
+        notifier.cancelled(demande, SYSTEM_UNPAID_CANCEL_ACTOR.equals(deletedByNom));
         softDeleteRelatedEntities(demande);
         demande.setStatusDel(true);
         demande.setStatutDemande(StatutDemandeEnum.ANNULEE);

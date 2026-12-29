@@ -1,6 +1,6 @@
 package com.eyram.dev.church_project_spring.documents;
 
-import com.eyram.dev.church_project_spring.documents.StorageProperties;
+import com.eyram.dev.church_project_spring.documents.internal.FileArchive;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -17,12 +17,14 @@ import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Stockage local sécurisé : chemins relatifs sous {@code app.storage.root},
+ * Fichiers conservés en base ({@link FileArchive}) ; le disque sous {@code app.storage.root} n'est
+ * qu'une copie de lecture, refaite à la demande après un redémarrage. Chemins relatifs,
  * validation MIME réelle (magic bytes), optimisation logos, noms opaques.
  */
 @Service
@@ -44,6 +46,7 @@ public class StoredFileService {
     );
 
     private final StorageProperties storageProperties;
+    private final FileArchive archive;
     private Path root;
 
     @PostConstruct
@@ -88,16 +91,21 @@ public class StoredFileService {
     }
 
     /**
-     * Programme la suppression après commit afin qu'un rollback SQL ne laisse
-     * jamais la base pointer vers un fichier déjà supprimé.
+     * La copie durable part avec la transaction ; celle du disque, après commit. Un rollback SQL ne laisse
+     * donc jamais la base pointer vers un fichier déjà supprimé.
      */
     public void deleteAfterCommit(String... relativePaths) {
+        if (relativePaths != null) {
+            for (String relativePath : relativePaths) {
+                if (StringUtils.hasText(relativePath)) archive.delete(relativePath);
+            }
+        }
         Runnable cleanup = () -> {
             if (relativePaths == null) {
                 return;
             }
             for (String relativePath : relativePaths) {
-                deleteQuietly(relativePath);
+                deleteFromDisk(relativePath);
             }
         };
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -116,9 +124,21 @@ public class StoredFileService {
         if (!StringUtils.hasText(relativePath)) {
             return;
         }
+        deleteFromDisk(relativePath);
         try {
-            Path target = resolveSafe(relativePath);
-            Files.deleteIfExists(target);
+            archive.delete(relativePath);
+        } catch (Exception ignored) {
+            // best-effort cleanup
+        }
+    }
+
+    private void deleteFromDisk(String relativePath) {
+        if (!StringUtils.hasText(relativePath)) {
+            return;
+        }
+        try {
+            Path target = root.resolve(relativePath).normalize();
+            if (target.startsWith(root)) Files.deleteIfExists(target);
         } catch (Exception ignored) {
             // best-effort cleanup
         }
@@ -185,7 +205,9 @@ public class StoredFileService {
                 throw new BusinessRuleException("Chemin de stockage invalide");
             }
             Files.write(target, bytes);
-            return root.relativize(target).toString().replace('\\', '/');
+            String relativePath = root.relativize(target).toString().replace('\\', '/');
+            archive.save(relativePath, bytes);
+            return relativePath;
         } catch (IOException e) {
             throw new BusinessRuleException("Impossible d'enregistrer le fichier");
         }
@@ -196,10 +218,25 @@ public class StoredFileService {
             throw new BusinessRuleException("Chemin de fichier manquant");
         }
         Path resolved = root.resolve(relativePath).normalize();
-        if (!resolved.startsWith(root) || !Files.isRegularFile(resolved)) {
+        if (!resolved.startsWith(root) || !Files.isRegularFile(resolved) && !restore(resolved)) {
             throw new BusinessRuleException("Fichier introuvable");
         }
         return resolved;
+    }
+
+    /** Le disque a été vidé par un redémarrage : on y remet la copie durable. */
+    private boolean restore(Path target) {
+        var content = archive.find(root.relativize(target).toString().replace('\\', '/'));
+        if (content.isEmpty()) return false;
+        try {
+            Files.createDirectories(target.getParent());
+            Path partial = Files.createTempFile(target.getParent(), "copie", ".tmp");
+            Files.write(partial, content.get());
+            Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException e) {
+            throw new BusinessRuleException("Impossible de relire le fichier");
+        }
     }
 
     private void validateDocument(MultipartFile file, byte[] bytes) {

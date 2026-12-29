@@ -11,9 +11,6 @@ export const pricingService = {
   getActiveByTypeDemande: (typeDemandePublicId) =>
     apiClient(`/forfait-tarifs/type-demande/${typeDemandePublicId}/actifs`, {}, { auth: true }),
 
-  getActiveByTypeDemandePublic: (typeDemandePublicId) =>
-    apiClient(`/forfait-tarifs/type-demande/${typeDemandePublicId}/actifs`, {}, { auth: false }),
-
   create: (payload) =>
     apiClient('/forfait-tarifs', { method: 'POST', body: JSON.stringify(payload) }, { auth: true }),
 

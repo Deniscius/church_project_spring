@@ -1,5 +1,6 @@
 package com.eyram.dev.church_project_spring.notifications.internal;
 
+import com.eyram.dev.church_project_spring.shared.DatabaseRest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 public class MailOutboxWorker {
   private final MailOutbox outbox;
   private final ObjectProvider<JavaMailSender> senders;
+  private final DatabaseRest rest;
 
   @Value("${app.mail.from:noreply@missanye.com}")
   private String from;
@@ -24,7 +26,7 @@ public class MailOutboxWorker {
       scheduler = "mailOutboxScheduler")
   public void deliver() {
     var sender = senders.getIfAvailable();
-    if (sender == null) return;
+    if (sender == null || !rest.awake()) return;
     for (var mail : outbox.claim()) {
       try {
         var content = outbox.decode(mail);
@@ -35,6 +37,7 @@ public class MailOutboxWorker {
         message.setText(content.body());
         sender.send(message);
         outbox.sent(mail);
+        rest.touch();
       } catch (Exception failure) {
         outbox.failed(mail, failure);
         // No recipient, token, SMTP response or body in logs.
@@ -47,7 +50,7 @@ public class MailOutboxWorker {
     }
   }
 
-  @Scheduled(fixedDelay = 3600000, initialDelay = 60000, scheduler = "mailOutboxScheduler")
+  @Scheduled(cron = "30 0 * * * *", scheduler = "mailOutboxScheduler")
   public void maintain() {
     outbox.maintain();
   }

@@ -1,9 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { parishService } from '../../services/parish.service';
-import { requestTypeService } from '../../services/requestType.service';
-import { pricingService } from '../../services/pricing.service';
-import { scheduleService } from '../../services/schedule.service';
-import { paymentTypeService } from '../../services/paymentType.service';
+import { catalogueQuery } from '../../services/http/catalogue';
 
 export const qk = {
   paroissesPublic: ['paroisses', 'public'],
@@ -18,7 +14,7 @@ export const qk = {
 export function useHorairesPublicActivesQuery(options = {}) {
   return useQuery({
     queryKey: qk.horairesPublicActives,
-    queryFn: () => scheduleService.listPublicForActiveParishes(),
+    queryFn: catalogueQuery('/horaires/public/paroisses-actives'),
     // Court : un nouvel horaire admin doit apparaître rapidement.
     staleTime: 60_000,
     refetchOnWindowFocus: true,
@@ -29,7 +25,7 @@ export function useHorairesPublicActivesQuery(options = {}) {
 export function useParoissesPublicQuery(options = {}) {
   return useQuery({
     queryKey: qk.paroissesPublic,
-    queryFn: () => parishService.getAllPublic(),
+    queryFn: catalogueQuery('/paroisses/public'),
     staleTime: 15 * 60_000,
     enabled: options.enabled !== false,
     select: (data) => (data || []).filter((p) => p.isActive !== false),
@@ -39,7 +35,7 @@ export function useParoissesPublicQuery(options = {}) {
 export function useTypeDemandesByParishQuery(paroissePublicId) {
   return useQuery({
     queryKey: qk.typesParish(paroissePublicId),
-    queryFn: () => requestTypeService.getByParishPublic(paroissePublicId),
+    queryFn: catalogueQuery(`/type-demandes/paroisse/${paroissePublicId}`),
     enabled: Boolean(paroissePublicId),
     staleTime: 10 * 60_000,
     select: (data) => (data || []).filter((t) => t.isActive !== false && !t.statusDel),
@@ -49,7 +45,7 @@ export function useTypeDemandesByParishQuery(paroissePublicId) {
 export function useForfaitsActifsQuery(typeDemandePublicId) {
   return useQuery({
     queryKey: qk.forfaitsActifs(typeDemandePublicId),
-    queryFn: () => pricingService.getActiveByTypeDemandePublic(typeDemandePublicId),
+    queryFn: catalogueQuery(`/forfait-tarifs/type-demande/${typeDemandePublicId}/actifs`),
     enabled: Boolean(typeDemandePublicId),
     staleTime: 10 * 60_000,
     select: (data) => (data || []).filter((f) => f.isActive !== false && !f.statusDel),
@@ -59,7 +55,7 @@ export function useForfaitsActifsQuery(typeDemandePublicId) {
 export function useHorairesByParishQuery(paroissePublicId) {
   return useQuery({
     queryKey: qk.horairesParish(paroissePublicId),
-    queryFn: () => scheduleService.getByParishPublic(paroissePublicId),
+    queryFn: catalogueQuery(`/horaires/paroisse/${paroissePublicId}`),
     enabled: Boolean(paroissePublicId),
     staleTime: 10 * 60_000,
     select: (data) => (data || []).filter((h) => h.isActive !== false && !h.statusDel),
@@ -69,7 +65,7 @@ export function useHorairesByParishQuery(paroissePublicId) {
 export function useTypePaiementsPublicQuery(options = {}) {
   return useQuery({
     queryKey: qk.typePaiementsPublic,
-    queryFn: () => paymentTypeService.getAllPublic(),
+    queryFn: catalogueQuery('/type-paiement'),
     staleTime: 30 * 60_000,
     enabled: options.enabled !== false,
   });

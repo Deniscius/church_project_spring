@@ -6,10 +6,6 @@ export const requestTypeService = {
   getByParish: (paroissePublicId) =>
     apiClient(`/type-demandes/paroisse/${paroissePublicId}`, {}, { auth: true }),
 
-  /** Référentiel public (sans JWT) */
-  getByParishPublic: (paroissePublicId) =>
-    apiClient(`/type-demandes/paroisse/${paroissePublicId}`, {}, { auth: false }),
-
   getById: (publicId) => apiClient(`/type-demandes/${publicId}`, {}, { auth: true }),
 
   create: (payload) =>

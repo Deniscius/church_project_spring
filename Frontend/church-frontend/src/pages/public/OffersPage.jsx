@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import LoadState from '../../components/public/LoadState';
 import { ROUTES } from '../../constants/routes';
-import { planSaasService } from '../../services/planSaas.service';
+import { catalogueQuery } from '../../services/http/catalogue';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const INCLUDED = [
@@ -76,7 +76,7 @@ export default function OffersPage() {
     isFetching,
   } = useQuery({
     queryKey: ['plans-saas', 'public', 'offers'],
-    queryFn: planSaasService.listPublic,
+    queryFn: catalogueQuery('/plans-saas/public'),
     staleTime: 5 * 60_000,
   });
 

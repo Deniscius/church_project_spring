@@ -1,10 +1,11 @@
 import { currentSessionEpoch } from './sessionEpoch';
 import { getApiBaseUrl } from '../../config/apiBaseUrl';
+import { watchSlowness } from './slowService';
 
 /**
  * @param {string} path
  * @param {RequestInit} [options]
- * @param {{ auth?: boolean, parse?: 'json' | 'blob' | 'text' | false, signal?: AbortSignal, credentials?: RequestCredentials }} [clientOptions]
+ * @param {{ auth?: boolean, parse?: 'json' | 'blob' | 'text' | false, signal?: AbortSignal, credentials?: RequestCredentials, quiet?: boolean }} [clientOptions]
  */
 export async function apiClient(path, options = {}, clientOptions = {}) {
   const {
@@ -12,6 +13,7 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
     parse = 'json',
     signal,
     credentials = 'include',
+    quiet = false,
   } = clientOptions;
   const sessionEpoch = currentSessionEpoch();
   const urlPath = path.startsWith('/') ? path : `/${path}`;
@@ -52,12 +54,13 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
 
   let response;
   try {
-    response = await fetch(`${apiBaseUrl}${urlPath}`, {
+    const sent = fetch(`${apiBaseUrl}${urlPath}`, {
       ...options,
       headers,
       credentials,
       signal: signal || options.signal,
     });
+    response = await (quiet ? sent : watchSlowness(sent));
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err || '');
     if (import.meta.env.DEV) {

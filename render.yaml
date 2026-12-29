@@ -26,7 +26,7 @@ services:
     autoDeploy: true
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: ./Backend
-    healthCheckPath: /actuator/health
+    healthCheckPath: /actuator/health/liveness
     disk:
       name: missanye-uploads
       mountPath: /app/uploads
@@ -44,7 +44,7 @@ services:
       - key: HIKARI_MAX_POOL_SIZE
         value: "8"
       - key: HIKARI_MIN_IDLE
-        value: "2"
+        value: "0"
       - key: HIKARI_CONNECTION_TIMEOUT_MS
         value: "10000"
       - key: TOMCAT_MAX_THREADS
@@ -66,8 +66,9 @@ services:
         value: noreply@missanye.com
       - key: SPRING_MAIL_HOST
         value: smtp-relay.brevo.com
+      # Render gratuit bloque 25, 465 et 587 ; Brevo accepte 2525.
       - key: SPRING_MAIL_PORT
-        value: "587"
+        value: "2525"
       - key: SPRING_MAIL_SMTP_AUTH
         value: "true"
       - key: SPRING_MAIL_STARTTLS_ENABLE
@@ -101,6 +102,10 @@ services:
       - key: SPRING_MAIL_USERNAME
         sync: false
       - key: SPRING_MAIL_PASSWORD
+        sync: false
+      - key: SMS_ENABLED
+        value: "false"
+      - key: D7_API_TOKEN
         sync: false
 
   # ---------------------------------------------------------------------------

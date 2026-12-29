@@ -23,7 +23,7 @@ Si tu crées **missanye-api** à la main (pas le Blueprint) :
 | Region | `Frankfurt (EU Central)` — sinon Oregon |
 | Root Directory | `Backend` |
 | Dockerfile Path | `./Dockerfile` |
-| Health check | `/actuator/health` |
+| Health check | `/actuator/health/liveness` |
 | Disk (optionnel) | mount `/app/uploads` |
 
 Ne laisse pas Root Directory vide : le Dockerfile est dans `Backend/`, pas à la racine.
@@ -54,7 +54,7 @@ Il reste à créer **Postgres** (`missanye-db`, même région) et le **static si
    | `JWT_SECRET` | `(openssl rand -base64 32)` |
    | `APP_CORS_ALLOWED_ORIGINS` | `https://missanye-web.onrender.com` |
    | `SPRING_MAIL_HOST` | `smtp-relay.brevo.com` (défini par le Blueprint) |
-   | `SPRING_MAIL_PORT` | `587` (STARTTLS) |
+   | `SPRING_MAIL_PORT` | `2525` (STARTTLS) : Render gratuit bloque 25, 465 et 587 |
    | `SPRING_MAIL_USERNAME` | identifiant SMTP fourni par Brevo |
    | `SPRING_MAIL_PASSWORD` | **clé SMTP Brevo**, jamais la clé API |
    | `APP_MAIL_FROM` | expéditeur vérifié dans Brevo (ex. `noreply@missanye.com`) |
@@ -108,15 +108,44 @@ Si le service a été créé **hors Blueprint**, recopier ces directives dans Da
 
 ### Health check
 
-`GET /actuator/health` est `permitAll` — utilisé pour le health check Render.
+`GET /actuator/health/liveness` répond sans interroger la base : c’est l’adresse à donner à Render et à UptimeRobot.
 
 ### Stockage fichiers
 
-Sans disque monté, logos / scans sont **perdus** à chaque redeploy. Le blueprint monte `/app/uploads` (`APP_STORAGE_ROOT`, user non-root du Dockerfile). Pour multi-instances, prévoir S3/MinIO plus tard (voir `docs/SCALING.md`).
+Les logos et les scans sont enregistrés dans PostgreSQL et recopiés sur le disque à la demande : un redémarrage ne les efface plus. Le disque `/app/uploads` du blueprint est facultatif ; en offre gratuite, retirer le bloc `disk`.
 
 ### Cold start (free / starter)
 
 Les instances free s’endorment : premier hit lent. Préférer `starter` pour l’API en démo client.
+
+### Rester dans les offres gratuites (Render + Neon)
+
+Neon gratuit compte le temps où la base est éveillée. Elle s'endort après cinq minutes sans requête.
+
+- Au repos, l'application n'interroge plus la base. Les tâches de fond reprennent à la première visite, et toutes les heures pendant trois minutes (`APP_DATABASE_REST=false` pour revenir au fonctionnement continu).
+- Un rappel ou une annulation peut donc partir avec une heure de retard au plus quand personne n'utilise l'application.
+- Render donne 750 heures par mois **à tout l'espace de travail**, pas à chaque service. Un service allumé jour et nuit en prend 744 sur un mois de 31 jours : il ne reste rien pour un deuxième.
+- Garder un seul service éveillé, et seulement le jour : de 5 h à 22 h, il consomme environ 535 heures. Les autres services gratuits doivent pouvoir dormir.
+- Adresse à visiter pour garder le serveur éveillé : `/actuator/health/liveness`, toutes les 10 minutes. Ne pas surveiller une page qui lit la base.
+- La nuit, la première visite réveille le serveur. Avec 0,1 processeur, le démarrage mesuré est d'environ 3 min 20 (7 min 18 avant la répétition de démarrage faite dans le `Dockerfile`). Les rappels et annulations en retard partent au réveil.
+- Pendant ce temps, le site affiche paroisses, horaires et tarifs depuis la dernière copie connue : celle du téléphone, sinon celle de Vercel (`Frontend/church-frontend/api/catalogue.js`, qui utilise `VITE_API_BASE_URL`). Seul l'envoi d'une demande attend le serveur.
+- `HIKARI_MIN_IDLE` : `0`. Une connexion inutilisée se ferme après une minute (`HIKARI_IDLE_TIMEOUT_MS`), sinon elle garde la base éveillée.
+- Avec Neon, ne pas garder une base PostgreSQL payante chez Render.
+- Logos et pièces d'inscription : conservés dans la base (`stored_file`). Le disque n'est qu'une copie de lecture ; aucun disque payant n'est nécessaire. Les fichiers perdus avant cette version sont à envoyer de nouveau.
+
+### SMS (D7 Networks)
+
+Un seul SMS est prévu : le paiement en ligne confirmé. Les autres étapes sont confirmées par e-mail.
+
+| Variable | Rôle |
+|----------|------|
+| `SMS_ENABLED` | `false` par défaut ; `true` pour envoyer |
+| `D7_API_TOKEN` | clé D7, secret du serveur |
+| `SMS_SENDER` | nom affiché, 11 caractères au plus (`Missanye`) |
+| `SMS_DAILY_LIMIT` | nombre maximum par jour (100) |
+| `SMS_UNIT_COST_XOF` | prix estimé d'un SMS, affiché dans « Mes gains » (25) |
+
+Seuls les mobiles togolais reçoivent un SMS. Un envoi douteux n'est jamais recommencé, pour ne pas payer deux fois.
 
 ### Flyway
 
@@ -161,7 +190,7 @@ docker run --rm -p 8081:8081 \
 ```
 
 Options JVM : variable `JAVA_TOOL_OPTIONS` (pas de shell dans l’`ENTRYPOINT`).
-Healthcheck image : `GET /actuator/health`.
+Healthcheck image : `GET /actuator/health/liveness`.
 
 ## Checklist go-live
 

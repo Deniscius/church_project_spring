@@ -10,7 +10,16 @@ import org.springframework.stereotype.Component;
 public class AuditIntegrityHealthIndicator implements HealthIndicator {
     private final JdbcTemplate jdbc;
     private final RuntimeDatabaseRoleGuard roleGuard;
+    private final com.eyram.dev.church_project_spring.shared.DatabaseRest rest;
+    private volatile Health last;
+
+    /** Base au repos : on redonne la dernière réponse au lieu de la réveiller. */
     @Override public Health health() {
+        if (last == null || rest.awake()) last = check();
+        return last;
+    }
+
+    private Health check() {
         try {
             roleGuard.afterSingletonsInstantiated();
             Boolean intact=jdbc.queryForObject("""

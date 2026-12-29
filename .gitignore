@@ -22,3 +22,6 @@ uploads/
 
 # Python diagnostic test bytecode
 Backend/scripts/__pycache__/
+
+# Maven téléchargé par mvnw
+Backend/.m2/

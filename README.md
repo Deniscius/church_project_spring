@@ -109,8 +109,6 @@ Les secrets se règlent sur l’hébergeur, jamais dans le dépôt. Sans service
 | Application Windows | [Présentation](Desktop/README.md), [par paroisse](docs/DESKTOP_PAROISSE.md), [sans Internet](docs/DESKTOP_HORS_CONNEXION.md), [comparaison avec le site](docs/DESKTOP_PARITE_WEB.md) |
 | Organisation du serveur | [Modules](docs/SPRING_MODULITH.md), [montée en charge](docs/SCALING.md) |
 
-## Auteur
+## Équipe
 
-Missanye est un projet de **Dénis ADJEVI** (ADJEVI Koffi Eyram Dénis), qui en assure la conception, le développement et le suivi.
-
-Ont aussi contribué au code : Kossi KOFFI, Devmodjo et othniel.aghey.
+Missanye est le fruit d’un travail commun. Ont contribué au code : othniel.aghey, Devmodjo, Kossi KOFFI et Dénis ADJEVI.

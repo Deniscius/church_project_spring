@@ -43,7 +43,7 @@ Les espèces se remettent toujours à la paroisse, jamais sur le site.
 3. Le secrétariat enregistre la demande et reçoit l’argent.
 4. Vous repartez avec un reçu. Il porte votre code de suivi.
 
-### Retrouver ma demande ou mon reçu
+### Retrouver une demande ou un reçu
 
 <img src="images/suivi.png" width="220" alt="">
 
@@ -71,7 +71,7 @@ Pour toutes les personnes qui travaillent dans une paroisse.
 
 <img src="images/connexion.png" width="220" alt="">
 
-### Confirmer ou changer mon adresse e-mail
+### Confirmer ou changer une adresse e-mail
 
 Votre adresse personnelle convient. Elle vous sert à vous connecter et à retrouver votre mot de passe.
 
@@ -82,7 +82,7 @@ Votre adresse personnelle convient. Elle vous sert à vous connecter et à retro
 
 <img src="images/admin-profil.png" width="760" alt="">
 
-### J’ai oublié mon mot de passe
+### Mot de passe oublié
 
 1. Sur la page de connexion, touchez **Mot de passe oublié ?**
 2. Écrivez votre identifiant ou votre e-mail, puis touchez **Envoyer le lien**.
@@ -402,7 +402,7 @@ La page **À faire** réunit tout ce qui demande une action, et votre part sur l
 
 <img src="images/plateforme-nomination.png" width="760" alt="">
 
-### Suivre mes gains
+### Suivre les gains
 
 **Mes gains** montre votre part du jour, du mois et depuis le début, par paroisse ou par jour. Elle est de 150 F CFA par demande payée en ligne. Les espèces et les abonnements n’y sont pas comptés.
 
@@ -428,33 +428,33 @@ Les questions les plus fréquentes.
 
 ### Pour les fidèles
 
-**J’ai perdu mon code.**<br>Touchez **Retrouver ma demande**, écrivez votre téléphone et touchez **Recevoir mes codes**. Vous n’aviez pas donné d’e-mail ? Demandez le code au secrétariat.
+**Le code de suivi est perdu.**<br>Touchez **Retrouver ma demande**, écrivez votre téléphone et touchez **Recevoir mes codes**. Vous n’aviez pas donné d’e-mail ? Demandez le code au secrétariat.
 
-**J’ai payé, mais la page dit « en cours ».**<br>Ne payez pas une deuxième fois. Attendez quelques minutes, puis touchez **Vérifier mon paiement**.
+**Le paiement est fait, mais la page dit « en cours ».**<br>Ne payez pas une deuxième fois. Attendez quelques minutes, puis touchez **Vérifier mon paiement**.
 
 **Le site dit que le service se met en route.**<br>Gardez la page ouverte. Tôt le matin ou la nuit, il lui faut parfois une minute pour démarrer.
 
 **Le paiement n’a pas marché.**<br>Votre demande est toujours enregistrée. Ouvrez-la et payez à nouveau.
 
-**Le jour que je veux n’est pas proposé.**<br>La messe est trop proche, ou il n’y en a pas ce jour-là. Choisissez un autre jour ou appelez la paroisse.
+**Le jour voulu n’est pas proposé.**<br>La messe est trop proche, ou il n’y en a pas ce jour-là. Choisissez un autre jour ou appelez la paroisse.
 
-**Je n’ai pas payé à temps.**<br>Des rappels partent par e-mail à partir de 3 jours avant la messe. Une demande impayée est annulée 6 heures avant. Refaites une demande.
+**Le paiement n’a pas été fait à temps.**<br>Des rappels partent par e-mail à partir de 3 jours avant la messe. Une demande impayée est annulée 6 heures avant. Refaites une demande.
 
-**Je me suis trompé dans l’intention.**<br>Appelez le secrétariat avant la messe. Il peut corriger le texte.
+**Il y a une erreur dans l’intention.**<br>Appelez le secrétariat avant la messe. Il peut corriger le texte.
 
 ### Pour les équipes
 
-**Je ne vois pas un menu.**<br>Votre rôle ne le permet pas. L’administrateur de la paroisse peut changer votre rôle.
+**Un menu n’apparaît pas.**<br>Votre rôle ne le permet pas. L’administrateur de la paroisse peut changer votre rôle.
 
 **La paroisse ne peut plus se connecter.**<br>L’abonnement est peut-être fini. Écrivez à l’équipe Missanye.
 
 **Le code à 6 chiffres n’arrive pas.**<br>Regardez dans les indésirables, vérifiez l’adresse, puis demandez un autre code.
 
-**On me dit que l’adresse n’existe pas.**<br>Relisez la partie après le @ : une lettre manque souvent.
+**Le site dit que l’adresse n’existe pas.**<br>Relisez la partie après le @ : une lettre manque souvent.
 
 **Un message d’erreur donne une référence.**<br>Notez-la et transmettez-la à l’équipe Missanye. Elle permet de retrouver la cause.
 
-**J’ai encaissé la mauvaise demande.**<br>Ne corrigez pas seul. Prévenez l’administrateur : une demande payée ne s’efface pas.
+**La mauvaise demande a été encaissée.**<br>Ne corrigez pas seul. Prévenez l’administrateur : une demande payée ne s’efface pas.
 
 ### Qui peut faire quoi dans la paroisse
 

@@ -7,6 +7,7 @@ import com.eyram.dev.church_project_spring.business.entities.PasswordResetToken;
 import com.eyram.dev.church_project_spring.business.entities.User;
 import com.eyram.dev.church_project_spring.business.repositories.PasswordResetTokenRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
+import com.eyram.dev.church_project_spring.business.security.LoginAttempts;
 import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +53,7 @@ public class PasswordResetService {
     private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppMailService appMailService;
+    private final LoginAttempts loginAttempts;
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -162,6 +164,7 @@ public class PasswordResetService {
         token.setUsedAt(now);
         tokenRepository.save(token);
         tokenRepository.invalidateUnusedForUser(user, now);
+        loginAttempts.clear(user.getUsername());
 
         log.info("Mot de passe réinitialisé pour {}", user.getUsername());
         return Map.of("message", "Mot de passe mis à jour. Vous pouvez vous connecter.");

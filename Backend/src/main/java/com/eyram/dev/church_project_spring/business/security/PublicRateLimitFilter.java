@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,17 +19,19 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Rate limiting léger en mémoire (fenêtre 1 minute / IP).
- * IP = RemoteAddr après ForwardedHeaderFilter (prod).
+ * Adresse du visiteur : voir {@link ClientAddress}.
  * Pour multi-pods : Redis / API Gateway.
  */
 @Component
 public class PublicRateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties properties;
+    private final ClientAddress clientAddress;
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
-    public PublicRateLimitFilter(RateLimitProperties properties) {
+    public PublicRateLimitFilter(RateLimitProperties properties, ClientAddress clientAddress) {
         this.properties = properties;
+        this.clientAddress = clientAddress;
     }
 
     @Override
@@ -48,7 +51,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = clientIp(request) + "|" + bucketName(request);
+        String key = clientAddress.of(request) + "|" + bucketName(request);
         long now = System.currentTimeMillis();
         WindowCounter counter = counters.compute(key, (k, existing) -> {
             if (existing == null || now - existing.windowStartMs >= 60_000L) {
@@ -79,7 +82,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
     }
 
     private Integer resolveLimit(HttpServletRequest request) {
-        String path = request.getRequestURI() == null ? "" : request.getRequestURI();
+        String path = path(request);
         String method = request.getMethod() == null ? "" : request.getMethod().toUpperCase();
 
         if ("POST".equals(method) && path.contains("/webhooks/saspay")) {
@@ -131,7 +134,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static String bucketName(HttpServletRequest request) {
-        String path = request.getRequestURI() == null ? "" : request.getRequestURI();
+        String path = path(request);
         String method = request.getMethod() == null ? "GET" : request.getMethod();
         if (path.contains("/webhooks/saspay")) return "webhook";
         if (path.endsWith("/monitoring/browser-errors")) return "browser-errors";
@@ -152,13 +155,9 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         return "public-read";
     }
 
-    /**
-     * Après {@code server.forward-headers-strategy=framework}, RemoteAddr est
-     * déjà celui du client (proxy Render). On n'honore plus X-Forwarded-For brut
-     * (spoofable si l'app est joignable hors proxy).
-     */
-    private static String clientIp(HttpServletRequest request) {
-        return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
+    /** Chemin décodé, comme le lit Spring : une lettre écrite « %6f » ne contourne pas la limite. */
+    private static String path(HttpServletRequest request) {
+        return request.getRequestURI() == null ? "" : UrlPathHelper.defaultInstance.getPathWithinApplication(request);
     }
 
     private record WindowCounter(long windowStartMs, AtomicInteger count) {

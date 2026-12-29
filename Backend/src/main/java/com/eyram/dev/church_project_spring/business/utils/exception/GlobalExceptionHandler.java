@@ -74,6 +74,14 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<ErrorMessage> handleTooManyAttempts(
+            TooManyAttemptsException ex,
+            WebRequest request
+    ) {
+        return buildResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorMessage> handleAccessDeniedException(
             AccessDeniedException ex,
@@ -238,6 +246,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorMessage> handleMissingParameter(MissingServletRequestParameterException ex, WebRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, "Il manque le paramètre '" + ex.getParameterName() + "'", request);
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorMessage> handleMediaType(
+            org.springframework.web.HttpMediaTypeNotSupportedException ex,
+            WebRequest request
+    ) {
+        return buildResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Format d'envoi non accepté.", request);
     }
 
     @ExceptionHandler(Exception.class)

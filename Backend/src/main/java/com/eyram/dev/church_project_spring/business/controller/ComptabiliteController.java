@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.eyram.dev.church_project_spring.business.DTO.response.PaymentToCheckResponse;
+import com.eyram.dev.church_project_spring.business.service.payment.saspay.SasPayPaymentService;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +44,7 @@ import java.util.UUID;
 public class ComptabiliteController {
 
     private final ReversementService reversementService;
+    private final SasPayPaymentService sasPayPaymentService;
     private final PlatformEarningsService platformEarningsService;
     private final SubscriptionBillingService subscriptionBillingService;
     private final TenantCatalogBootstrapService tenantCatalogBootstrapService;
@@ -58,6 +61,25 @@ public class ComptabiliteController {
     @PreAuthorize("hasAuthority('finance:read') and principal.isGlobal()")
     public ResponseEntity<PlatformEarningsResponse> gains(@RequestParam(required = false) YearMonth mois) {
         return ResponseEntity.ok(platformEarningsService.read(mois));
+    }
+
+    /** Paiements en ligne dont le montant ou la réponse de SasPay n'est pas celui attendu. */
+    @GetMapping("/paiements-a-verifier")
+    @PreAuthorize("hasAuthority('finance:read') and principal.isGlobal()")
+    public List<PaymentToCheckResponse> paiementsAVerifier() {
+        return sasPayPaymentService.toCheck();
+    }
+
+    @PostMapping("/paiements-a-verifier/{id}/reinterroger")
+    @PreAuthorize("hasAuthority('payout:manage') and principal.isGlobal()")
+    public List<PaymentToCheckResponse> reinterroger(@PathVariable UUID id) {
+        return sasPayPaymentService.recheck(id);
+    }
+
+    @PostMapping("/paiements-a-verifier/{id}/classer")
+    @PreAuthorize("hasAuthority('payout:manage') and principal.isGlobal()")
+    public List<PaymentToCheckResponse> classer(@PathVariable UUID id) {
+        return sasPayPaymentService.close(id);
     }
 
     @GetMapping("/reversements")

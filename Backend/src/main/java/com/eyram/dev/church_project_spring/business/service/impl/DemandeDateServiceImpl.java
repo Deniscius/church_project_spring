@@ -112,16 +112,6 @@ public class DemandeDateServiceImpl implements DemandeDateService {
     }
 
     @Override
-    public List<DemandeDateResponse> getAll() {
-        return demandeDateRepository.findByStatusDelFalse()
-                .stream()
-                .filter(demandeDate -> tenantAccessService.isGlobalUser()
-                        || tenantAccessService.canAccessParoisse(demandeDate.getDemande().getParoisse()))
-                .map(demandeDateMapper::modelToDto)
-                .toList();
-    }
-
-    @Override
     public List<DemandeDateResponse> getByDemande(UUID demandePublicId) {
         Demande demande = demandeRepository.findByPublicIdAndStatusDelFalse(demandePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Demande introuvable"));

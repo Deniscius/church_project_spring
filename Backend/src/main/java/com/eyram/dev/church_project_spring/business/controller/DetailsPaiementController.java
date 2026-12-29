@@ -46,11 +46,6 @@ public class DetailsPaiementController {
         return detailsPaiementService.getByPublicId(publicId);
     }
 
-    @GetMapping
-    public List<DetailsPaiementResponse> getAll() {
-        return detailsPaiementService.getAll();
-    }
-
     @PutMapping("/{publicId}")
     public DetailsPaiementResponse update(@PathVariable UUID publicId,
                                           @Valid @RequestBody DetailsPaiementRequest request) {

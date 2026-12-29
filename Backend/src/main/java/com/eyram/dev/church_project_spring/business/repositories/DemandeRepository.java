@@ -43,12 +43,13 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
     Optional<Demande> findByCodeSuivieAndStatusDelFalse(@Param("codeSuivie") String codeSuivie);
 
     @Query("""
-            SELECT d.codeSuivie FROM Demande d
+            SELECT d FROM Demande d JOIN FETCH d.paroisse
             WHERE d.statusDel = false
               AND d.telFidele IN :phones
+              AND d.emailFidele IS NOT NULL AND TRIM(d.emailFidele) <> ''
             ORDER BY d.createdAt DESC
             """)
-    List<String> findCodesByTelFideleIn(@Param("phones") Collection<String> phones, Pageable pageable);
+    List<Demande> findRecentWithEmailByTelFideleIn(@Param("phones") Collection<String> phones, Pageable pageable);
 
     @Query("""
             SELECT d FROM Demande d
@@ -171,18 +172,6 @@ public interface DemandeRepository extends JpaRepository<Demande, Long> {
             @Param("paroisse") Paroisse paroisse,
             @Param("statutDemande") StatutDemandeEnum statutDemande
     );
-
-    @Query("""
-            SELECT DISTINCT d FROM Demande d
-            LEFT JOIN FETCH d.paroisse
-            LEFT JOIN FETCH d.typeDemande
-            LEFT JOIN FETCH d.forfaitTarif
-            LEFT JOIN FETCH d.horaire
-            LEFT JOIN FETCH d.user
-            LEFT JOIN FETCH d.typePaiement
-            WHERE d.statusDel = false
-            """)
-    List<Demande> findAllActiveWithAssociations();
 
     /** Audit plateforme : les demandes d'une page de recherche, archives comprises. */
     @EntityGraph(attributePaths = {

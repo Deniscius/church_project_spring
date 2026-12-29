@@ -60,6 +60,14 @@ export const comptabiliteService = {
 
   listReversements: () => apiClient('/comptabilite/reversements', {}, { auth: true }),
 
+  listPaiementsAVerifier: () => apiClient('/comptabilite/paiements-a-verifier', {}, { auth: true }),
+
+  reinterrogerPaiement: (id) =>
+    apiClient(`/comptabilite/paiements-a-verifier/${id}/reinterroger`, { method: 'POST' }, { auth: true }),
+
+  classerPaiement: (id) =>
+    apiClient(`/comptabilite/paiements-a-verifier/${id}/classer`, { method: 'POST' }, { auth: true }),
+
   listReversementsParoisse: (paroissePublicId) =>
     apiClient(`/comptabilite/reversements/paroisse/${paroissePublicId}`, {}, { auth: true }),
 

@@ -44,7 +44,7 @@ export default function RequestConfirmationPage() {
     return (
       <div className="site-width done done--empty">
         <h1>Aucune demande à afficher</h1>
-        <p>Cherchez-la avec votre téléphone ou votre code.</p>
+        <p>Cherchez-la avec votre code de suivi.</p>
         <Link className="btn btn-primary" to="/suivi">Retrouver ma demande</Link>
       </div>
     );

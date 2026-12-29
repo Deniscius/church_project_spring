@@ -92,3 +92,12 @@ refuse les redirections HTTP et n'effectue que des GET. Une clé live nécessite
 La documentation officielle [Mode Sandbox](https://docs.saspay.me/sandbox#checkout-h%C3%A9berg%C3%A9-en-sandbox) précise que les sessions de test retournent un lien sur `sandbox-checkout.saspay.me`, alors qu'en production le lien est sur `pay.saspay.me`. Le validateur accepte uniquement ces deux hôtes exacts en HTTPS, sans identifiants ni port explicite, sous le chemin `/checkout/`. L'URL de l'API et la sélection de l'environnement restent inchangées.
 
 Les sessions anciennes en `UNCERTAIN` ne sont ni effacées ni rejouées : vérifier leur état distant à partir de leur identifiant conservé avant toute reprise.
+
+## Paiements à vérifier
+
+Quand SasPay annonce un montant, une devise ou des frais différents de ceux attendus, rien n'est versé à la paroisse. Le paiement apparaît chez la plateforme dans **À faire**, puis **Paiements à vérifier**, et un incident est ouvert dans le suivi technique. Une session restée sans réponse claire plus d'un quart d'heure y apparaît aussi.
+
+- **Demander à SasPay** interroge de nouveau SasPay et confirme le paiement s'il est désormais conforme.
+- **Classer ce paiement** se fait seulement si rien n'a été débité, ou si l'argent a été rendu. La personne peut alors payer de nouveau. L'action est inscrite au journal.
+
+Lecture : droit `finance:read`. Actions : droit `payout:manage`. Dans les deux cas, compte de la plateforme.

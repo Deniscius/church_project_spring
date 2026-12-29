@@ -13,8 +13,6 @@ public interface DetailsPaiementService {
 
     DetailsPaiementResponse getByPublicId(UUID publicId);
 
-    List<DetailsPaiementResponse> getAll();
-
     DetailsPaiementResponse update(UUID publicId, DetailsPaiementRequest request);
 
     void delete(UUID publicId);

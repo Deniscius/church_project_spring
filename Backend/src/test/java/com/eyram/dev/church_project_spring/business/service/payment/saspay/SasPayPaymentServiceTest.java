@@ -68,7 +68,7 @@ class SasPayPaymentServiceTest {
       data.put(field, field.equals("fee_charge_mode") ? "DEDUCTED" : "2499.00");
       service.confirm(session, data);
     }
-    verify(store, times(4)).state(session.id(), "REVIEW");
+    verify(store, times(4)).review(eq(session.id()), any(), any(), any(), any());
     verifyNoInteractions(ledger);
   }
 

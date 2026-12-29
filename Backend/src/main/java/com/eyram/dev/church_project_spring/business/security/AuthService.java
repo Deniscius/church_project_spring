@@ -19,10 +19,12 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final AuthenticationStampService stamps;
+    private final LoginAttempts attempts;
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
 
     public JwtResponse login(LoginRequest request) {
+        attempts.begin(request.username());
         try {
             stamps.invalidate(request.username());
             Authentication authentication =
@@ -36,6 +38,7 @@ public class AuthService {
             UserDetailsImpl principal =
                     (UserDetailsImpl) authentication.getPrincipal();
 
+            attempts.clear(request.username());
             String token = jwtUtils.generateToken(principal);
 
             return JwtResponse.from(token, principal);

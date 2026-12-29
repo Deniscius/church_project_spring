@@ -10,7 +10,6 @@ import com.eyram.dev.church_project_spring.business.DTO.response.DemandePublicRe
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse;
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
-import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
 import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
@@ -47,6 +46,7 @@ import java.util.UUID;
 public class DemandeController {
 
     private final DemandeService demandeService;
+    private final com.eyram.dev.church_project_spring.business.service.TrackingCodeRecovery trackingCodeRecovery;
     private final EmailAddressService emailAddressService;
     private final DemandeReceiptService demandeReceiptService;
     private final PublicDemandeViewService publicDemandeViewService;
@@ -97,10 +97,13 @@ public class DemandeController {
     }
 
     @PostMapping("/suivi/par-telephone")
-    public ResponseEntity<TrackingByPhoneResponse> lookupByPhone(
+    public ResponseEntity<java.util.Map<String, String>> sendCodesByPhone(
             @Valid @RequestBody TrackingByPhoneRequest request
     ) {
-        return ResponseEntity.ok(demandeService.findTrackingCodesByPhone(request.telephone()));
+        trackingCodeRecovery.sendByPhone(request.telephone());
+        // Toujours la même réponse : elle ne dit pas si ce numéro a déjà fait une demande.
+        return ResponseEntity.ok(java.util.Map.of("message",
+                "Si une demande a été faite avec ce numéro et une adresse e-mail, son code vient d'être envoyé à cette adresse."));
     }
 
     /** Public : le fidèle peut changer de mode tant que la demande n'est pas payée. */
@@ -189,15 +192,6 @@ public class DemandeController {
                 paroissePublicId, new DemandeListeRepository.Filtre(vue, statut, paiement, mode, q), page, size));
     }
 
-    @GetMapping("/paroisse/{paroissePublicId}/statut/{statutDemande}")
-    @PreAuthorize("hasAuthority('demand:read')")
-    public ResponseEntity<List<DemandeResponse>> getByParoisseAndStatut(
-            @PathVariable UUID paroissePublicId,
-            @PathVariable StatutDemandeEnum statutDemande
-    ) {
-        return ResponseEntity.ok(demandeService.getByParoisseAndStatut(paroissePublicId, statutDemande));
-    }
-
     @GetMapping("/paroisse/{paroissePublicId}/supprimees")
     @PreAuthorize("hasAuthority('demand:audit')")
     public ResponseEntity<List<DemandeResponse>> getDeletedByParoisse(
@@ -213,9 +207,4 @@ public class DemandeController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/type-paiement/{typePaiementPublicId}")
-    @PreAuthorize("hasAuthority('demand:read')")
-    public List<DemandeResponse> getByTypePaiement(@PathVariable UUID typePaiementPublicId) {
-        return demandeService.getByTypePaiement(typePaiementPublicId);
-    }
 }

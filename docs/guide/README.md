@@ -48,8 +48,8 @@ Les espèces se remettent toujours à la paroisse, jamais sur le site.
 <img src="images/suivi.png" width="220" alt="">
 
 1. Sur la page d’accueil, touchez **Retrouver ma demande**.
-2. Écrivez le téléphone donné avec la demande, puis touchez **Chercher mes demandes**.
-3. Vous avez le code ? Écrivez-le plus bas et touchez **Voir cette demande**.
+2. Écrivez votre code de suivi, puis touchez **Voir ma demande**. Il est sur votre reçu.
+3. Vous n’avez plus le code ? Écrivez plus bas le téléphone donné avec la demande et touchez **Recevoir mes codes**. Le code arrive à l’adresse e-mail de la demande.
 4. La page dit où en est votre messe et ce qu’il reste à faire.
 5. Une fois la messe payée, touchez **Télécharger le reçu**.
 
@@ -428,7 +428,7 @@ Les questions les plus fréquentes.
 
 ### Pour les fidèles
 
-**J’ai perdu mon code.**<br>Touchez **Retrouver ma demande** et écrivez votre téléphone. Le code est aussi dans l’e-mail de confirmation.
+**J’ai perdu mon code.**<br>Touchez **Retrouver ma demande**, écrivez votre téléphone et touchez **Recevoir mes codes**. Vous n’aviez pas donné d’e-mail ? Demandez le code au secrétariat.
 
 **J’ai payé, mais la page dit « en cours ».**<br>Ne payez pas une deuxième fois. Attendez quelques minutes, puis touchez **Vérifier mon paiement**.
 

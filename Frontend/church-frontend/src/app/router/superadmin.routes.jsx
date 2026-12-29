@@ -20,6 +20,7 @@ const PaymentTypesPage = lazy(() => import('../../pages/superadmin/payment-types
 const InscriptionsPage = lazy(() => import('../../pages/superadmin/inscriptions/InscriptionsPage'));
 const InscriptionPage = lazy(() => import('../../pages/superadmin/inscriptions/InscriptionPage'));
 const ReversementsPage = lazy(() => import('../../pages/superadmin/comptabilite/ReversementsPage'));
+const PaymentsToCheckPage = lazy(() => import('../../pages/superadmin/comptabilite/PaymentsToCheckPage'));
 const GainsPage = lazy(() => import('../../pages/superadmin/comptabilite/GainsPage'));
 const AbonnementsPage = lazy(() => import('../../pages/superadmin/comptabilite/AbonnementsPage'));
 const CatalogueModelePage = lazy(() => import('../../pages/superadmin/comptabilite/CatalogueModelePage'));
@@ -49,6 +50,7 @@ export function SuperAdminRoutes() {
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.FINANCE_READ]} />}>
               <Route path={ROUTES.EARNINGS} element={<GainsPage />} />
               <Route path={ROUTES.REVERSEMENTS} element={<ReversementsPage />} />
+              <Route path={ROUTES.PAYMENTS_TO_CHECK} element={<PaymentsToCheckPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SUBSCRIPTION_READ]} />}>
               <Route path={ROUTES.SUBSCRIPTIONS} element={<AbonnementsPage />} />

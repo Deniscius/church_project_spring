@@ -8,4 +8,4 @@ Refonte terminée : fidèles, paroisse et plateforme. Mesuré par `Frontend/chur
 - Le script ne mesure ni la compréhension ni le ton. Faire essayer les trois tâches de `parcours.md` à cinq personnes.
 
 ## Déjà bien, à préserver
-Dépôt sans compte et en deux étapes, prix frais compris dès le choix de la messe, brouillon conservé, suivi par téléphone, thème sombre, lien d'évitement, focus visible, dialogue accessible, aucun débordement horizontal à 360 px.
+Dépôt sans compte et en deux étapes, prix frais compris dès le choix de la messe, brouillon conservé, code perdu renvoyé par e-mail, thème sombre, lien d'évitement, focus visible, dialogue accessible, aucun débordement horizontal à 360 px.

@@ -1,19 +1,14 @@
 package com.eyram.dev.church_project_spring.business.service.impl;
 
 import com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope;
-
 import com.eyram.dev.church_project_spring.business.DTO.request.DemandeRequest;
-import com.eyram.dev.church_project_spring.business.DTO.request.CelebrationSlotRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.DemandeIntentionRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.DemandeValidationRequest;
-import com.eyram.dev.church_project_spring.business.DTO.response.CelebrationSlotResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeParoisseStatsResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse;
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
-import com.eyram.dev.church_project_spring.business.DTO.response.TrackingByPhoneResponse;
 import com.eyram.dev.church_project_spring.business.entities.*;
-import com.eyram.dev.church_project_spring.business.enums.JourSemaine;
 import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
 import com.eyram.dev.church_project_spring.business.enums.NatureForfaitEnum;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
@@ -30,9 +25,6 @@ import com.eyram.dev.church_project_spring.business.security.Permission;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.DemandePaymentEligibilityService;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
-import com.eyram.dev.church_project_spring.business.service.DemandeSchedulingPolicy;
-import com.eyram.dev.church_project_spring.business.service.HoraireService;
-import com.eyram.dev.church_project_spring.notifications.AppMailService;
 import com.eyram.dev.church_project_spring.business.utils.BusinessCodeGenerator;
 import com.eyram.dev.church_project_spring.business.utils.FideleNameUtils;
 import com.eyram.dev.church_project_spring.business.utils.ForfaitDureeLabels;
@@ -55,12 +47,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,10 +72,6 @@ public class DemandeServiceImpl implements DemandeService {
     private static final String SYSTEM_AUTO_VALIDATION_ACTOR =
             "Système — validation non requise";
 
-    private static final DateTimeFormatter REMINDER_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter REMINDER_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("HH' h 'mm");
 
     /** Intervalle minimum entre deux rappels (le cron tourne toutes les 6 h). */
     private static final long REMINDER_MIN_HOURS = 5;
@@ -110,14 +95,14 @@ public class DemandeServiceImpl implements DemandeService {
     private final DashboardUnpaidRepository dashboardUnpaidRepository;
     private final DemandeListeRepository demandeListeRepository;
     private final TenantAccessService tenantAccessService;
-    private final DemandeSchedulingPolicy demandeSchedulingPolicy;
     private final DemandePaymentEligibilityService demandePaymentEligibilityService;
-    private final HoraireService horaireService;
     private final DemandePaymentProperties demandePaymentProperties;
     private final Clock clock;
-    private final AppMailService appMailService;
     private final com.eyram.dev.church_project_spring.business.service.DemandeNotifier notifier;
     private final ParishResponseCache responseCache;
+    private final DemandeResponseAssembler assembler;
+    private final DemandeDatesPlanner planner;
+    private final DemandeEmails emails;
 
     @Override
     @com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope
@@ -153,7 +138,7 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         // Tarif selon le jour / nature d'honoraire du créneau (NORMALE vs DOMINICALE…).
-        forfaitTarif = resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
+        forfaitTarif = planner.resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
 
         User user = null;
         if (request.userPublicId() != null) {
@@ -162,21 +147,21 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         validateSpecialeContact(request, forfaitTarif);
-        validateDates(request, forfaitTarif);
+        planner.validateDates(request, forfaitTarif);
         if (ForfaitDureeLabels.isMultiCelebration(forfaitTarif.getNombreCelebration())) {
-            if (!hasCelebrationSlots(request)) {
+            if (!planner.hasCelebrationSlots(request)) {
                 throw new BusinessRuleException(
                         "Chaque date du "
                                 + ForfaitDureeLabels.labelFor(forfaitTarif.getNombreCelebration())
                                 + " doit avoir un créneau adapté au jour de célébration"
                 );
             }
-            validateCelebrationSlots(request, paroisse, typeDemande, forfaitTarif);
+            planner.validateCelebrationSlots(request, paroisse, typeDemande, forfaitTarif);
             // Horaire « principal » = 1er créneau (compat affichages legacy).
-            horaire = resolveFirstSlotHoraire(request, paroisse);
+            horaire = planner.resolveFirstSlotHoraire(request, paroisse);
         } else {
-            validateHoraire(request.heurePersonnalisee(), horaire, forfaitTarif);
-            validateCelebrationSchedule(request, horaire, typeDemande, forfaitTarif);
+            planner.validateHoraire(request.heurePersonnalisee(), horaire, forfaitTarif);
+            planner.validateCelebrationSchedule(request, horaire, typeDemande, forfaitTarif);
         }
 
         TypePaiement typePaiement = typePaiementRepository.findByPublicIdAndStatusDelFalse(request.typePaiementPublicId())
@@ -201,7 +186,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         Demande savedDemande = demandeRepository.save(demande);
 
-        generateDemandeDates(savedDemande, request, typeDemande, forfaitTarif);
+        planner.generateDemandeDates(savedDemande, request, typeDemande, forfaitTarif);
 
         Facture facture = new Facture();
         facture.setDemande(savedDemande);
@@ -214,7 +199,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         auditDemand("DEMAND_CREATED", savedDemande);
         notifier.created(savedDemande, savedDemande.getStatutValidation() == StatutValidationEnum.EN_ATTENTE);
-        return buildDemandeResponse(savedDemande);
+        return assembler.toResponse(savedDemande);
     }
 
     @Override
@@ -293,7 +278,7 @@ public class DemandeServiceImpl implements DemandeService {
             }
         }
 
-        forfaitTarif = resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
+        forfaitTarif = planner.resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
 
         User user = null;
         if (request.userPublicId() != null) {
@@ -302,20 +287,20 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         validateSpecialeContact(request, forfaitTarif);
-        validateDates(request, forfaitTarif);
+        planner.validateDates(request, forfaitTarif);
         if (ForfaitDureeLabels.isMultiCelebration(forfaitTarif.getNombreCelebration())) {
-            if (!hasCelebrationSlots(request)) {
+            if (!planner.hasCelebrationSlots(request)) {
                 throw new BusinessRuleException(
                         "Chaque date du "
                                 + ForfaitDureeLabels.labelFor(forfaitTarif.getNombreCelebration())
                                 + " doit avoir un créneau adapté au jour de célébration"
                 );
             }
-            validateCelebrationSlots(request, paroisse, typeDemande, forfaitTarif);
-            horaire = resolveFirstSlotHoraire(request, paroisse);
+            planner.validateCelebrationSlots(request, paroisse, typeDemande, forfaitTarif);
+            horaire = planner.resolveFirstSlotHoraire(request, paroisse);
         } else {
-            validateHoraire(request.heurePersonnalisee(), horaire, forfaitTarif);
-            validateCelebrationSchedule(request, horaire, typeDemande, forfaitTarif);
+            planner.validateHoraire(request.heurePersonnalisee(), horaire, forfaitTarif);
+            planner.validateCelebrationSchedule(request, horaire, typeDemande, forfaitTarif);
         }
 
         TypePaiement typePaiement = typePaiementRepository.findByPublicIdAndStatusDelFalse(request.typePaiementPublicId())
@@ -346,7 +331,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         Demande updatedDemande = demandeRepository.save(existingDemande);
 
-        refreshDemandeDates(updatedDemande, request, typeDemande, forfaitTarif);
+        planner.refreshDemandeDates(updatedDemande, request, typeDemande, forfaitTarif);
 
         Facture facture = factureRepository.findByDemandePublicIdAndStatusDelFalse(publicId)
                 .orElse(null);
@@ -357,7 +342,7 @@ public class DemandeServiceImpl implements DemandeService {
         }
 
         auditDemand("DEMAND_UPDATED", updatedDemande);
-        return buildDemandeResponse(updatedDemande);
+        return assembler.toResponse(updatedDemande);
     }
 
     @Override
@@ -371,7 +356,7 @@ public class DemandeServiceImpl implements DemandeService {
         demande.setIntention(intention);
         Demande saved = demandeRepository.save(demande);
         auditDemand("DEMAND_INTENTION_UPDATED", saved);
-        return buildDemandeResponse(saved);
+        return assembler.toResponse(saved);
     }
 
     @Override
@@ -416,7 +401,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         Demande saved = demandeRepository.save(demande);
         auditDemand("DEMAND_PAYMENT_MODE_CHANGED", saved);
-        return buildDemandeResponse(saved);
+        return assembler.toResponse(saved);
     }
 
     @Override
@@ -466,9 +451,9 @@ public class DemandeServiceImpl implements DemandeService {
         Demande saved = demandeRepository.save(demande);
         auditDemand("DEMAND_VALIDATION_UPDATED", saved);
         if (nouvelleReponse) {
-            sendAnswerEmail(saved);
+            emails.sendAnswer(saved);
         }
-        return buildDemandeResponse(saved);
+        return assembler.toResponse(saved);
     }
 
     @Override
@@ -479,7 +464,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         tenantAccessService.checkParoisseAccess(demande.getParoisse());
 
-        return buildDemandeResponse(demande);
+        return assembler.toResponse(demande);
     }
 
     @Override
@@ -492,48 +477,7 @@ public class DemandeServiceImpl implements DemandeService {
                         codeSuivie == null ? "" : codeSuivie.trim()))
                 .orElseThrow(() -> new TrackingIdNotFoundException("Code de suivi introuvable"));
 
-        return buildDemandeResponse(demande);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    @com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope
-    public TrackingByPhoneResponse findTrackingCodesByPhone(String telephone) {
-        Set<String> variants = phoneLookupVariants(telephone);
-        if (variants.isEmpty()) {
-            return new TrackingByPhoneResponse(List.of(), 0);
-        }
-        List<String> codes = demandeRepository.findCodesByTelFideleIn(
-                variants,
-                PageRequest.of(0, 10)
-        );
-        // Dédupliquer en conservant l'ordre.
-        List<String> unique = codes.stream().filter(Objects::nonNull).distinct().toList();
-        return new TrackingByPhoneResponse(unique, unique.size());
-    }
-
-    private static Set<String> phoneLookupVariants(String raw) {
-        if (raw == null) return Set.of();
-        String compact = raw.trim().replaceAll("[\\s.\\-()]", "");
-        if (compact.length() < 8) return Set.of();
-        Set<String> out = new LinkedHashSet<>();
-        out.add(compact);
-        if (compact.startsWith("00") && compact.length() > 4) {
-            out.add("+" + compact.substring(2));
-        }
-        if (compact.startsWith("+")) {
-            out.add(compact.substring(1));
-        } else if (compact.matches("\\d{8,15}")) {
-            out.add("+" + compact);
-        }
-        return out;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<DemandeResponse> getAll() {
-        // Le tenantFilter Hibernate restreint déjà les lignes pour les utilisateurs non globaux.
-        return buildDemandeResponses(demandeRepository.findAllActiveWithAssociations());
+        return assembler.toResponse(demande);
     }
 
     @Override
@@ -561,7 +505,7 @@ public class DemandeServiceImpl implements DemandeService {
                 ? demandeRepository.findAllForPlatformAudit(pageable)
                 : demandeRepository.findActiveForPlatformAudit(pageable);
         return PageResponse.of(
-                buildDemandeResponses(demandePage.getContent()),
+                assembler.toResponses(demandePage.getContent()),
                 safePage,
                 safeSize,
                 demandePage.getTotalElements()
@@ -576,7 +520,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         tenantAccessService.checkParoisseAccess(paroisse);
 
-        return buildDemandeResponses(demandeRepository.findByParoisseWithAssociations(paroisse));
+        return assembler.toResponses(demandeRepository.findByParoisseWithAssociations(paroisse));
     }
 
     @Override
@@ -625,7 +569,7 @@ public class DemandeServiceImpl implements DemandeService {
         Page<Demande> demandePage = includeDeleted
                 ? demandeRepository.findByParoisse(paroisse, pageable)
                 : demandeRepository.findByParoisseAndStatusDelFalse(paroisse, pageable);
-        List<DemandeResponse> content = buildDemandeResponses(demandePage.getContent());
+        List<DemandeResponse> content = assembler.toResponses(demandePage.getContent());
         return PageResponse.of(content, page, size, demandePage.getTotalElements());
     }
 
@@ -655,7 +599,7 @@ public class DemandeServiceImpl implements DemandeService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        Map<UUID, DemandeResponse> parId = buildDemandeResponses(lecture.apply(ids))
+        Map<UUID, DemandeResponse> parId = assembler.toResponses(lecture.apply(ids))
                 .stream().collect(Collectors.toMap(DemandeResponse::publicId, demande -> demande));
         return ids.stream().map(parId::get).filter(Objects::nonNull).toList();
     }
@@ -706,7 +650,7 @@ public class DemandeServiceImpl implements DemandeService {
                 .filter(demande -> demande.getId() == null || demandeIds.add(demande.getId()))
                 .forEach(demandesAEnrichir::add);
 
-        Map<UUID, DemandeResponse> responsesByPublicId = buildDemandeResponses(demandesAEnrichir)
+        Map<UUID, DemandeResponse> responsesByPublicId = assembler.toResponses(demandesAEnrichir)
                 .stream()
                 .collect(Collectors.toMap(
                         DemandeResponse::publicId,
@@ -734,19 +678,6 @@ public class DemandeServiceImpl implements DemandeService {
                 demandeListeRepository.count(paroisse.getId(),
                         DemandeListeRepository.Filtre.vue(VueDemandesEnum.A_TRAITER),
                         LocalDateTime.now(clock), limiteRappelImpaye())
-        );
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<DemandeResponse> getByParoisseAndStatut(UUID paroissePublicId, StatutDemandeEnum statutDemande) {
-        Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
-                .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
-
-        tenantAccessService.checkParoisseAccess(paroisse);
-
-        return buildDemandeResponses(
-                demandeRepository.findByParoisseAndStatutWithAssociations(paroisse, statutDemande)
         );
     }
 
@@ -865,7 +796,7 @@ public class DemandeServiceImpl implements DemandeService {
                 continue;
             }
 
-            sendUnpaidReminderEmail(demande, celebrationAt);
+            emails.sendUnpaidReminder(demande, celebrationAt);
             demande.setLastUnpaidReminderAt(now);
             demandeRepository.save(demande);
             sent++;
@@ -911,88 +842,6 @@ public class DemandeServiceImpl implements DemandeService {
         return LocalDateTime.of(firstDate.getDateCelebration(), celebrationTime);
     }
 
-    /** Réponse de la paroisse à une messe spéciale, avec la suite à donner. */
-    private void sendAnswerEmail(Demande demande) {
-        if (!StringUtils.hasText(demande.getEmailFidele())) {
-            return;
-        }
-        boolean accepted = demande.getStatutValidation() == StatutValidationEnum.VALIDEE;
-        String next;
-        if (!accepted) {
-            next = "Pour en parler ou choisir un autre jour, adressez-vous au secrétariat de la paroisse.";
-        } else if (demande.getStatutPaiement() == StatutPaiementEnum.PAYE) {
-            next = "Elle est déjà payée : vous n'avez plus rien à faire.";
-        } else {
-            next = "Il reste à payer " + demande.getMontant().toPlainString()
-                    + " F CFA, sur le site ou au secrétariat :\n" + trackingUrl(demande);
-        }
-        String body = """
-                Bonjour %s,
-
-                %s %s votre demande de messe.
-
-                Intention : %s
-                Code de suivi : %s
-
-                %s
-
-                Missanye
-                """.formatted(
-                FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele()),
-                demande.getParoisse().getNom(),
-                accepted ? "a accepté" : "n'a pas pu accepter",
-                demande.getIntention(),
-                demande.getCodeSuivie(),
-                next
-        );
-        appMailService.sendTextAsync(
-                demande.getEmailFidele().trim(),
-                (accepted ? "Votre demande de messe est acceptée" : "Réponse à votre demande de messe")
-                        + " (" + demande.getCodeSuivie() + ")",
-                body);
-    }
-
-    private String trackingUrl(Demande demande) {
-        String base = StringUtils.hasText(demandePaymentProperties.getPublicBaseUrl())
-                ? demandePaymentProperties.getPublicBaseUrl().replaceAll("/+$", "")
-                : "http://localhost:5173";
-        return base + "/suivi/resultat?code=" + demande.getCodeSuivie();
-    }
-
-    private void sendUnpaidReminderEmail(Demande demande, LocalDateTime celebrationAt) {
-        String suiviUrl = trackingUrl(demande);
-        String paroisseNom = demande.getParoisse() != null ? demande.getParoisse().getNom() : "votre paroisse";
-        String fidel = FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele());
-
-        String subject = "Rappel : paiement en attente — " + demande.getCodeSuivie();
-        String body = """
-                Bonjour %s,
-
-                Votre demande d'intention à %s n'est pas encore réglée.
-                Code de suivi : %s
-                Première célébration : %s à %s
-                Montant : %s FCFA
-
-                Sans paiement, la demande pourra être annulée automatiquement
-                à l'approche de la célébration.
-
-                Suivre / payer : %s
-
-                — Messes Archidiocèse de Lomé
-                """.formatted(
-                fidel,
-                paroisseNom,
-                demande.getCodeSuivie(),
-                celebrationAt.toLocalDate().format(REMINDER_DATE_FORMAT),
-                celebrationAt.toLocalTime().format(REMINDER_TIME_FORMAT),
-                demande.getMontant() != null ? demande.getMontant().toPlainString() : "—",
-                suiviUrl
-        );
-
-        appMailService.sendTextAsync(demande.getEmailFidele().trim(), subject, body);
-        log.info("Rappel impayé mis en attente d’envoi pour la demande {}", demande.getCodeSuivie());
-    }
-
     private void auditDemand(String action, Demande demande) {
         auditService.record(action,"DEMAND",demande.getPublicId(),demande.getParoisse().getPublicId(),
                 "statut=" + demande.getStatutDemande() + "; validation=" + demande.getStatutValidation()
@@ -1018,15 +867,7 @@ public class DemandeServiceImpl implements DemandeService {
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(paroissePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
         tenantAccessService.checkParoisseAccess(paroisse);
-        return buildDemandeResponses(demandeRepository.findDeletedByParoisseWithAssociations(paroisse));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<DemandeResponse> getByTypePaiement(UUID typePaiementPublicId) {
-        return buildDemandeResponses(
-                demandeRepository.findByTypePaiementWithAssociations(typePaiementPublicId)
-        );
+        return assembler.toResponses(demandeRepository.findDeletedByParoisseWithAssociations(paroisse));
     }
 
     private void validateTypeDemandeParoisse(TypeDemande typeDemande, Paroisse paroisse) {
@@ -1086,7 +927,7 @@ public class DemandeServiceImpl implements DemandeService {
         return trimmed;
     }
 
-    private void requireActive(boolean active, String message) {
+    static void requireActive(boolean active, String message) {
         if (!active) {
             throw new BusinessRuleException(message);
         }
@@ -1181,444 +1022,6 @@ public class DemandeServiceImpl implements DemandeService {
         return montant.setScale(0, java.math.RoundingMode.HALF_UP).intValue();
     }
 
-    private void validateDates(DemandeRequest request, ForfaitTarif forfaitTarif) {
-        Integer nombreCelebrations = forfaitTarif.getNombreCelebration();
-
-        if (nombreCelebrations == null || nombreCelebrations <= 0) {
-            throw new IllegalArgumentException("Le forfait ne définit pas un nombre valide de célébrations");
-        }
-
-        boolean hasUserDates = request.datesCelebration() != null
-                && request.datesCelebration().stream().anyMatch(Objects::nonNull);
-        boolean hasStart = request.dateDebut() != null;
-
-        if (ForfaitDureeLabels.isMultiCelebration(nombreCelebrations)) {
-            // Triduum / neuvaine / trentaine : date de début suffit (les N dates sont dérivées).
-            if (!hasStart && !hasUserDates) {
-                throw new BusinessRuleException(
-                        "La date de début du "
-                                + ForfaitDureeLabels.labelFor(nombreCelebrations)
-                                + " est obligatoire"
-                );
-            }
-            return;
-        }
-
-        if (!hasUserDates && !hasStart) {
-            throw new BusinessRuleException("La date de célébration est obligatoire");
-        }
-    }
-
-    private void validateCelebrationSchedule(
-            DemandeRequest request,
-            Horaire horaire,
-            TypeDemande typeDemande,
-            ForfaitTarif forfaitTarif
-    ) {
-        Set<JourSemaine> allowedDays = demandeSchedulingPolicy.resolveAllowedDays(
-                typeDemande.getJoursCelebrationAutorises(),
-                forfaitTarif.getJoursCelebrationAutorises()
-        );
-
-        List<LocalDate> celebrationDates = resolveCelebrationDates(request, typeDemande, forfaitTarif, allowedDays);
-
-        LocalTime celebrationTime = request.heurePersonnalisee() != null
-                ? request.heurePersonnalisee()
-                : horaire != null ? horaire.getHeureCelebration() : null;
-
-        // Pour une seule célébration avec horaire fixe : la date doit coller au jour de l'horaire.
-        // Pour un multi-jours (dates libres), l'horaire ne fournit que l'heure.
-        if (horaire != null && celebrationDates.size() == 1) {
-            demandeSchedulingPolicy.validateHoraireDay(celebrationDates.get(0), horaire.getJourSemaine());
-            horaireService.assertHoraireAllowedOnDate(horaire, celebrationDates.get(0));
-            assertNatureHonoraireMatches(horaire, forfaitTarif);
-        }
-
-        for (LocalDate date : celebrationDates) {
-            // Célébration unique sur date précise / messe unique.
-            horaireService.assertUniqueMassSlot(
-                    request.paroissePublicId(),
-                    date,
-                    horaire,
-                    request.heurePersonnalisee()
-            );
-            demandeSchedulingPolicy.validate(
-                    date,
-                    celebrationTime,
-                    typeDemande.getDelaiMinimumHeures()
-            );
-        }
-    }
-
-    private boolean hasCelebrationSlots(DemandeRequest request) {
-        return request.celebrationSlots() != null
-                && request.celebrationSlots().stream()
-                .anyMatch(slot -> slot != null && slot.date() != null);
-    }
-
-    private void validateCelebrationSlots(
-            DemandeRequest request,
-            Paroisse paroisse,
-            TypeDemande typeDemande,
-            ForfaitTarif forfaitTarif
-    ) {
-        Set<JourSemaine> allowedDays = demandeSchedulingPolicy.resolveAllowedDays(
-                typeDemande.getJoursCelebrationAutorises(),
-                forfaitTarif.getJoursCelebrationAutorises()
-        );
-        List<LocalDate> celebrationDates = resolveCelebrationDates(request, typeDemande, forfaitTarif, allowedDays);
-        String label = ForfaitDureeLabels.labelFor(forfaitTarif.getNombreCelebration());
-        boolean hp = Boolean.TRUE.equals(forfaitTarif.getHeurePersonnalise());
-
-        List<CelebrationSlotRequest> submittedSlots = request.celebrationSlots();
-        if (submittedSlots.size() != celebrationDates.size()
-                || submittedSlots.stream().anyMatch(slot -> slot == null || slot.date() == null)) {
-            throw new BusinessRuleException(
-                    "Le " + label + " nécessite exactement " + celebrationDates.size()
-                            + " créneau(x) complet(s)"
-            );
-        }
-
-        Map<LocalDate, CelebrationSlotRequest> byDate = submittedSlots.stream()
-                .collect(Collectors.toMap(
-                        CelebrationSlotRequest::date,
-                        slot -> slot,
-                        (a, b) -> a
-                ));
-
-        if (byDate.size() != celebrationDates.size()
-                || !byDate.keySet().containsAll(celebrationDates)) {
-            throw new BusinessRuleException(
-                    "Chaque date du " + label + " doit avoir un créneau de célébration"
-            );
-        }
-
-        for (LocalDate date : celebrationDates) {
-            CelebrationSlotRequest slot = byDate.get(date);
-            Horaire slotHoraire = null;
-            if (slot.horairePublicId() != null) {
-                slotHoraire = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Horaire introuvable"));
-                requireActive(Boolean.TRUE.equals(slotHoraire.getIsActive()), "Cet horaire n'est plus disponible");
-                if (!slotHoraire.getParoisse().getPublicId().equals(paroisse.getPublicId())) {
-                    throw new IllegalArgumentException("L'horaire ne correspond pas à la paroisse choisie");
-                }
-                demandeSchedulingPolicy.validateHoraireDay(date, slotHoraire.getJourSemaine());
-                horaireService.assertHoraireAllowedOnDate(slotHoraire, date);
-                assertNatureHonoraireMatches(slotHoraire, forfaitTarif);
-            }
-
-            LocalTime heurePerso = slot.heurePersonnalisee();
-            horaireService.assertUniqueMassSlot(
-                    paroisse.getPublicId(),
-                    date,
-                    slotHoraire,
-                    heurePerso
-            );
-
-            if (hp) {
-                if ((heurePerso == null) == (slotHoraire == null)) {
-                    throw new BusinessRuleException(
-                            "Choisissez soit un horaire paroissial, soit une heure personnalisée pour le " + date
-                    );
-                }
-            } else {
-                if (slotHoraire == null) {
-                    throw new BusinessRuleException(
-                            "Un horaire paroissial est obligatoire pour le " + date
-                    );
-                }
-                if (heurePerso != null) {
-                    throw new BusinessRuleException(
-                            "L'heure personnalisée n'est pas autorisée pour ce forfait"
-                    );
-                }
-            }
-
-            LocalTime celebrationTime = heurePerso != null
-                    ? heurePerso
-                    : slotHoraire.getHeureCelebration();
-            demandeSchedulingPolicy.validate(date, celebrationTime, typeDemande.getDelaiMinimumHeures());
-        }
-    }
-
-    private Horaire resolveFirstSlotHoraire(DemandeRequest request, Paroisse paroisse) {
-        if (!hasCelebrationSlots(request)) {
-            return null;
-        }
-        return request.celebrationSlots().stream()
-                .filter(slot -> slot != null && slot.horairePublicId() != null)
-                .findFirst()
-                .map(slot -> {
-                    Horaire h = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
-                            .orElse(null);
-                    if (h != null && !h.getParoisse().getPublicId().equals(paroisse.getPublicId())) {
-                        return null;
-                    }
-                    return h;
-                })
-                .orElse(null);
-    }
-
-    private List<LocalDate> resolveCelebrationDates(
-            DemandeRequest request,
-            TypeDemande typeDemande,
-            ForfaitTarif forfaitTarif,
-            Set<JourSemaine> allowedDays
-    ) {
-        int nombreCelebrations = forfaitTarif.getNombreCelebration();
-        String label = ForfaitDureeLabels.labelFor(nombreCelebrations);
-        boolean multi = ForfaitDureeLabels.isMultiCelebration(nombreCelebrations);
-
-        long providedCount = request.datesCelebration() == null
-                ? 0
-                : request.datesCelebration().stream().filter(Objects::nonNull).distinct().count();
-
-        if (multi) {
-            // Si le client envoie déjà exactement N dates, on les valide telles quelles.
-            if (providedCount == nombreCelebrations) {
-                return demandeSchedulingPolicy.validateAndNormalizeUserDates(
-                        request.datesCelebration(),
-                        nombreCelebrations,
-                        forfaitTarif.getNombreJour(),
-                        allowedDays,
-                        label
-                );
-            }
-
-            LocalDate start = request.dateDebut();
-            if (start == null && providedCount > 0) {
-                start = request.datesCelebration().stream()
-                        .filter(Objects::nonNull)
-                        .min(LocalDate::compareTo)
-                        .orElse(null);
-            }
-            if (start == null) {
-                throw new BusinessRuleException("La date de début du " + label + " est obligatoire");
-            }
-
-            List<LocalDate> computed = demandeSchedulingPolicy.computeCelebrationDates(
-                    start,
-                    allowedDays,
-                    nombreCelebrations
-            );
-            return demandeSchedulingPolicy.validateAndNormalizeUserDates(
-                    computed,
-                    nombreCelebrations,
-                    forfaitTarif.getNombreJour(),
-                    allowedDays,
-                    label
-            );
-        }
-
-        LocalDate start = request.dateDebut();
-        if (start == null && providedCount > 0) {
-            start = request.datesCelebration().stream()
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .orElse(null);
-        }
-        if (start == null) {
-            throw new BusinessRuleException("La date de célébration est obligatoire");
-        }
-        // Événement solennel / date précise du programme : n'importe quel jour,
-        // l'honoraire est porté par le créneau (natureHonoraire), pas par la grille hebdo.
-        boolean programmeDatePrecis = request.paroissePublicId() != null
-                && horaireService.isDateSpecifiqueProgramme(request.paroissePublicId(), start);
-        if (!programmeDatePrecis) {
-            demandeSchedulingPolicy.validateAllowedDay(start, allowedDays, "Ce " + label);
-        }
-        return List.of(start);
-    }
-
-    private void assertNatureHonoraireMatches(Horaire horaire, ForfaitTarif forfaitTarif) {
-        if (horaire == null || forfaitTarif == null || horaire.getNatureHonoraire() == null) {
-            return;
-        }
-        NatureForfaitEnum expected = horaire.getNatureHonoraire();
-        NatureForfaitEnum actual = forfaitTarif.getNatureForfait();
-        if (actual != null && actual != expected) {
-            throw new BusinessRuleException(
-                    "Pour cette célébration du programme, l'honoraire applicable est « "
-                            + expected.name()
-                            + " » (forfait choisi : "
-                            + actual.name()
-                            + ")"
-            );
-        }
-    }
-
-    /**
-     * Aligne le forfait (et donc le montant) sur le jour de célébration :
-     * dimanche → DOMINICALE, semaine → NORMALE, créneau SPECIALE → SPECIALE.
-     * Les formules multi (triduum / neuvaine…) et le choix explicite SPECIALE sont conservés.
-     */
-    private ForfaitTarif resolveForfaitForCelebrationDay(
-            TypeDemande typeDemande,
-            ForfaitTarif requested,
-            DemandeRequest request,
-            Horaire horaire
-    ) {
-        if (requested == null || typeDemande == null) {
-            return requested;
-        }
-        if (ForfaitDureeLabels.isMultiCelebration(requested.getNombreCelebration())) {
-            return requested;
-        }
-        // SPECIALE volontaire (hors créneau imposé) : on respecte le choix du fidèle.
-        if (requested.getNatureForfait() == NatureForfaitEnum.SPECIALE
-                && (horaire == null || horaire.getNatureHonoraire() == null
-                || horaire.getNatureHonoraire() == NatureForfaitEnum.SPECIALE)) {
-            return requested;
-        }
-
-        LocalDate celebrationDate = resolvePrimaryCelebrationDate(request);
-        if (celebrationDate == null && horaire == null) {
-            return requested;
-        }
-
-        NatureForfaitEnum required = resolveRequiredNature(celebrationDate, horaire);
-        if (required == null || required == requested.getNatureForfait()) {
-            return requested;
-        }
-
-        Integer nombre = requested.getNombreCelebration();
-        ForfaitTarif matched = forfaitTarifRepository
-                .findByTypeDemandeAndIsActiveTrueAndStatusDelFalse(typeDemande)
-                .stream()
-                .filter(f -> f.getNatureForfait() == required)
-                .filter(f -> Objects.equals(f.getNombreCelebration(), nombre))
-                .filter(f -> celebrationDate == null || forfaitAllowsDay(f, celebrationDate))
-                .findFirst()
-                .orElse(null);
-
-        if (matched == null) {
-            throw new BusinessRuleException(
-                    "Le tarif « " + required.name()
-                            + " » est requis pour cette date de célébration. "
-                            + "Aucun forfait actif correspondant n’est configuré pour cette formule."
-            );
-        }
-
-        log.info(
-                "Forfait aligné sur le jour de célébration : {} → {} (montant {})",
-                requested.getNatureForfait(),
-                matched.getNatureForfait(),
-                matched.getMontantForfait()
-        );
-        return matched;
-    }
-
-    private static NatureForfaitEnum resolveRequiredNature(LocalDate celebrationDate, Horaire horaire) {
-        if (horaire != null && horaire.getNatureHonoraire() != null) {
-            return horaire.getNatureHonoraire();
-        }
-        if (celebrationDate == null) {
-            return null;
-        }
-        JourSemaine jour = JourSemaine.fromDayOfWeek(celebrationDate.getDayOfWeek());
-        return jour == JourSemaine.DIMANCHE ? NatureForfaitEnum.DOMINICALE : NatureForfaitEnum.NORMALE;
-    }
-
-    private static boolean forfaitAllowsDay(ForfaitTarif forfait, LocalDate date) {
-        Set<JourSemaine> days = forfait.getJoursCelebrationAutorises();
-        if (days == null || days.isEmpty()) {
-            return true;
-        }
-        return days.contains(JourSemaine.fromDayOfWeek(date.getDayOfWeek()));
-    }
-
-    private LocalDate resolvePrimaryCelebrationDate(DemandeRequest request) {
-        if (request.dateDebut() != null) {
-            return request.dateDebut();
-        }
-        if (request.datesCelebration() != null) {
-            return request.datesCelebration().stream()
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .orElse(null);
-        }
-        if (hasCelebrationSlots(request)) {
-            return request.celebrationSlots().stream()
-                    .filter(slot -> slot != null && slot.date() != null)
-                    .map(CelebrationSlotRequest::date)
-                    .findFirst()
-                    .orElse(null);
-        }
-        return null;
-    }
-
-    private void generateDemandeDates(
-            Demande demande,
-            DemandeRequest request,
-            TypeDemande typeDemande,
-            ForfaitTarif forfaitTarif
-    ) {
-        Integer nombreCelebrations = forfaitTarif.getNombreCelebration();
-
-        if (nombreCelebrations == null || nombreCelebrations <= 0) {
-            return;
-        }
-
-        Set<JourSemaine> allowedDays = demandeSchedulingPolicy.resolveAllowedDays(
-                typeDemande.getJoursCelebrationAutorises(),
-                forfaitTarif.getJoursCelebrationAutorises()
-        );
-
-        List<LocalDate> celebrationDates = resolveCelebrationDates(request, typeDemande, forfaitTarif, allowedDays);
-
-        Map<LocalDate, CelebrationSlotRequest> slotsByDate = hasCelebrationSlots(request)
-                ? request.celebrationSlots().stream()
-                .filter(slot -> slot != null && slot.date() != null)
-                .collect(Collectors.toMap(CelebrationSlotRequest::date, slot -> slot, (a, b) -> a))
-                : Map.of();
-
-        List<DemandeDate> demandeDates = new ArrayList<>();
-
-        for (int i = 0; i < celebrationDates.size(); i++) {
-            LocalDate date = celebrationDates.get(i);
-            DemandeDate demandeDate = new DemandeDate();
-            demandeDate.setDemande(demande);
-            demandeDate.setOrdre(i + 1);
-            demandeDate.setDateCelebration(date);
-
-            CelebrationSlotRequest slot = slotsByDate.get(date);
-            if (slot != null) {
-                if (slot.horairePublicId() != null) {
-                    Horaire slotHoraire = horaireRepository.findByPublicIdAndStatusDelFalse(slot.horairePublicId())
-                            .orElseThrow(() -> new ResourceNotFoundException("Horaire introuvable"));
-                    demandeDate.setHoraire(slotHoraire);
-                }
-                demandeDate.setHeurePersonnalisee(slot.heurePersonnalisee());
-            } else {
-                // Compat : une seule heure / horaire au niveau demande.
-                demandeDate.setHoraire(demande.getHoraire());
-                demandeDate.setHeurePersonnalisee(demande.getHeurePersonnalisee());
-            }
-            demandeDates.add(demandeDate);
-        }
-
-        demandeDateRepository.saveAll(demandeDates);
-    }
-
-    private void refreshDemandeDates(
-            Demande demande,
-            DemandeRequest request,
-            TypeDemande typeDemande,
-            ForfaitTarif forfaitTarif
-    ) {
-        // Une date archivée garderait son rang et sa journée, uniques par demande :
-        // la remplaçante serait refusée. Aucune n'est célébrée ni payée à ce stade.
-        demandeDateRepository.deleteAllInBatch(
-                demandeDateRepository.findByDemande_IdAndStatusDelFalse(demande.getId()));
-
-        generateDemandeDates(demande, request, typeDemande, forfaitTarif);
-    }
-
-    private DemandeResponse buildDemandeResponse(Demande demande) {
-        return buildDemandeResponses(List.of(demande)).get(0);
-    }
-
     /**
      * Enrichit une liste de demandes en 3 requêtes batch (dates, factures, détails)
      * au lieu de 3×N requêtes individuelles.
@@ -1631,184 +1034,7 @@ public class DemandeServiceImpl implements DemandeService {
         tenantAccessService.checkParoisseAccess(parish);
         if (publicIds.isEmpty()) return List.of();
         if (publicIds.size() > 100) throw new IllegalArgumentException("Lot trop important");
-        return buildDemandeResponses(demandeRepository.findByParoisseAndPublicIdInAndStatusDelFalse(parish, publicIds));
-    }
-
-    private List<DemandeResponse> buildDemandeResponses(List<Demande> demandes) {
-        if (demandes == null || demandes.isEmpty()) {
-            return List.of();
-        }
-
-        List<Long> demandeIds = demandes.stream().map(Demande::getId).filter(Objects::nonNull).toList();
-        List<UUID> demandePublicIds = demandes.stream().map(Demande::getPublicId).toList();
-
-        Map<Long, List<DemandeDate>> datesEntityByDemandeId = demandeIds.isEmpty()
-                ? Map.of()
-                : demandeDateRepository.findWithHoraireByDemandeIds(demandeIds)
-                .stream()
-                .collect(Collectors.groupingBy(dd -> dd.getDemande().getId()));
-
-        List<Facture> factures = demandePublicIds.isEmpty()
-                ? List.of()
-                : factureRepository.findByDemande_PublicIdInAndStatusDelFalse(demandePublicIds);
-
-        Map<UUID, Facture> factureByDemandePublicId = factures.stream()
-                .filter(f -> f.getDemande() != null)
-                .collect(Collectors.toMap(
-                        f -> f.getDemande().getPublicId(),
-                        f -> f,
-                        (left, right) -> left
-                ));
-
-        List<UUID> facturePublicIds = factures.stream().map(Facture::getPublicId).toList();
-        Map<UUID, DetailsPaiement> detailsByFacturePublicId = facturePublicIds.isEmpty()
-                ? Map.of()
-                : detailsPaiementRepository.findByFacture_PublicIdInAndStatusDelFalse(facturePublicIds)
-                .stream()
-                .filter(d -> d.getFacture() != null)
-                .collect(Collectors.toMap(
-                        d -> d.getFacture().getPublicId(),
-                        d -> d,
-                        (left, right) -> left
-                ));
-
-        return demandes.stream()
-                .map(demande -> {
-                    DemandeResponse base = demandeMapper.modelToDto(demande);
-                    Facture facture = factureByDemandePublicId.get(demande.getPublicId());
-                    UUID facturePublicId = null;
-                    String refFacture = null;
-                    LocalDateTime dateDetailsPaiement = null;
-                    String idTransaction = null;
-                    String numero = null;
-
-                    if (facture != null) {
-                        facturePublicId = facture.getPublicId();
-                        refFacture = facture.getRefFacture();
-                        DetailsPaiement details = detailsByFacturePublicId.get(facture.getPublicId());
-                        if (details != null) {
-                            dateDetailsPaiement = details.getDateDetailsPaiement();
-                            idTransaction = details.getIdTransaction();
-                            numero = details.getNumero();
-                        }
-                    }
-
-                    List<DemandeDate> dateRows = datesEntityByDemandeId.getOrDefault(demande.getId(), List.of())
-                            .stream()
-                            .sorted(Comparator.comparing(
-                                    DemandeDate::getOrdre,
-                                    Comparator.nullsLast(Integer::compareTo)
-                            ))
-                            .toList();
-                    List<LocalDate> datesCelebration = dateRows.stream()
-                            .map(DemandeDate::getDateCelebration)
-                            .filter(Objects::nonNull)
-                            .toList();
-                    List<CelebrationSlotResponse> celebrationSlots = dateRows.stream()
-                            .map(this::toCelebrationSlot)
-                            .toList();
-                    DemandePaymentEligibilityService.PaymentEligibility paymentEligibility =
-                            demandePaymentEligibilityService.evaluate(demande, dateRows);
-
-                    return new DemandeResponse(
-                            base.publicId(),
-                            base.intention(),
-                            base.codeSuivie(),
-                            base.nomFidele(),
-                            base.prenomFidele(),
-                            base.telFidele(),
-                            base.emailFidele(),
-                            base.montant(),
-                            base.nomCoursier(),
-                            base.statutPaiement(),
-                            base.statutValidation(),
-                            base.validateBy(),
-                            base.heurePersonnalisee(),
-                            base.statutDemande(),
-                            base.paroissePublicId(),
-                            base.paroisseNom(),
-                            base.typeDemandePublicId(),
-                            base.typeDemandeLibelle(),
-                            base.forfaitTarifPublicId(),
-                            base.forfaitTarifNom(),
-                            base.natureForfait(),
-                            paymentEligibility.validationRequired(),
-                            paymentEligibility.paymentAvailable(),
-                            paymentEligibility.unavailableReason(),
-                            paymentEligibility.firstCelebrationAt(),
-                            base.horairePublicId(),
-                            base.horaireLibelle(),
-                            base.horaireHeure(),
-                            base.userPublicId(),
-                            base.username(),
-                            base.typePaiementPublicId(),
-                            base.typePaiementLibelle(),
-                            base.modePaiement(),
-                            base.statusDel(),
-                            base.deletedAt(),
-                            base.deletedByNom(),
-                            base.createdAt(),
-                            base.updatedAt(),
-                            datesCelebration,
-                            celebrationSlots,
-                            facturePublicId,
-                            refFacture,
-                            dateDetailsPaiement,
-                            idTransaction,
-                            numero
-                    );
-                })
-                .toList();
-    }
-
-    private CelebrationSlotResponse toCelebrationSlot(DemandeDate dd) {
-        LocalTime heure = dd.getHeurePersonnalisee();
-        String libelle = null;
-        UUID horaireId = null;
-        if (dd.getHoraire() != null) {
-            horaireId = dd.getHoraire().getPublicId();
-            libelle = dd.getHoraire().getLibelle();
-            if (heure == null) {
-                heure = dd.getHoraire().getHeureCelebration();
-            }
-        }
-        if (heure == null && dd.getDemande() != null) {
-            if (dd.getDemande().getHeurePersonnalisee() != null) {
-                heure = dd.getDemande().getHeurePersonnalisee();
-            } else if (dd.getDemande().getHoraire() != null) {
-                heure = dd.getDemande().getHoraire().getHeureCelebration();
-                if (libelle == null) {
-                    libelle = dd.getDemande().getHoraire().getLibelle();
-                }
-                if (horaireId == null) {
-                    horaireId = dd.getDemande().getHoraire().getPublicId();
-                }
-            }
-        }
-        return new CelebrationSlotResponse(
-                dd.getDateCelebration(),
-                dd.getOrdre(),
-                heure,
-                libelle,
-                horaireId,
-                Boolean.TRUE.equals(dd.getCelebre()),
-                dd.getCelebreAt()
-        );
-    }
-
-    private void validateHoraire(LocalTime heurePersonnalisee, Horaire horaire, ForfaitTarif forfaitTarif) {
-        if (Boolean.TRUE.equals(forfaitTarif.getHeurePersonnalise())) {
-            if (heurePersonnalisee == null && horaire == null) {
-                throw new IllegalArgumentException("Une heure personnalisée ou un horaire doit être renseigné");
-            }
-        } else {
-            if (horaire == null) {
-                throw new IllegalArgumentException("Un horaire fixe est obligatoire pour ce forfait");
-            }
-            if (heurePersonnalisee != null) {
-                throw new IllegalArgumentException("L'heure personnalisée n'est pas autorisée pour ce forfait");
-            }
-        }
+        return assembler.toResponses(demandeRepository.findByParoisseAndPublicIdInAndStatusDelFalse(parish, publicIds));
     }
 
     private String generateTrackingCode(Paroisse paroisse) {

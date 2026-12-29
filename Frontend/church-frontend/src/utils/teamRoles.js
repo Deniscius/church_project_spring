@@ -4,8 +4,8 @@ import { ROLES } from '../constants/roles';
 export const PARISH_JOBS = [
   { value: ROLES.SECRETAIRE, title: 'SECRETAIRE', label: 'Secrétaire', hint: 'Reçoit les demandes, encaisse, compte les quêtes.' },
   { value: ROLES.CURE, title: 'GESTIONNAIRE', label: 'Curé', hint: 'Accepte ou refuse les messes spéciales, contrôle les quêtes.' },
-  { value: ROLES.COMPTABLE_LOCAL, title: 'CONSULTATION', label: 'Comptable', hint: 'Consulte la trésorerie, contrôle et clôture les quêtes.' },
-  { value: ROLES.ADMIN, title: 'ADMIN', label: 'Administrateur', hint: 'Fait tout, et gère l’équipe, les tarifs et les virements.' },
+  { value: ROLES.COMPTABLE_LOCAL, title: 'CONSULTATION', label: 'Comptable', hint: 'Suit l’argent, demande les virements, contrôle et clôture les quêtes.' },
+  { value: ROLES.ADMIN, title: 'ADMIN', label: 'Administrateur', hint: 'Règle l’équipe, les tarifs et le compte bancaire, et aide au secrétariat.' },
 ];
 
 export const titleLabel = (title) => PARISH_JOBS.find((job) => job.title === title)?.label || 'Membre';

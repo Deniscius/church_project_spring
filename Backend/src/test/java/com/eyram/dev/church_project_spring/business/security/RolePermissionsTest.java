@@ -31,19 +31,32 @@ class RolePermissionsTest {
     }
 
     @Test
-    void localAccountantCanAuditWithoutMutatingPaymentsOrTreasury() {
+    void localAccountantRequestsPayoutsWithoutHandlingCashOrBankAccount() {
         assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.DEMAND_AUDIT));
         assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.TREASURY_READ));
         assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.PAYMENT_MANAGE));
-        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.TREASURY_MANAGE));
+        assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.TREASURY_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.PARISH_SETTINGS_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.USER_MANAGE));
         assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.PAYOUT_MANAGE));
     }
 
     @Test
-    void parishAdminCanRequestPayoutButCannotExecutePlatformPayout() {
+    void parishLeadersReadTheHistoryButTheSecretaryDoesNot() {
+        for (UserRole role : new UserRole[]{UserRole.ADMIN, UserRole.CURE, UserRole.COMPTABLE_LOCAL}) {
+            assertTrue(RolePermissions.hasPermission(role, Permission.PARISH_HISTORY_READ));
+            assertFalse(RolePermissions.hasPermission(role, Permission.ADMINISTRATIVE_AUDIT_READ));
+        }
+        assertFalse(RolePermissions.hasPermission(UserRole.SECRETAIRE, Permission.PARISH_HISTORY_READ));
+    }
+
+    @Test
+    void parishAdminSetsBankAccountButNeitherRequestsNorExecutesPayouts() {
         assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.USER_MANAGE));
         assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.RECEIPT_MANAGE));
-        assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.TREASURY_MANAGE));
+        assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.TREASURY_READ));
+        assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.PARISH_SETTINGS_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.ADMIN, Permission.TREASURY_MANAGE));
         assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.SUBSCRIPTION_CHECKOUT));
         assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.CHOIR_MANAGE));
         assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.CHOIR_INVITE));
@@ -96,7 +109,8 @@ class RolePermissionsTest {
         assertTrue(authorities.contains(Permission.DEMAND_EDIT.authority()));
         assertTrue(authorities.contains(Permission.USER_MANAGE.authority()));
         assertTrue(authorities.contains(Permission.PARISH_READ.authority()));
-        assertTrue(authorities.contains(Permission.TREASURY_MANAGE.authority()));
+        assertTrue(authorities.contains(Permission.TREASURY_READ.authority()));
+        assertFalse(authorities.contains(Permission.TREASURY_MANAGE.authority()));
         assertFalse(authorities.contains(Permission.PAYOUT_MANAGE.authority()));
     }
     @Test

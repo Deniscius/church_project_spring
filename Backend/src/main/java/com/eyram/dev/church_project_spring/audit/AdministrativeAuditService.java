@@ -33,6 +33,7 @@ public class AdministrativeAuditService {
     public static final String PARISH_ACCESS_GRANTED = "PARISH_ACCESS_GRANTED";
     public static final String PARISH_ACCESS_UPDATED = "PARISH_ACCESS_UPDATED";
     public static final String PARISH_ACCESS_REVOKED = "PARISH_ACCESS_REVOKED";
+    public static final String PARISH_BANK_ACCOUNT_CHANGED = "PARISH_BANK_ACCOUNT_CHANGED";
     public static final String PAYOUT_REQUESTED = "PAYOUT_REQUESTED";
     public static final String PAYOUT_PAID = "PAYOUT_PAID";
     public static final String PAYOUT_REJECTED = "PAYOUT_REJECTED";
@@ -102,6 +103,20 @@ public class AdministrativeAuditService {
                         org.springframework.data.domain.Sort.by("occurredAt", "id").descending()));
         return com.eyram.dev.church_project_spring.shared.PageResponse.of(
                 result.getContent().stream().map(this::toResponse).toList(),page,size,result.getTotalElements());
+    }
+
+    /** Actions abouties d'une seule paroisse, parmi celles demandées, de la plus récente à la plus ancienne. */
+    @Transactional(readOnly = true)
+    public PageResponse<AdministrativeAuditEventResponse> parishActions(
+            UUID parish, java.util.Collection<String> actions, int page, int size) {
+        if (parish == null || actions.isEmpty()) throw new IllegalArgumentException("Paroisse et actions requises");
+        if (page < 0 || page > 10000 || size < 1 || size > 100)
+            throw new IllegalArgumentException("Pagination d'audit invalide");
+        var result = repository.findByParoissePublicIdAndOutcomeAndActionIn(parish, "SUCCESS", actions,
+                org.springframework.data.domain.PageRequest.of(page, size,
+                        org.springframework.data.domain.Sort.by("occurredAt", "id").descending()));
+        return PageResponse.of(
+                result.getContent().stream().map(this::toResponse).toList(), page, size, result.getTotalElements());
     }
 
     private AdministrativeAuditEventResponse toResponse(AdministrativeAuditEvent event) {

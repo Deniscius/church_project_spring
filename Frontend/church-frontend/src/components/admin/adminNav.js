@@ -21,6 +21,7 @@ const PARISH = {
         { to: ROUTES.TREASURY, label: 'Trésorerie', permission: P.TREASURY_READ },
         { to: '/admin/quetes', label: 'Quêtes et recettes', permission: P.COLLECTION_READ },
         { to: ROUTES.INVOICES, label: 'Factures', permission: P.INVOICE_READ, parishOnly: true },
+        { to: ROUTES.PARISH_HISTORY, label: 'Historique', permission: P.PARISH_HISTORY_READ },
       ],
     },
     {

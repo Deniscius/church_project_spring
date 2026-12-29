@@ -1462,6 +1462,76 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, role, label, new HttpHeaders())).isIn(401, 403);
     }
 
+    /** Le comptable demande, l'administrateur règle le compte bancaire, la plateforme paie. */
+    @Test
+    void onlyTheParishAccountantRequestsAPayoutToTheAccountSetByTheAdministrator() throws Exception {
+        var own = isolatedParish("CI payout own");
+        var foreign = isolatedParish("CI payout foreign");
+        var admin = parishSession("ci-payout-admin", UserRole.ADMIN, own);
+        var secretary = parishSession("ci-payout-secretary", UserRole.SECRETAIRE, own);
+        var priest = parishSession("ci-payout-priest", UserRole.CURE, own);
+        var accountant = parishSession("ci-payout-accountant", UserRole.COMPTABLE_LOCAL, own);
+        jdbc.update("INSERT INTO compte_paroisse(public_id,paroisse_id,solde_disponible,solde_en_attente,status_del)"
+                + " VALUES (?,?,10000,0,false)", java.util.UUID.randomUUID(), own.getId());
+        var bank = Map.of("nomBanque", "Ecobank Togo", "titulaireCompte", "Paroisse CI", "ibanOrRib", VALID_RIB);
+
+        // Sans compte bancaire, rien ne part.
+        assertThat(requestPayout(own, 4000, accountant).getStatusCode().is4xxClientError()).isTrue();
+        assertThat(write(HttpMethod.PATCH, own, "/coordonnees", bank, accountant)).isEqualTo(403);
+        assertThat(write(HttpMethod.PATCH, own, "/coordonnees", bank, admin)).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event WHERE action=? AND paroisse_public_id=?",
+                Long.class, "PARISH_BANK_ACCOUNT_CHANGED", own.getPublicId())).isEqualTo(1);
+        // Le même compte enregistré de nouveau n'est pas un changement.
+        assertThat(write(HttpMethod.PATCH, own, "/coordonnees", bank, admin)).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM administrative_audit_event WHERE action=? AND paroisse_public_id=?",
+                Long.class, "PARISH_BANK_ACCOUNT_CHANGED", own.getPublicId())).isEqualTo(1);
+
+        for (var refused : java.util.List.of(admin, secretary, priest)) {
+            assertThat(requestPayout(own, 4000, refused).getStatusCode().value()).isEqualTo(403);
+        }
+        assertThat(requestPayout(foreign, 4000, accountant).getStatusCode().value()).isIn(403, 404);
+        assertThat(requestPayout(own, 10001, accountant).getStatusCode().is4xxClientError()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM demande_reversement WHERE paroisse_id=?", Long.class, own.getId()))
+                .isZero();
+
+        var created = requestPayout(own, 4000, accountant);
+        assertThat(created.getStatusCode().value()).isEqualTo(201);
+        assertThat(created.getBody()).contains("\"demandeParNom\":\"CI Local\"");
+        assertThat(jdbc.queryForObject("SELECT solde_disponible FROM compte_paroisse WHERE paroisse_id=?", Integer.class, own.getId()))
+                .isEqualTo(6000);
+        // Demander ne permet pas de se payer soi-même.
+        String id = com.jayway.jsonpath.JsonPath.read(created.getBody(), "$.publicId");
+        assertThat(restTemplate.exchange("/comptabilite/reversements/" + id + "/payer", HttpMethod.POST,
+                new HttpEntity<>(Map.of("referenceVirement", "X"), accountant), String.class).getStatusCode().value()).isEqualTo(403);
+
+        // Les trois responsables relisent qui a fait quoi, avec la vraie protection de la base.
+        for (var reader : java.util.List.of(admin, priest, accountant)) {
+            var history = history(own, "ARGENT", reader);
+            assertThat(history.getStatusCode().value()).isEqualTo(200);
+            assertThat(com.jayway.jsonpath.JsonPath.<java.util.List<String>>read(history.getBody(), "$.content[*].action"))
+                    .containsExactly("PAYOUT_REQUESTED", "PARISH_BANK_ACCOUNT_CHANGED");
+            assertThat(history.getBody()).contains("\"auteur\":\"CI Local\"", "\"montant\":4000")
+                    .doesNotContain(VALID_RIB, "Ecobank", "requestId", "actorUsername");
+        }
+        assertThat(history(own, "DEMANDES", admin).getBody()).contains("\"totalElements\":0");
+        assertThat(history(own, "ARGENT", secretary).getStatusCode().value()).isEqualTo(403);
+        assertThat(history(foreign, "ARGENT", admin).getStatusCode().value()).isIn(403, 404);
+        assertThat(restTemplate.exchange("/administrative-audit/search", HttpMethod.GET,
+                new HttpEntity<>(admin), String.class).getStatusCode().value()).isEqualTo(403);
+    }
+
+    private ResponseEntity<String> history(Paroisse parish, String theme, HttpHeaders headers) {
+        return restTemplate.exchange("/administrative-audit/paroisses/" + parish.getPublicId() + "?theme=" + theme,
+                HttpMethod.GET, new HttpEntity<>(headers), String.class);
+    }
+
+    private static final String VALID_RIB = "TG53TG0090604310346500400070";
+
+    private ResponseEntity<String> requestPayout(Paroisse parish, int amount, HttpHeaders headers) {
+        return restTemplate.exchange("/comptabilite/reversements", HttpMethod.POST,
+                new HttpEntity<>(Map.of("paroissePublicId", parish.getPublicId(), "montant", amount), headers), String.class);
+    }
+
     private Paroisse isolatedParish(String name) {
         var parish = new Paroisse();
         parish.setNom(name);

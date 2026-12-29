@@ -36,6 +36,7 @@ const SchedulesPage = lazy(() => import('../../pages/admin/schedules/SchedulesPa
 const ProfilePage = lazy(() => import('../../pages/admin/profile/ProfilePage'));
 const UsersPage = lazy(() => import('../../pages/admin/users/UsersPage'));
 const ParishTreasuryPage = lazy(() => import('../../pages/admin/treasury/ParishTreasuryPage'));
+const ParishHistoryPage = lazy(() => import('../../pages/admin/history/ParishHistoryPage'));
 const ReceiptSettingsPage = lazy(() => import('../../pages/admin/receipt/ReceiptSettingsPage'));
 const ChoirsPage = lazy(() => import('../../pages/admin/choirs/ChoirsPage'));
 
@@ -128,6 +129,9 @@ export function AdminRoutes() {
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.TREASURY_READ]} />}>
               <Route path={ROUTES.TREASURY} element={<ParishTreasuryPage />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PARISH_HISTORY_READ]} />}>
+              <Route path={ROUTES.PARISH_HISTORY} element={<ParishHistoryPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.RECEIPT_MANAGE]} />}>
               <Route path={ROUTES.RECEIPT} element={<ReceiptSettingsPage />} />

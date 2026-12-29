@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ROLE_LABELS } from '../constants/roles';
 
 /**
  * Page d'accès refusé (403 Unauthorized).
@@ -29,11 +30,10 @@ export function UnauthorizedPage() {
     <main className="page-section">
       <div className="container" style={{ maxWidth: 620, paddingTop: 64 }}>
         <div className="card stack">
-          <span className="badge danger" style={{ alignSelf: 'flex-start' }}>403 · Accès refusé</span>
           <h1 className="page-title">Vous n’avez pas accès à cette page</h1>
           <p className="page-subtitle">
-            Cette action n’est pas autorisée pour votre rôle{user?.role ? ` (${user.role})` : ''}.
-            Si vous pensez qu’il s’agit d’une erreur, contactez un administrateur.
+            Votre rôle{ROLE_LABELS[user?.role] ? `, ${ROLE_LABELS[user.role].toLowerCase()},` : ''} ne permet pas de l’ouvrir.
+            Si vous en avez besoin, demandez à l’administrateur.
           </p>
           <div className="button-row">
             <button onClick={handleGoBack} className="btn btn-secondary">Retour</button>

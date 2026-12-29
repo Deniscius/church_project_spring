@@ -1,7 +1,7 @@
 # Recette SasPay — sandbox puis décision de mise en service
 
-Toutes les lignes ci-dessous sont **non vérifiées** tant qu'un humain n'a pas
-exécuté le scénario avec son marchand et consigné la preuve. Les tests PostgreSQL
+Toutes les lignes ci-dessous sont **non vérifiées** tant que le
+scénario n'a pas été joué avec un vrai compte marchand et la preuve notée. Les tests PostgreSQL
 et HTTP simulés du dépôt ne valident pas la connectivité SasPay ni un paiement
 sandbox réel. Ne jamais coller de clé, de secret, de code de suivi ou de données
 personnelles dans un ticket ou le compte rendu.
@@ -168,7 +168,7 @@ Ne jamais purger une session ambiguë pour forcer un nouveau POST. Retrouver la
 transaction dans le tableau de bord, vérifier ses montants et son résultat,
 puis décider explicitement du rapprochement ; conserver les preuves historiques.
 
-## Passage en live — décision humaine
+## Passage en live — décision du responsable
 
 | Contrôle | État | Preuve à consigner |
 | --- | --- | --- |
@@ -180,4 +180,4 @@ puis décider explicitement du rapprochement ; conserver les preuves historiques
 La clé live se configure dans le gestionnaire de secrets, jamais dans ce document.
 Le diagnostic live exige explicitement `python3 Backend/scripts/check_saspay.py
 --allow-live`. Il reste en lecture seule. Aucun basculement live ni paiement réel
-n'a été effectué par l'agent.
+n'a encore été effectué.

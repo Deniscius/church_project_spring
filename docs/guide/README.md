@@ -27,10 +27,10 @@ Pour les fidèles. Il ne faut ni compte ni mot de passe : un téléphone suffit.
 
 1. Sur la page d’accueil, touchez **Faire une demande**.
 2. Écrivez votre intention. Vous pouvez partir d’un exemple : **Repos de l’âme**, **Action de grâce**, **Guérison**…
-3. Touchez votre paroisse, puis l’heure d’une des prochaines messes. Pour une autre date, touchez **Autre jour**.
+3. Touchez votre paroisse, puis l’heure d’une des prochaines messes. Pour une autre date, touchez **Autre jour**. Le prix écrit sous le jour comprend déjà les frais.
 4. Touchez **Continuer**. Relisez, puis écrivez votre téléphone et votre e-mail.
-5. Vérifiez le moyen de paiement : **T-Money**, **Flooz** ou la carte. Le total affiché comprend les frais. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
-6. Touchez **Payer**, suivi du montant. Votre demande est enregistrée, son **code** s’affiche, puis la page SasPay s’ouvre : validez-y le paiement.
+5. Votre numéro indique **T-Money** ou **Flooz**. Pour payer autrement, par carte par exemple, touchez **Changer**. Pour la carte, les frais de la banque s’ajoutent sur la page de paiement.
+6. Touchez **Payer**, suivi du montant total. Votre demande est enregistrée, son **code** s’affiche, puis la page SasPay s’ouvre : validez-y le paiement.
 
 > **Bon à savoir.** Pour une neuvaine, un triduum ou une messe spéciale, touchez **Autre demande** sous les messes. Une messe spéciale est d’abord acceptée par la paroisse. Vous recevez sa réponse par e-mail, puis vous payez.
 
@@ -207,6 +207,17 @@ Pour le comptable de la paroisse.
 
 > **Bon à savoir.** Les deux ne s’additionnent pas. Les espèces sont déjà à la paroisse ; l’argent en ligne lui est envoyé par virement.
 
+### Demander un virement
+
+1. Ouvrez **Trésorerie**, puis **Payé en ligne**.
+2. Vérifiez le compte bancaire affiché.
+3. Cliquez sur **Demander le virement** et écrivez le montant.
+4. Suivez la demande dans la liste **Virements**.
+
+<img src="images/admin-tresorerie.png" width="760" alt="">
+
+> **Bon à savoir.** L’administrateur indique le compte bancaire, le comptable demande le virement. Ainsi, une seule personne ne décide pas de tout. La paroisse et le curé reçoivent un e-mail à chaque demande.
+
 ### Terminer le mois des quêtes
 
 1. Ouvrez **Quêtes et recettes** et choisissez le mois.
@@ -218,11 +229,23 @@ Pour le comptable de la paroisse.
 
 > **Bon à savoir.** La clôture est définitive : rien ne peut plus être ajouté à ce mois.
 
+### Savoir qui a fait quoi
+
+Le comptable, le curé et l’administrateur peuvent ouvrir cette page.
+
+1. Ouvrez **Comptes et quêtes**, puis **Historique**.
+2. Choisissez un sujet : **Argent**, **Demandes**, **Équipe** ou **Horaires et tarifs**.
+3. Chaque ligne donne l’action, la personne, l’heure et le montant.
+
+<img src="images/admin-historique.png" width="760" alt="">
+
+> **Bon à savoir.** Personne ne peut modifier ni effacer ces lignes.
+
 <a id="administrer"></a>
 
 ## Administrer la paroisse
 
-Les réglages, l’équipe et les virements.
+Les réglages, l’équipe et le compte bancaire.
 
 ### Mettre la paroisse en route
 
@@ -234,7 +257,7 @@ Faites ces six réglages dans l’ordre. Ensuite, les fidèles peuvent demander 
 | 2 | Réglages, **Horaires** | Les messes de la semaine et des fêtes |
 | 3 | Réglages, **Messes et tarifs** | Ce que les fidèles peuvent demander, et le prix |
 | 4 | Réglages, **Équipe** | Un accès pour chaque personne |
-| 5 | Comptes et quêtes, **Trésorerie** | Le compte bancaire qui recevra les virements |
+| 5 | Comptes et quêtes, **Trésorerie** | Le compte bancaire qui recevra les virements. Le comptable les demandera |
 | 6 | Comptes et quêtes, **Quêtes et recettes** | Les noms de vos quêtes |
 
 ### Ajouter ou changer une messe
@@ -280,14 +303,15 @@ Faites ces six réglages dans l’ordre. Ensuite, les fidèles peuvent demander 
 
 <img src="images/admin-quetes-noms.png" width="760" alt="">
 
-### Recevoir l’argent payé en ligne
+### Indiquer le compte bancaire de la paroisse
 
 1. Ouvrez **Trésorerie**, puis **Payé en ligne**.
-2. La première fois, cliquez sur **Indiquer le compte bancaire**.
-3. Cliquez sur **Demander le virement** et écrivez le montant.
-4. Suivez la demande dans la liste **Virements**.
+2. Cliquez sur **Indiquer le compte bancaire**, ou sur **Modifier** s’il a changé.
+3. Écrivez le titulaire, la banque et le numéro, puis enregistrez.
 
-<img src="images/admin-tresorerie.png" width="760" alt="">
+<img src="images/admin-compte.png" width="760" alt="">
+
+> **Bon à savoir.** C’est le comptable de la paroisse qui demande les virements. Sans comptable, ajoutez-en un dans **Réglages**, **Équipe**.
 
 <a id="windows"></a>
 
@@ -442,7 +466,9 @@ Les questions les plus fréquentes.
 | Compter une quête | Oui |   |   | Oui |
 | Contrôler une quête, clôturer le mois |   | Oui | Oui | Oui |
 | Changer les horaires, les prix, l’équipe |   |   |   | Oui |
-| Demander un virement |   |   |   | Oui |
+| Indiquer le compte bancaire |   |   |   | Oui |
+| Demander un virement |   |   | Oui |   |
+| Voir l’historique |   | Oui | Oui | Oui |
 
 ### Les mots utiles
 

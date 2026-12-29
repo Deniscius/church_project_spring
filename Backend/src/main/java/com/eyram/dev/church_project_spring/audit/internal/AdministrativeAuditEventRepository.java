@@ -29,5 +29,9 @@ public interface AdministrativeAuditEventRepository
             @org.springframework.data.repository.query.Param("query") String query,
             org.springframework.data.domain.Pageable pageable);
 
+    org.springframework.data.domain.Page<AdministrativeAuditEvent> findByParoissePublicIdAndOutcomeAndActionIn(
+            java.util.UUID parish, String outcome, java.util.Collection<String> actions,
+            org.springframework.data.domain.Pageable pageable);
+
     List<AdministrativeAuditEvent> findTop200ByOrderByOccurredAtDesc();
 }

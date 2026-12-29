@@ -71,6 +71,7 @@ public final class RolePermissions {
                 Permission.PRICING_MANAGE
         );
         superAdmin.add(Permission.COLLECTION_READ);
+        superAdmin.add(Permission.PARISH_HISTORY_READ);
         superAdmin.addAll(parishRead);
         matrix.put(UserRole.SUPER_ADMIN, immutable(superAdmin));
 
@@ -109,7 +110,6 @@ public final class RolePermissions {
                 Permission.PAYMENT_MANAGE,
                 Permission.PAYMENT_DELETE,
                 Permission.TREASURY_READ,
-                Permission.TREASURY_MANAGE,
                 Permission.SUBSCRIPTION_CHECKOUT,
                 Permission.RECEIPT_MANAGE,
                 Permission.INVOICE_MANAGE,
@@ -124,12 +124,17 @@ public final class RolePermissions {
                 Permission.CHOIR_INVITE
         );
         admin.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_WRITE,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
+        admin.add(Permission.PARISH_HISTORY_READ);
         admin.addAll(parishRead);
         matrix.put(UserRole.ADMIN, immutable(admin));
 
+        // Le comptable demande les virements ; l'administrateur règle le compte bancaire.
+        // Aucun des deux ne peut donc, seul, envoyer l'argent de la paroisse ailleurs.
         EnumSet<Permission> localAccountant = EnumSet.copyOf(parishRead);
         localAccountant.add(Permission.TREASURY_READ);
+        localAccountant.add(Permission.TREASURY_MANAGE);
         localAccountant.add(Permission.DEMAND_AUDIT);
+        localAccountant.add(Permission.PARISH_HISTORY_READ);
         localAccountant.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.COMPTABLE_LOCAL, immutable(localAccountant));
 
@@ -144,6 +149,7 @@ public final class RolePermissions {
 
         EnumSet<Permission> priest = EnumSet.copyOf(parishRead);
         priest.add(Permission.DEMAND_VALIDATE);
+        priest.add(Permission.PARISH_HISTORY_READ);
         priest.add(Permission.CELEBRATION_MANAGE);
         priest.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.CURE, immutable(priest));

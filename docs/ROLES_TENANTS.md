@@ -37,6 +37,12 @@ Les actions en intervention **impactent réellement** le tenant choisi (mêmes d
 - Le dernier administrateur d'une paroisse ne peut pas partir avant qu'un autre soit désigné.
 - Les passages restent consultables : parcours de la personne (plateforme) et « Ont quitté la paroisse » (paroisse).
 
+## Virements et historique
+
+- `treasury:manage` appartient à `COMPTABLE_LOCAL` seul : il demande le virement. `ADMIN` indique le compte bancaire (`parish-settings:manage`) et voit la trésorerie, mais ne demande rien.
+- La demande garde le nom du demandeur. Le contact de la paroisse, le curé, l'administrateur et la plateforme sont prévenus par e-mail. Un changement de compte bancaire est aussi signalé.
+- `parish-history:read` (`ADMIN`, `CURE`, `COMPTABLE_LOCAL`) ouvre « Historique » : `GET /administrative-audit/paroisses/{parishId}`. La base ne montre à une paroisse que ses propres lignes, sans détail technique ni texte d'intention.
+
 ## Densité UI admin
 
 L’espace admin applique `--scale: 0.95` (−5 %) via `.admin-shell`. Le site public reste à 16px.

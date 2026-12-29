@@ -18,7 +18,7 @@ export default function ParishTreasuryPage() {
   const { has } = usePermissions();
   const [params, setParams] = useSearchParams();
   // La personne qui tient le guichet vient d’abord vérifier sa caisse.
-  const usual = has(PERMISSIONS.PAYMENT_MANAGE) && !has(PERMISSIONS.TREASURY_MANAGE) ? 'especes' : 'en-ligne';
+  const usual = has(PERMISSIONS.PAYMENT_MANAGE) && !has(PERMISSIONS.PARISH_SETTINGS_MANAGE) ? 'especes' : 'en-ligne';
   const tab = TABS.some((item) => item.value === params.get('vue')) ? params.get('vue') : usual;
 
   return (

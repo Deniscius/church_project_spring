@@ -46,20 +46,14 @@ public final class WorkbenchController implements AutoCloseable {
     private ApiClient api;
     private char[] reconnectPassword;
     private String reconnectUsername;
-    private boolean reconnecting,synchronizing,scheduling,checkingUpdates;
+    private boolean reconnecting,synchronizing,scheduling;
     private boolean settingsRefreshing;
     private final Label dataMessage=new Label("Les informations se mettent à jour toutes seules.");
-    private long nextUpdateCheckAt;
-    private String offeredUpdateVersion;
-    private java.nio.file.Path pendingInstaller;
-    private com.missanye.desktop.service.UpdateService.Release latestRelease;
     private com.missanye.desktop.admin.AdministrationPane administration;
     private com.missanye.desktop.admin.ParishAdministration administrationService;
     private boolean administrationChanged;
-    private final Label updateMessage=new Label("");
-    private final javafx.scene.control.Hyperlink updateDownload=new javafx.scene.control.Hyperlink("Installer la mise à jour");
-    private final ExecutorService updater=Executors.newSingleThreadExecutor(r->{var t=new Thread(r,"desktop-updates");t.setDaemon(true);return t;});
     private final com.missanye.desktop.model.CelebrationPlanner planner=new com.missanye.desktop.model.CelebrationPlanner();
+    private final DesktopUpdates updates;
     private Task<?> syncTask;
     private volatile long authEpoch;
     private Task<?> reconnectTask;
@@ -94,6 +88,11 @@ public final class WorkbenchController implements AutoCloseable {
     public WorkbenchController(WorkbenchView view,Path file,HostServices host,String configuredApiUrl){
         apiBaseUrl=new DesktopConfiguration(configuredApiUrl).apiBaseUrl();
         v=view;this.file=file;this.host=host;
+        updates=new DesktopUpdates(view,file,host,new DesktopUpdates.App(){
+            @Override public boolean busy(){return busy;}
+            @Override public void protectForm(Runnable next){WorkbenchController.this.protectForm(next);}
+            @Override public void closeThen(DesktopUpdates.Action action){requestClose(()->run(()->{action.run();return true;},done->Platform.exit()));}
+        });
         v.serverEnvironment.setText("Serveur : "+apiBaseUrl);
         v.settings.setOnAction(e->settings());
         for(var entry:com.missanye.desktop.admin.ParishModules.MENU)v.navigation(entry.button()).setOnAction(e->openSection(entry,null));
@@ -118,8 +117,8 @@ public final class WorkbenchController implements AutoCloseable {
         cleanForm=formData();
         readinessDelay.setOnFinished(e->inspectOfflineReadiness());v.username.textProperty().addListener((o,a,b)->{offlineReady=false;controls();readinessDelay.playFromStart();});
         controls();
-        Platform.runLater(()->checkUpdates(false));
-        timer.scheduleWithFixedDelay(()->Platform.runLater(()->{if(!closed){checkUpdates(false);installDownloadedUpdate();offerUpdate();}if(!closed && !busy && store!=null && ((api!=null)||(api==null&&reconnectPassword!=null)) && !v.hasOpenDialog() && System.currentTimeMillis()>=automaticRetryAfter){if(api==null)reconnect();else{synchronize(false);}}}),10,10,TimeUnit.SECONDS);
+        Platform.runLater(()->updates.check(false));
+        timer.scheduleWithFixedDelay(()->Platform.runLater(()->{if(!closed){updates.check(false);updates.installDownloaded();updates.offer();}if(!closed && !busy && store!=null && ((api!=null)||(api==null&&reconnectPassword!=null)) && !v.hasOpenDialog() && System.currentTimeMillis()>=automaticRetryAfter){if(api==null)reconnect();else{synchronize(false);}}}),10,10,TimeUnit.SECONDS);
     }
     private <T> void run(Callable<T> action,Consumer<T> success){
         if(busy||closed)return;v.clearError();busy=true;long generation=++taskGeneration;controls();
@@ -259,7 +258,7 @@ public final class WorkbenchController implements AutoCloseable {
         for(var p:v.parish.getItems())if(p.id().equals(opened.selected())){v.parish.setValue(p);break;}
         loading=false;v.session.setText(session.path("user").path("username").asText(v.username.getText()));controls();
         v.status.setText("Bienvenue. Les informations de votre paroisse sont prêtes.");
-        openParish(v.parish.getValue(),!opened.preparedNow());if(api!=null)checkUpdates(false);
+        openParish(v.parish.getValue(),!opened.preparedNow());if(api!=null)updates.check(false);
     }
     private void lock(){
         v.clearSection();cancelReconnect();clearReconnect();
@@ -608,11 +607,11 @@ public final class WorkbenchController implements AutoCloseable {
         if(session==null||store==null||v.parish.getValue()==null)return;
         var dialog=v.decorate(new Dialog<Void>(),520);dialog.setTitle("Cet ordinateur");dialog.setHeaderText("Cet ordinateur");dialog.getDialogPane().setId("settingsDialog");dialog.getDialogPane().getButtonTypes().add(new ButtonType("Fermer",ButtonBar.ButtonData.CANCEL_CLOSE));
         var refresh=new Button("Actualiser maintenant");refresh.setDisable(api==null&&reconnectPassword==null);refresh.setOnAction(e->{settingsRefreshing=true;dataMessage.setText("Actualisation en cours…");if(api==null)reconnect();else synchronize();});
-        var check=new Button("Chercher une mise à jour");check.setOnAction(e->checkUpdates(true));updateDownload.setOnAction(e->upgrade());updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);
-        for(var label:List.of(dataMessage,updateMessage)){label.setWrapText(true);if(!label.getStyleClass().contains("muted"))label.getStyleClass().add("muted");}updateMessage.managedProperty().bind(updateMessage.textProperty().isNotEmpty());
+        var check=new Button("Chercher une mise à jour");check.setOnAction(e->updates.check(true));updates.download.setOnAction(e->updates.upgrade());updates.download.setVisible(updates.available());updates.download.setManaged(updates.available());
+        for(var label:List.of(dataMessage,updates.message)){label.setWrapText(true);if(!label.getStyleClass().contains("muted"))label.getStyleClass().add("muted");}updates.message.managedProperty().bind(updates.message.textProperty().isNotEmpty());
         var box=new javafx.scene.layout.VBox(24,new javafx.scene.layout.VBox(8,heading("Informations de la paroisse"),dataMessage,refresh),
-            new javafx.scene.layout.VBox(8,heading("Missanye, version "+com.missanye.desktop.service.UpdateService.currentVersion()),updateMessage,updateDownload,check));dialog.getDialogPane().setContent(box);
-        try{dialog.showAndWait();}finally{updateMessage.managedProperty().unbind();for(var part:box.getChildren())((javafx.scene.layout.VBox)part).getChildren().removeAll(updateMessage,updateDownload,dataMessage);}
+            new javafx.scene.layout.VBox(8,heading("Missanye, version "+com.missanye.desktop.service.UpdateService.currentVersion()),updates.message,updates.download,check));dialog.getDialogPane().setContent(box);
+        try{dialog.showAndWait();}finally{updates.message.managedProperty().unbind();for(var part:box.getChildren())((javafx.scene.layout.VBox)part).getChildren().removeAll(updates.message,updates.download,dataMessage);}
     }
     /** Ouvre une rubrique du menu dans la fenêtre principale. */
     private void openSection(com.missanye.desktop.admin.ParishModules.Entry entry,LocalDate day){
@@ -629,72 +628,17 @@ public final class WorkbenchController implements AutoCloseable {
         if(administration==null)return;administration.close();administration=null;administrationService=null;v.clearSection();
         if(administrationChanged&&!closed&&store!=null&&api!=null){settingsRefreshing=true;synchronize();}administrationChanged=false;
     }
-    private void checkUpdates(boolean explicit){
-        if((!explicit&&Boolean.getBoolean("missanye.disableAutomaticUpdateChecks"))||closed||checkingUpdates||(!explicit&&System.currentTimeMillis()<nextUpdateCheckAt))return;
-        checkingUpdates=true;nextUpdateCheckAt=System.currentTimeMillis()+3600000;if(explicit)updateMessage.setText("Recherche en cours…");
-        var task=new Task<java.util.Optional<com.missanye.desktop.service.UpdateService.Release>>(){protected java.util.Optional<com.missanye.desktop.service.UpdateService.Release> call()throws Exception{return new com.missanye.desktop.service.UpdateService().check();}};
-        task.setOnSucceeded(e->{if(closed)return;checkingUpdates=false;latestRelease=task.getValue().orElse(null);updateMessage.setText(latestRelease==null?"Vous avez la dernière version.":"La version "+latestRelease.version()+" est disponible.");updateDownload.setVisible(latestRelease!=null);updateDownload.setManaged(latestRelease!=null);v.setUpdateAvailable(latestRelease!=null);offerUpdate();});
-        task.setOnFailed(e->{checkingUpdates=false;nextUpdateCheckAt=System.currentTimeMillis()+300000;if(!closed&&explicit)updateMessage.setText("Impossible de vérifier les versions pour le moment. Vous pouvez continuer à travailler.");});updater.submit(task);
-    }
-    private void offerUpdate(){
-        if(closed||busy||checkingUpdates||latestRelease==null||latestRelease.version().equals(offeredUpdateVersion)||v.hasOpenDialog()||v.root.getScene()==null||v.root.getScene().getWindow()==null||!v.root.getScene().getWindow().isShowing())return;
-        var release=latestRelease;offeredUpdateVersion=release.version();
-        var install=new ButtonType("Installer maintenant",ButtonBar.ButtonData.OK_DONE);
-        var later=new ButtonType("Plus tard",ButtonBar.ButtonData.CANCEL_CLOSE);
-        var notice=v.decorate(new Alert(Alert.AlertType.INFORMATION,
-            "Une nouvelle version est prête. Votre travail est gardé. Windows demandera l’accord d’un administrateur.",install,later));
-        notice.setTitle("Mise à jour disponible");notice.setHeaderText("Installer Missanye "+release.version()+" ?");notice.getDialogPane().setId("automaticUpdateDialog");((Button)notice.getDialogPane().lookupButton(install)).setMinWidth(170);
-        if(notice.showAndWait().orElse(later)==install)upgrade();
-    }
-    private void upgrade(){
-        if(latestRelease==null||checkingUpdates||closed||busy)return;
-        if(!System.getProperty("os.name","").startsWith("Windows")){if(host!=null)host.showDocument(latestRelease.page().toString());return;}
-        protectForm(()->{
-            var release=latestRelease;checkingUpdates=true;updateDownload.setDisable(true);updateMessage.setText("Téléchargement et vérification de la version "+release.version()+"… Vous pouvez continuer à travailler.");v.status.setText(updateMessage.getText());
-            var task=new Task<java.nio.file.Path>(){protected java.nio.file.Path call()throws Exception{return new com.missanye.desktop.service.UpdateService().prepare(release,file.toAbsolutePath().getParent().resolve("updates"));}};
-            task.setOnSucceeded(event->{checkingUpdates=false;updateDownload.setDisable(false);if(closed)return;
-                updateMessage.setText("Mise à jour vérifiée. Fermez cette fenêtre pour l’installer.");v.status.setText(updateMessage.getText());
-                // Recheck pending work: the user may have edited while the download was running.
-                pendingInstaller=task.getValue();installDownloadedUpdate();
-            });
-            task.setOnFailed(event->{checkingUpdates=false;updateDownload.setDisable(false);if(!closed){updateMessage.setText("La mise à jour n’a pas pu être téléchargée ou vérifiée. Réessayez depuis Réglages, « Cet ordinateur ». Vous pouvez continuer à travailler.");v.decorate(new Alert(Alert.AlertType.ERROR,updateMessage.getText(),ButtonType.OK)).showAndWait();}});updater.submit(task);
-        });
-    }
-    private void installDownloadedUpdate(){
-        if(pendingInstaller==null||closed||busy||v.hasOpenDialog())return;
-        var installer=pendingInstaller;pendingInstaller=null;
-        requestClose(()->run(()->{com.missanye.desktop.service.UpdateService.install(installer);return true;},installed->Platform.exit()));
-    }
     private void copyDemand(String field){try{
         var demand=selected(v.demands);String value=switch(field){case "code"->ScreenFormats.reference(demand);case "phone"->demand.path("telFidele").asText("");default->ScreenFormats.details(demand);};
         if(value.isBlank())throw new IllegalArgumentException("Aucune information à copier.");var content=new javafx.scene.input.ClipboardContent();content.putString(value);javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);v.clearError();v.status.setText("Copié.");
     }catch(Exception invalid){v.error(invalid.getMessage());}}
-    private static String count(int number,String word){return number+" "+word+(number>1?"s":"");}
     private record SheetSelection(LocalDate date,boolean includeUnpaid,List<LocalTime> hours){}
-    /** Une messe à imprimer ; sans heure, toutes les messes du jour. */
-    private record SheetChoice(LocalTime time,String label){}
-    private static List<SheetChoice> sheetChoices(List<com.missanye.printing.CelebrationSheetPdf.Mass> groups){
-        var choices=new java.util.ArrayList<SheetChoice>();
-        for(var mass:groups)if(mass.time()!=null||groups.size()==1)choices.add(new SheetChoice(mass.time(),sheetName(mass)+" : "+count(mass.intentions().size(),"intention")));
-        if(groups.size()>1)choices.add(new SheetChoice(null,"Toutes les messes : une feuille pour chacune"));
-        return choices;
-    }
-    /** « Messe du matin (06 h 00) » se lit « 6 h, Messe du matin ». */
-    private static String sheetName(com.missanye.printing.CelebrationSheetPdf.Mass mass){
-        if(mass.time()==null)return "Heure à fixer";String name=mass.label().replaceFirst("\\s*\\(\\d{1,2} h \\d{2}\\)$","").replaceFirst("^Messe de \\d{1,2} h \\d{2}$","");
-        return ScreenFormats.hour(mass.time())+(name.isBlank()?"":", "+name);
-    }
-    /** La messe qui vient ; à défaut, la première de la liste. */
-    private static SheetChoice nextMass(List<SheetChoice> choices,LocalDate day){
-        var now=java.time.LocalDateTime.now(java.time.ZoneId.of("Africa/Lome"));
-        return choices.stream().filter(choice->choice.time()!=null&&day.atTime(choice.time()).isAfter(now)).findFirst().orElse(choices.isEmpty()?null:choices.get(0));
-    }
     private void printIntention(LocalDate day){try{
         requirePermission("demand:read");String parish=parish();var dialog=v.decorate(new Dialog<SheetSelection>());dialog.setTitle("Imprimer les intentions");dialog.setHeaderText("Imprimer les intentions");dialog.getDialogPane().setId("celebrationSheetDialog");
         var date=new DatePicker(day==null?LocalDate.now(java.time.ZoneId.of("Africa/Lome")):day);var include=new CheckBox("Ajouter les demandes pas encore payées");
         var masses=new ListView<SheetChoice>();masses.setId("sheetMasses");masses.setPrefHeight(150);masses.setPlaceholder(new Label("Aucune intention à lire ce jour-là."));masses.setCellFactory(list->new ListCell<>(){@Override protected void updateItem(SheetChoice choice,boolean empty){super.updateItem(choice,empty);setText(empty||choice==null?null:choice.label());}});
         var print=new ButtonType("Préparer la feuille",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL,print);var ready=dialog.getDialogPane().lookupButton(print);ready.disableProperty().bind(masses.getSelectionModel().selectedItemProperty().isNull());
-        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());var choices=sheetChoices(groups);masses.getItems().setAll(choices);if(!choices.isEmpty())masses.getSelectionModel().select(nextMass(choices,date.getValue()));};
+        Runnable refresh=()->{var rows=json.createArrayNode();for(var row:v.demandRows)rows.add(row.data());var groups=date.getValue()==null?List.<com.missanye.printing.CelebrationSheetPdf.Mass>of():com.missanye.desktop.service.IntentionSheet.groups(rows,catalog,date.getValue(),include.isSelected(),List.of());var choices=SheetChoice.of(groups);masses.getItems().setAll(choices);if(!choices.isEmpty())masses.getSelectionModel().select(SheetChoice.next(choices,date.getValue()));};
         date.valueProperty().addListener((o,old,value)->refresh.run());include.selectedProperty().addListener((o,old,value)->refresh.run());var form=new javafx.scene.layout.VBox(12,heading("Quel jour ?"),date,include,heading("Quelle messe ?"),masses);form.setPadding(new javafx.geometry.Insets(0,0,20,0));dialog.getDialogPane().setContent(form);refresh.run();
         dialog.setResultConverter(button->{var choice=masses.getSelectionModel().getSelectedItem();return button==print&&choice!=null?new SheetSelection(date.getValue(),include.isSelected(),choice.time()==null?List.of():List.of(choice.time())):null;});var selection=dialog.showAndWait();if(selection.isEmpty())return;var chosen=selection.get();
         var chooser=new FileChooser();chooser.setTitle("Où garder la feuille d’intentions ?");chooser.setInitialFileName("feuille-intentions-"+chosen.date()+(chosen.hours().isEmpty()?"":"-"+chosen.hours().get(0).toString().replace(':','h'))+".pdf");chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF","*.pdf"));var target=chooser.showSaveDialog(v.root.getScene().getWindow());if(target==null)return;
@@ -726,7 +670,7 @@ public final class WorkbenchController implements AutoCloseable {
             worker.submit(()->{try{
                 if(closed||store!=expected||epoch!=authEpoch){result.api().clear();return;}
                 expected.saveSession(result.session(),result.parishes());deviceCredentials.save(selected.apiUrl(),username,result.ticket());
-                Platform.runLater(()->{if(closed||store!=expected||epoch!=authEpoch){result.api().clear();return;}api=result.api();session=result.session();reconnecting=false;reconnectTask=null;clearReconnect();automaticRetryAfter=0;controls();if(!busy){checkUpdates(false);synchronize();}});
+                Platform.runLater(()->{if(closed||store!=expected||epoch!=authEpoch){result.api().clear();return;}api=result.api();session=result.session();reconnecting=false;reconnectTask=null;clearReconnect();automaticRetryAfter=0;controls();if(!busy){updates.check(false);synchronize();}});
             }catch(Exception failure){result.api().clear();Platform.runLater(()->reconnectFailure(expected,epoch,failure));}});
         });
         task.setOnFailed(event->reconnectFailure(expected,epoch,task.getException()));reconnector.submit(task);
@@ -737,5 +681,5 @@ public final class WorkbenchController implements AutoCloseable {
         transientFailures=Math.min(transientFailures+1,6);automaticRetryAfter=System.currentTimeMillis()+Math.min(300000L,30000L*(1L<<transientFailures));
         if(!DeviceCredentials.unavailable(failure))v.status.setText(OperationErrors.message(failure));controls();
     }
-    @Override public void close(){closed=true;if(administration!=null)administration.close();cancelReconnect();clearReconnect();reconnector.shutdownNow();updater.shutdownNow();readinessDelay.stop();timer.shutdownNow();worker.shutdownNow();if(api!=null)api.clear();if(!busy&&store!=null)store.close();}
+    @Override public void close(){closed=true;if(administration!=null)administration.close();cancelReconnect();clearReconnect();reconnector.shutdownNow();updates.close();readinessDelay.stop();timer.shutdownNow();worker.shutdownNow();if(api!=null)api.clear();if(!busy&&store!=null)store.close();}
 }

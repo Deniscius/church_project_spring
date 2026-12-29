@@ -4,14 +4,12 @@ import { watchSlowness } from './slowService';
 
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** Une lecture refusée parce que le service est saturé (503) est redemandée deux fois, à des moments différents pour chacun. */
+/** Une lecture refusée parce que le service est saturé (503) est redemandée une fois, à un moment différent pour chacun. */
 async function readWithPatience(send) {
-  let response = await send();
-  for (let attempt = 1; attempt <= 2 && response.status === 503; attempt += 1) {
-    await pause(attempt * 2_000 + Math.random() * 2_000);
-    response = await send();
-  }
-  return response;
+  const response = await send();
+  if (response.status !== 503) return response;
+  await pause(1_000 + Math.random() * 2_000);
+  return send();
 }
 
 /**
@@ -72,7 +70,8 @@ export async function apiClient(path, options = {}, clientOptions = {}) {
       credentials,
       signal: signal || options.signal,
     });
-    const sent = isMutation ? send() : readWithPatience(send);
+    // Un document a déjà son bouton « Réessayer » à l'écran : l'erreur s'affiche tout de suite.
+    const sent = isMutation || parse === 'blob' ? send() : readWithPatience(send);
     response = await (quiet ? sent : watchSlowness(sent));
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err || '');

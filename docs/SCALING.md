@@ -37,7 +37,7 @@ plus d'une seconde sur cette offre : c'est le prix du chiffrement du mot de pass
   des dépôts échouaient faute de connexion à la base. Avec un processeur entier, essayer 40.
 - Le compteur de synchronisation d'une paroisse n'est pris qu'à l'enregistrement final (V58) : deux dépôts ne
   s'attendent plus.
-- Une lecture refusée parce que le service est saturé (503) est redemandée deux fois par le site.
+- Une lecture refusée parce que le service est saturé (503) est redemandée une fois par le site, sauf les documents PDF.
 - Pages publiques gardées 30 s en mémoire (`PublicCatalogueCache`), vidées à chaque modification du personnel.
 - Limites par adresse IP pensées pour les réseaux mobiles, où beaucoup d'abonnés partagent la même adresse.
   Les codes de suivi inconnus ont leur propre limite, plus stricte.

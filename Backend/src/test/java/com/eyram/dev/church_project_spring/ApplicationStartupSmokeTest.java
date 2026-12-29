@@ -1423,6 +1423,33 @@ class ApplicationStartupSmokeTest {
         assertThat(restTemplate.getForEntity("/administrative-audit/export",String.class).getStatusCode().value()).isEqualTo(401);
     }
 
+    /** La paroisse invite ; la chorale utilise le code ; la paroisse voit qu'elle est reliée. */
+    @Test
+    void aChoirShowsAsLinkedOnlyOnceItHasUsedItsCode(
+            @Autowired com.eyram.dev.church_project_spring.business.service.ChoraleService choirs) throws Exception {
+        var parish = isolatedParish("CI choir link");
+        var admin = parishSession("ci-choir-admin", UserRole.ADMIN, parish);
+        assertThat(write(HttpMethod.POST, parish, "/chorales", Map.of("nom", "Chorale CI"), admin)).isEqualTo(201);
+        assertThat(write(HttpMethod.POST, parish, "/chorales", Map.of("nom", "Chorale CI seule"), admin)).isEqualTo(201);
+        String url = "/paroisses/" + parish.getPublicId() + "/chorales";
+        java.util.function.Supplier<com.fasterxml.jackson.databind.JsonNode> list = () ->
+                restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), com.fasterxml.jackson.databind.JsonNode.class).getBody();
+        String id = list.get().get(0).path("publicId").asText();
+        assertThat(list.get().get(0).path("linkedAt").isNull()).isTrue();
+
+        var invitation = restTemplate.exchange("/chorales/" + id + "/invitations", HttpMethod.POST,
+                new HttpEntity<>(admin), com.fasterxml.jackson.databind.JsonNode.class).getBody();
+        var token = Map.of("token", invitation.path("token").asText());
+        String api = "/integrations/chorale-management/invitations/";
+        assertThat(restTemplate.postForEntity(api + "resolve", token, String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(list.get().get(0).path("linkedAt").isNull()).isTrue();
+        assertThat(restTemplate.postForEntity(api + "consume", token, String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(restTemplate.postForEntity(api + "consume", token, String.class).getStatusCode().value()).isEqualTo(404);
+
+        assertThat(list.get().get(0).path("linkedAt").isNull()).isFalse();
+        assertThat(list.get().get(1).path("linkedAt").isNull()).isTrue();
+    }
+
     /** Planning, quêtes et vie pastorale : la règle globale /paroisses/** ne doit pas bloquer la paroisse. */
     @Test
     void parishRolesCanChangeOnlyTheirOwnParishScreens() throws Exception {

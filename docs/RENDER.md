@@ -190,6 +190,7 @@ docker run --rm -p 8081:8081 \
 ```
 
 Options JVM : variable `JAVA_TOOL_OPTIONS` (pas de shell dans l’`ENTRYPOINT`).
+La mémoire est plafonnée dans l’`ENTRYPOINT` (`-Xmx224m`), qui l’emporte sur `JAVA_TOOL_OPTIONS`. Mesuré avec 512 Mo : 414 Mo au plus fort de la charge, tas entièrement occupé. Avec 75 % réservés au tas, le serveur était coupé dès le démarrage dans le même essai ; Render l’a coupé 83 fois du 2 au 20 décembre 2026.
 Healthcheck image : `GET /actuator/health/liveness`.
 
 ## Checklist go-live

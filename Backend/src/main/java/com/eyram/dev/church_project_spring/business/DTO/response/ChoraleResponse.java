@@ -13,5 +13,7 @@ public record ChoraleResponse(
         UUID doyennePublicId,
         String doyenneNom,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        /** Dernière fois que la chorale a utilisé son code dans Chorale Management ; nul si elle n'est pas reliée. */
+        LocalDateTime linkedAt
 ) {}

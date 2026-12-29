@@ -161,7 +161,7 @@ function mock(path, authed, platform) {
   if (path.includes('/admin/users/u2')) return members[1];
   if (path.includes('/admin/users')) return members;
   if (path.includes('/admin/profile')) return members[0];
-  if (path.includes('/chorales')) return [{ publicId: 'ch1', nom: 'Chorale Sainte-Cécile', description: 'Messe de 9 h' }, { publicId: 'ch2', nom: 'Chœur des jeunes' }];
+  if (path.includes('/chorales')) return [{ publicId: 'ch1', nom: 'Chorale Sainte-Cécile', description: 'Messe de 9 h', linkedAt: '2026-12-20T10:00:00' }, { publicId: 'ch2', nom: 'Chœur des jeunes' }];
   if (path.includes('/pastoral')) return pastoral;
   if (/\/paroisses\/p1$/.test(path)) return { ...parish, email: 'contact@paroisse.test', telephone: '+22890112233', logoPresent: false, statutTenant: 'ACTIVE' };
   if (/\/paroisses\/public/.test(path)) return [parish, { ...parish, publicId: 'p2', id: 'p2', nom: 'Paroisse Sainte-Rita' }];

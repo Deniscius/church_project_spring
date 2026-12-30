@@ -23,8 +23,14 @@ export const usualUsername = (form) => [plain(form.prenom).split('-')[0], plain(
 
 export function randomPassword() {
   const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const picks = crypto.getRandomValues(new Uint32Array(12));
-  return [...picks].map((pick, index) => (index && index % 4 === 0 ? '-' : '') + letters[pick % letters.length]).join('');
+  // Un tirage qui avantagerait les premières lettres est refait.
+  const limit = 256 - (256 % letters.length);
+  let password = '';
+  while (password.length < 12) {
+    const [pick] = crypto.getRandomValues(new Uint8Array(1));
+    if (pick < limit) password += letters[pick % letters.length];
+  }
+  return password.match(/.{4}/g).join('-');
 }
 
 export const personName = (person) => [person?.prenom, person?.nom].filter(Boolean).join(' ') || person?.username || '';

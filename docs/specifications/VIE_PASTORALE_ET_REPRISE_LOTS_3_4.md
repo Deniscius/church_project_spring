@@ -16,7 +16,7 @@ Le web actualise les données toutes les 30 secondes sans réinitialiser un édi
 
 | Rôle | Consultation | Préparation | Coordonnées privées | Confirmation |
 | --- | --- | --- | --- | --- |
-| ADMIN, CURE | Oui | Oui | Oui | Oui |
+| ADMIN, CURE, VICAIRE | Oui | Oui | Oui | Oui |
 | SECRETAIRE | Oui | Oui | Oui | Non |
 | COMPTABLE_LOCAL | Oui | Non | Non | Non |
 | Rôles plateforme | Aucun droit pastoral ajouté | Non | Non | Non |

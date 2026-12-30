@@ -19,7 +19,7 @@ export function UnauthorizedPage() {
       navigate('/admin/plateforme');
     } else if (user?.role === 'ADMIN') {
       navigate('/admin/dashboard');
-    } else if (user?.role === 'SECRETAIRE' || user?.role === 'CURE' || user?.role === 'COMPTABLE_LOCAL') {
+    } else if (user?.role === 'SECRETAIRE' || user?.role === 'CURE' || user?.role === 'VICAIRE' || user?.role === 'COMPTABLE_LOCAL') {
       navigate('/admin/demandes');
     } else {
       navigate('/');

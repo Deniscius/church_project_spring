@@ -24,13 +24,21 @@ public class ClientAddress {
         return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
     }
 
+    /** Un abonné IPv6 reçoit des milliards d'adresses commençant par les mêmes 64 bits : elles comptent pour une. */
+    private static String group(InetAddress address) throws UnknownHostException {
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) return address.getHostAddress();
+        java.util.Arrays.fill(bytes, 8, 16, (byte) 0);
+        return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
+    }
+
     /** N'accepte qu'une adresse IP écrite en chiffres : aucune recherche DNS. */
     private static String address(String value) {
         if (value == null || !value.trim().matches("[0-9a-fA-F:.]{3,45}")) return null;
         String text = value.trim();
         if (!text.contains(":") && !text.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return null;
         try {
-            return InetAddress.getByName(text).getHostAddress();
+            return group(InetAddress.getByName(text));
         } catch (UnknownHostException notAnAddress) {
             return null;
         }

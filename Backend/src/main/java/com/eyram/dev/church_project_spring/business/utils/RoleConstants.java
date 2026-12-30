@@ -20,6 +20,7 @@ public class RoleConstants {
     public static final Map<UserRole, String> ROLE_LABELS = Map.ofEntries(
             Map.entry(UserRole.SECRETAIRE, "Secrétaire"),
             Map.entry(UserRole.CURE, "Curé"),
+            Map.entry(UserRole.VICAIRE, "Vicaire"),
             Map.entry(UserRole.ADMIN, "Administrateur"),
             Map.entry(UserRole.SUPER_ADMIN, "Super Administrateur")
     );

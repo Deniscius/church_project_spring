@@ -20,6 +20,8 @@ public enum RoleParoisse {
     ADMIN,
     /** Responsable opérationnel (libellé d'équipe). */
     GESTIONNAIRE,
+    /** Vicaire, collaborateur direct du curé. */
+    VICAIRE,
     /** Secrétariat de la paroisse. */
     SECRETAIRE,
     /** Accès en lecture / consultation (libellé d'équipe). */

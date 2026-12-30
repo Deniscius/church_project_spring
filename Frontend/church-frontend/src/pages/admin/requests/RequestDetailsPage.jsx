@@ -13,6 +13,7 @@ import { paymentModeLabel } from '../../../constants/paymentModes';
 import { useInvalidateParishDemandes } from '../../../hooks/queries/useParishDemandes';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
+import { caisseService } from '../../../services/caisse.service';
 import { paymentService } from '../../../services/payment.service';
 import { requestService } from '../../../services/request.service';
 import { celebrationsOf, demandeCelebration } from '../../../utils/celebrationText';
@@ -49,7 +50,7 @@ function NextStep({ demande, canValidate, canCash, busy, onAccept, onRefuse, onC
         <AppButton variant="secondary" onClick={onRefuse} disabled={busy}>Refuser</AppButton>
         <small>{demande.emailFidele ? 'La réponse est envoyée au fidèle par e-mail. ' : ''}Il paie une fois la demande acceptée.</small>
       </>
-    ) : <small>Le curé ou l’administrateur doit accepter ou refuser cette demande.</small>);
+    ) : <small>Le curé ou un vicaire doit accepter ou refuser cette demande.</small>);
   }
   if (demande.statutPaiement === 'PAYE') {
     return panel('Payé', amount, (
@@ -112,6 +113,8 @@ export default function RequestDetailsPage() {
   const [dialog, setDialog] = useState(null);
   const [intention, setIntention] = useState('');
   const [intentionError, setIntentionError] = useState('');
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
 
   const parishId = activeParish?.id;
   const queryKey = ['demandes', 'paroisse', parishId, 'une', id];
@@ -138,6 +141,7 @@ export default function RequestDetailsPage() {
       const message = messageOf(failure, fallback);
       // Un texte saisi ne se perd pas : la fenêtre reste ouverte avec l’erreur.
       if (dialog === 'intention') setIntentionError(message);
+      else if (dialog === 'uncash') setReasonError(message);
       else {
         setError(message);
         setDialog(null);
@@ -158,6 +162,14 @@ export default function RequestDetailsPage() {
     'Paiement en espèces enregistré à votre nom. Vous pouvez imprimer le reçu.',
     'L’encaissement n’a pas pu être enregistré.'
   );
+  const uncash = () => {
+    if (!reason.trim()) { setReasonError('Écrivez la raison de l’annulation.'); return; }
+    run(
+      async () => { await caisseService.annulerEncaissement(id, reason.trim()); return requestService.getById(id); },
+      'Encaissement annulé. La demande est de nouveau à payer.',
+      'L’encaissement n’a pas pu être annulé.'
+    );
+  };
   const cancel = async () => {
     const done = await run(() => requestService.remove(id), null, 'La demande n’a pas pu être annulée.');
     if (done) navigate(ROUTES.REQUESTS, { replace: true, state: { info: 'Demande annulée. Une trace reste dans les archives.' } });
@@ -192,6 +204,9 @@ export default function RequestDetailsPage() {
     ['E-mail', demande.emailFidele ? <a href={`mailto:${demande.emailFidele}`}>{demande.emailFidele}</a> : ''],
     ['Code de suivi', demande.codeSuivie],
     ['Déposée', majuscule(formatJour(demande.createdAt))],
+    ...(paid && demande.enregistreParNom && demande.enregistreParNom === demande.encaisseurNom
+      ? [['Enregistrée et encaissée par', demande.encaisseurNom]]
+      : [['Enregistrée par', demande.enregistreParNom], ['Encaissée par', paid ? demande.encaisseurNom : '']]),
     ['Réponse', demande.validationRequise && demande.validateBy ? `${demande.statutValidation === 'REJETEE' ? 'Refusée' : 'Acceptée'} par ${demande.validateBy}` : ''],
     ['Transaction', demande.idTransaction],
   ].filter(([, value]) => value);
@@ -249,6 +264,9 @@ export default function RequestDetailsPage() {
             {canValidate && demande.validationRequise && demande.statutDemande === 'VALIDEE' && !paid && !demande.statusDel ? (
               <li><button type="button" className="row-link" onClick={() => setDialog('refuse')}><ActionLabel>Refuser la demande</ActionLabel></button></li>
             ) : null}
+            {has(PERMISSIONS.PAYMENT_DELETE) && paid && demande.modePaiement === 'ESPECES' && open && !celebrated ? (
+              <li><button type="button" className="row-link" onClick={() => { setReason(''); setReasonError(''); setDialog('uncash'); }}><ActionLabel>Annuler l’encaissement</ActionLabel></button></li>
+            ) : null}
             {has(PERMISSIONS.DEMAND_DELETE) && !demande.statusDel && !paid && !celebrated ? (
               <li><button type="button" className="row-link" onClick={() => setDialog('cancel')}><ActionLabel>Annuler la demande</ActionLabel></button></li>
             ) : null}
@@ -282,6 +300,23 @@ export default function RequestDetailsPage() {
         onConfirm={collect}
       >
         <p>Votre nom, la date et l’heure sont enregistrés. Les espèces restent dans la caisse de la paroisse.</p>
+      </AppDialog>
+      <AppDialog
+        open={dialog === 'uncash'}
+        title={`Annuler l’encaissement de ${amount} ?`}
+        confirmLabel="Oui, annuler l’encaissement"
+        cancelLabel="Revenir"
+        danger
+        busy={busy}
+        promptLabel="Pourquoi ?"
+        promptValue={reason}
+        promptRows={2}
+        onPromptChange={(text) => { setReasonError(''); setReason(text.slice(0, 250)); }}
+        onCancel={() => setDialog(null)}
+        onConfirm={uncash}
+      >
+        <p>L’argent sort de la caisse{demande.encaisseurNom ? ` de ${demande.encaisseurNom}` : ''} et la demande redevient à payer. Le reçu déjà remis n’est plus valable. Une trace reste, avec votre nom et la raison.</p>
+        {reasonError ? <p className="alert-error" role="alert">{reasonError}</p> : null}
       </AppDialog>
       <AppDialog
         open={dialog === 'refuse'}

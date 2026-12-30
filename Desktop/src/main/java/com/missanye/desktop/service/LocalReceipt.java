@@ -20,7 +20,8 @@ public final class LocalReceipt {
             demand.path("localReference").asText(demand.path("codeSuivie").asText()),demand.path("refFacture").asText(""),paid,status,
             demand.path("localQuotedMontant").asLong(),0,mode,received||mode.toLowerCase(Locale.FRENCH).startsWith("esp"),
             demand.path("intention").asText(""),demand.path("receiptType").asText(demand.path("typeDemandeLibelle").asText("")),dates,
-            time(demand.path("heurePersonnalisee").asText(demand.path("receiptTime").asText(""))),ScreenFormats.faithful(demand),demand.path("telFidele").asText(""),recorded(demand.path("localRecordedAt").asText())));
+            time(demand.path("heurePersonnalisee").asText(demand.path("receiptTime").asText(""))),ScreenFormats.faithful(demand),demand.path("telFidele").asText(""),recorded(demand.path("localRecordedAt").asText()),
+            demand.path("enregistreParNom").asText(""),demand.path("encaisseurNom").asText("")));
     }
     private static void add(List<LocalDate> dates,String value){try{dates.add(LocalDate.parse(value));}catch(Exception ignored){/* No date yet. */}}
     private static LocalTime time(String value){try{return LocalTime.parse(value);}catch(Exception none){return null;}}

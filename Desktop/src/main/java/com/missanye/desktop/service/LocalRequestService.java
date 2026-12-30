@@ -42,7 +42,7 @@ public final class LocalRequestService {
         if(requestType.isMissingNode()||!requestType.path("isActive").asBoolean(true)||requestType.path("statusDel").asBoolean())throw new IllegalArgumentException("Le type de demande n’est plus actif. Actualisez le catalogue avant de finaliser.");
         new com.missanye.desktop.model.CelebrationPlanner().validate(payload,requestType,plan,catalogue.path("horaires"));
         var view=payload.deepCopy();view.put("publicId","local:"+id).put("localRequestId",id).put("localReference",reference(id)).put("codeSuivie",reference(id)).put("montant",amount).put("validationRequise",special).put("statutValidation",special?"EN_ATTENTE":"VALIDEE").put("statutPaiement","NON_PAYE").put("paiementDisponible",!special).put("localPending",true);
-        view.put("recordedAt",Instant.now().toString());entry.set("payload",payload);entry.set("localSnapshot",view);entry.put("localRequestId",id).put("localReference",reference(id)).put("codeSuivie",reference(id)).put("parish",parish).put("state","PENDING");store.put("entry:"+id,entry);return view;
+        view.put("recordedAt",Instant.now().toString());entry.set("payload",payload);entry.set("localSnapshot",view);entry.put("localRequestId",id).put("localReference",reference(id)).put("codeSuivie",reference(id)).put("parish",parish).put("state","PENDING").put("finalizedByFullName",LocalStore.fullName(store.get("session").path("user")));store.put("entry:"+id,entry);return view;
     }
     private List<ObjectNode> related(String id)throws Exception{
         var result=new ArrayList<ObjectNode>();String serverId=entry(id).path("result").path("publicId").asText();
@@ -55,15 +55,16 @@ public final class LocalRequestService {
     private ObjectNode project(ObjectNode root,List<ObjectNode> relations,JsonNode remote){
         String id=root.path("id").asText();
         ObjectNode view=root.path("result").isObject()?((ObjectNode)root.path("result")).deepCopy():((ObjectNode)root.path("localSnapshot")).deepCopy();
-        boolean cached=false;String serverId=root.path("result").path("publicId").asText();if(!serverId.isBlank())for(var row:remote)if(serverId.equals(row.path("publicId").asText())){view=(ObjectNode)row.deepCopy();cached=true;break;}
+        boolean cached=false;String collector="";String serverId=root.path("result").path("publicId").asText();if(!serverId.isBlank())for(var row:remote)if(serverId.equals(row.path("publicId").asText())){view=(ObjectNode)row.deepCopy();cached=true;break;}
         boolean review=Set.of("REJECTED","BLOCKED","SUPERSEDED").contains(root.path("state").asText());boolean pending=!"SENT".equals(root.path("state").asText());String localValidation=view.path("statutValidation").asText();boolean localCash=false;String cashId="";boolean decisionRecorded=false;
         for(var e:relations){
             boolean sent="SENT".equals(e.path("state").asText());pending|=!sent;review|=Set.of("REJECTED","BLOCKED").contains(e.path("state").asText());
             if("VALIDATE_DEMANDE".equals(e.path("kind").asText())){if(!sent){decisionRecorded=true;localValidation=e.path("payload").path("statut").asText();}if(sent&&!cached&&e.path("result").isObject()){view=(ObjectNode)e.path("result").deepCopy();localValidation=view.path("statutValidation").asText();}}
-            if("CASH_PAYMENT".equals(e.path("kind").asText())){localCash=true;cashId=e.path("id").asText();if(sent&&!cached&&e.path("result").isObject())view=(ObjectNode)e.path("result").deepCopy();}
+            if("CASH_PAYMENT".equals(e.path("kind").asText())&&!(cached&&LocalStore.cashCancelled(e,view))){localCash=true;collector=LocalStore.recordedByName(e);cashId=e.path("id").asText();if(sent&&!cached&&e.path("result").isObject())view=(ObjectNode)e.path("result").deepCopy();}
         }
         int quoted=root.path("localSnapshot").path("montant").asInt();String cashRecorded="";for(var e:relations)if(cashId.equals(e.path("id").asText())){quoted=e.path("payload").path("expectedMontant").asInt(quoted);cashRecorded=e.path("createdAt").asText();}
         view.put("localCashRecordedAt",cashRecorded);
+        putName(view,"enregistreParNom",LocalStore.recordedByName(root));putName(view,"encaisseurNom",collector);
         view.put("localDecisionRecorded",decisionRecorded);
         view.put("localQuotedMontant",quoted).put("localRecordedAt",root.path("localSnapshot").path("recordedAt").asText()).put("localReconciliationRequired",review);
         view.put("localRequestId",id).put("localReference",reference(id)).put("localPending",pending).put("localCashReceived",localCash).put("localCashId",cashId).put("localValidation",localValidation);
@@ -72,6 +73,8 @@ public final class LocalRequestService {
         view.put("statutValidation",localValidation);if(localCash&&!"PAYE".equals(view.path("statutPaiement").asText()))view.put("statutPaiement","ESPECES_ENREGISTREES");
         view.put("paiementDisponible",!review&&"VALIDEE".equals(localValidation)&&!localCash&&!"PAYE".equals(view.path("statutPaiement").asText()));return view;
     }
+    /** Le nom confirmé par le service passe avant celui noté sur le poste. */
+    private static void putName(ObjectNode view,String field,String name){if(view.path(field).asText("").isBlank()&&!name.isBlank())view.put(field,name);}
     public ArrayNode overlay(String parish,JsonNode remote)throws Exception{
         var rows=JSON.createArrayNode();var replacements=new LinkedHashMap<String,JsonNode>();var local=new ArrayList<JsonNode>();var journal=store.entries();
         if(!WorkspaceBootstrap.allows(store.get("parishes"),parish))throw new IllegalArgumentException("Cette paroisse n'est pas autorisée.");
@@ -89,7 +92,7 @@ public final class LocalRequestService {
             String target=operation.path("payload").path("demandePublicId").asText();for(var node:rows)if(!target.isBlank()&&target.equals(node.path("publicId").asText())){
                 var row=(ObjectNode)node;row.put("localPending",true);if(!"PENDING".equals(operation.path("state").asText())){row.put("localReconciliationRequired",true);row.put("paiementDisponible",false);}
                 if("VALIDATE_DEMANDE".equals(operation.path("kind").asText())){row.put("localDecisionRecorded",true);row.put("localValidation",operation.path("payload").path("statut").asText());if("PENDING".equals(operation.path("state").asText())){row.put("statutValidation",operation.path("payload").path("statut").asText());row.put("paiementDisponible","VALIDEE".equals(row.path("statutValidation").asText()));}}
-                if("CASH_PAYMENT".equals(operation.path("kind").asText())){row.put("localCashReceived",true).put("localCashRecordedAt",operation.path("createdAt").asText()).put("localCashId",operation.path("id").asText()).put("localQuotedMontant",operation.path("payload").path("expectedMontant").asInt()).put("statutPaiement","ESPECES_ENREGISTREES").put("paiementDisponible",false);}
+                if("CASH_PAYMENT".equals(operation.path("kind").asText())){putName(row,"encaisseurNom",LocalStore.recordedByName(operation));row.put("localCashReceived",true).put("localCashRecordedAt",operation.path("createdAt").asText()).put("localCashId",operation.path("id").asText()).put("localQuotedMontant",operation.path("payload").path("expectedMontant").asInt()).put("statutPaiement","ESPECES_ENREGISTREES").put("paiementDisponible",false);}
             }
         }return rows;
     }
@@ -103,7 +106,7 @@ public final class LocalRequestService {
     public ObjectNode receiveCash(String id)throws Exception{
         permission("payment:manage");var root=entry(id);var view=view(id);
         if(!view.path("paiementDisponible").asBoolean())throw new IllegalArgumentException("La demande doit être validée et ne pas avoir d'encaissement avant cette action.");
-        String parent=id;for(var e:related(id)){if("CASH_PAYMENT".equals(e.path("kind").asText()))throw new IllegalArgumentException("Un encaissement existe déjà pour cette demande.");if("VALIDATE_DEMANDE".equals(e.path("kind").asText()))parent=e.path("id").asText();}
+        String parent=id;for(var e:related(id)){if("CASH_PAYMENT".equals(e.path("kind").asText())&&!view.path("localCashId").asText().isBlank())throw new IllegalArgumentException("Un encaissement existe déjà pour cette demande.");if("VALIDATE_DEMANDE".equals(e.path("kind").asText()))parent=e.path("id").asText();}
         return command(root,"CASH_PAYMENT",JSON.createObjectNode().put("expectedMontant",root.path("localSnapshot").path("montant").asInt()),parent);
     }
     public byte[] celebrationSheet(String parish,java.time.LocalDate date,boolean includeUnpaid,List<java.time.LocalTime> hours)throws Exception{
@@ -133,11 +136,11 @@ public final class LocalRequestService {
         for(var type:catalogue.path("types"))if(view.path("typeDemandePublicId").asText().equals(type.path("publicId").asText()))view.put("receiptType",type.path("libelle").asText());
         for(var schedule:catalogue.path("horaires"))if(view.path("horairePublicId").asText().equals(schedule.path("publicId").asText()))view.put("receiptTime",schedule.path("heureCelebration").asText());
         for(var payment:catalogue.path("paiements"))if(view.path("typePaiementPublicId").asText().equals(payment.path("publicId").asText()))view.put("receiptPayment",payment.path("libelle").asText());
-        String fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(view)));String key="local-receipt:v3:"+id+":"+fingerprint;
+        String fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(view)));String key="local-receipt:v4:"+id+":"+fingerprint;
         var retained=store.get(key);if(!retained.isNull())return retained.binaryValue();var branding=store.get("catalogue:"+view.path("paroissePublicId").asText()).path("receiptBranding");
         byte[] pdf=LocalReceipt.render(branding.isObject()?branding:JSON.createObjectNode().put("nom",name),view);store.put(key,JSON.getNodeFactory().binaryNode(pdf));return pdf;
     }
     private ObjectNode command(ObjectNode root,String kind,ObjectNode payload,String parent)throws Exception{
-        String id=UUID.randomUUID().toString();var command=JSON.createObjectNode().put("id",id).put("kind",kind).put("state","PENDING").put("createdAt",Instant.now().toString()).put("localRequestId",root.path("id").asText()).put("dependsOn",parent).put("parish",root.path("parish").asText()).put("codeSuivie",root.path("localReference").asText());command.set("payload",payload);store.put("entry:"+id,command);return command;
+        String id=UUID.randomUUID().toString();var command=JSON.createObjectNode().put("createdByFullName",LocalStore.fullName(store.get("session").path("user"))).put("id",id).put("kind",kind).put("state","PENDING").put("createdAt",Instant.now().toString()).put("localRequestId",root.path("id").asText()).put("dependsOn",parent).put("parish",root.path("parish").asText()).put("codeSuivie",root.path("localReference").asText());command.set("payload",payload);store.put("entry:"+id,command);return command;
     }
 }

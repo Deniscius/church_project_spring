@@ -235,7 +235,7 @@ public final class WorkbenchView {
         label("detailName").setText(ScreenFormats.faithful(demand));var facts=ref("demandFacts",GridPane.class);facts.getChildren().clear();var days=ScreenFormats.days(demand);
         Ui.fact(facts,"Messe",ScreenFormats.mass(demand,catalogue,true));if(days.size()>1)Ui.fact(facts,"Jours",String.join(", ",days.stream().map(ScreenFormats::day).toList()));
         Ui.fact(facts,"Demande",demand.path("typeDemandeLibelle").asText(name("types",demand.path("typeDemandePublicId").asText())));Ui.fact(facts,"Téléphone",demand.path("telFidele").asText(""));Ui.fact(facts,"E-mail",demand.path("emailFidele").asText(""));Ui.fact(facts,"Déposée par",demand.path("nomCoursier").asText(""));
-        Ui.fact(facts,"État",ScreenFormats.step(demand));Ui.fact(facts,"Code de suivi",ScreenFormats.reference(demand));Ui.fact(facts,"Enregistrée le",ScreenFormats.date(demand.path("createdAt").asText(demand.path("localRecordedAt").asText(demand.path("recordedAt").asText("")))));
+        Ui.fact(facts,"État",ScreenFormats.step(demand));Ui.fact(facts,"Code de suivi",ScreenFormats.reference(demand));Ui.fact(facts,"Enregistrée le",ScreenFormats.date(demand.path("createdAt").asText(demand.path("localRecordedAt").asText(demand.path("recordedAt").asText("")))));String recorder=demand.path("enregistreParNom").asText(""),cashier=demand.path("encaisseurNom").asText("");if(!cashier.isBlank()&&cashier.equals(recorder))Ui.fact(facts,"Enregistrée et encaissée par",cashier);else{Ui.fact(facts,"Enregistrée par",recorder);if(!cashier.isBlank())Ui.fact(facts,"Encaissée par",cashier);}
     }
     private String name(String list,String id){for(var item:catalogue.path(list))if(!id.isBlank()&&id.equals(item.path("publicId").asText()))return item.path("libelle").asText("");return "";}
     /** Le cadre de la fiche : où en est la demande, le montant et l'unique geste suivant. */
@@ -245,7 +245,7 @@ public final class WorkbenchView {
         showAction("activityActions",entry!=null);activityPage.setOpen(entry!=null);queueDetail.setText(message);if(entry==null)return;var payload=entry.path("payload");var result=entry.path("result");
         label("activityTitle").setText(ScreenFormats.kind(entry.path("kind").asText()));var facts=ref("activityFacts",GridPane.class);facts.getChildren().clear();
         if(entry.path("kind").asText().equals("CREATE_DEMANDE"))Ui.fact(facts,"Fidèle",ScreenFormats.faithful(payload));Ui.fact(facts,"Intention",payload.path("intention").asText(result.path("intention").asText("")));
-        String code=ScreenFormats.reference(entry);if(!code.startsWith("En cours"))Ui.fact(facts,"Code de suivi",code);Ui.fact(facts,"Enregistré le",ScreenFormats.date(entry.path("createdAt").asText()));Ui.fact(facts,"Saisi par",entry.path("createdByName").asText(""));
+        String code=ScreenFormats.reference(entry);if(!code.startsWith("En cours"))Ui.fact(facts,"Code de suivi",code);Ui.fact(facts,"Enregistré le",ScreenFormats.date(entry.path("createdAt").asText()));Ui.fact(facts,"Saisi par",entry.path("createdByFullName").asText(entry.path("createdByName").asText("")));
     }
     private void configureTables() {
         demandFilter.setOptions(TO_DO,UPCOMING,ALL);queueFilter.setOptions(ALL_SENDS,DRAFTS,WAITING,TO_FIX);

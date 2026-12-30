@@ -32,6 +32,8 @@ public interface DemandeMapper {
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "typePaiement", ignore = true)
     @Mapping(target = "lastUnpaidReminderAt", ignore = true)
+    @Mapping(target = "enregistreParPublicId", ignore = true)
+    @Mapping(target = "enregistreParNom", ignore = true)
     Demande dtoToModel(DemandeRequest request);
 
     @Mapping(target = "paroissePublicId", source = "paroisse.publicId")
@@ -60,6 +62,7 @@ public interface DemandeMapper {
     @Mapping(target = "dateDetailsPaiement", ignore = true)
     @Mapping(target = "idTransaction", ignore = true)
     @Mapping(target = "numero", ignore = true)
+    @Mapping(target = "encaisseurNom", ignore = true)
     DemandeResponse modelToDto(Demande entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -83,5 +86,7 @@ public interface DemandeMapper {
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "typePaiement", ignore = true)
     @Mapping(target = "lastUnpaidReminderAt", ignore = true)
+    @Mapping(target = "enregistreParPublicId", ignore = true)
+    @Mapping(target = "enregistreParNom", ignore = true)
     void updateEntityFromDto(DemandeRequest request, @MappingTarget Demande entity);
 }

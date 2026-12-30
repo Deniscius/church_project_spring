@@ -54,13 +54,7 @@ public final class RolePermissions {
                 Permission.SAAS_PLAN_MANAGE,
                 Permission.SUBSCRIPTION_READ,
                 Permission.SUBSCRIPTION_ACTIVATE,
-                Permission.DEMAND_EDIT,
-                Permission.DEMAND_DELETE,
-                Permission.DEMAND_VALIDATE,
                 Permission.DEMAND_AUDIT,
-                Permission.DEMAND_DATE_MANAGE,
-                Permission.PAYMENT_MANAGE,
-                Permission.PAYMENT_DELETE,
                 Permission.TREASURY_READ,
                 Permission.RECEIPT_MANAGE,
                 Permission.INVOICE_MANAGE,
@@ -101,13 +95,11 @@ public final class RolePermissions {
         platformAccountant.add(Permission.COLLECTION_READ);
         matrix.put(UserRole.COMPTABLE, immutable(platformAccountant));
 
+        // Traiter une demande et tenir la caisse reviennent au secrétariat ; accepter une messe spéciale, au curé.
+        // L'administrateur garde les corrections : annuler un encaissement ou une demande non payée.
         EnumSet<Permission> admin = EnumSet.of(
-                Permission.DEMAND_EDIT,
                 Permission.DEMAND_DELETE,
-                Permission.DEMAND_VALIDATE,
                 Permission.DEMAND_AUDIT,
-                Permission.DEMAND_DATE_MANAGE,
-                Permission.PAYMENT_MANAGE,
                 Permission.PAYMENT_DELETE,
                 Permission.TREASURY_READ,
                 Permission.SUBSCRIPTION_CHECKOUT,
@@ -140,6 +132,7 @@ public final class RolePermissions {
 
         EnumSet<Permission> secretary = EnumSet.copyOf(parishRead);
         secretary.add(Permission.DEMAND_EDIT);
+        secretary.add(Permission.DEMAND_DATE_MANAGE);
         secretary.add(Permission.PAYMENT_MANAGE);
         secretary.add(Permission.TREASURY_READ);
         secretary.add(Permission.CELEBRATION_MANAGE);
@@ -153,12 +146,14 @@ public final class RolePermissions {
         priest.add(Permission.CELEBRATION_MANAGE);
         priest.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.CURE, immutable(priest));
+        // Le vicaire remplace le curé au quotidien : mêmes droits, tracés à son propre nom.
+        matrix.put(UserRole.VICAIRE, immutable(priest));
 
         // Pastoral responsibilities never alter this explicit application permission matrix.
-        for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.COMPTABLE_LOCAL}) {
+        for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.VICAIRE,UserRole.COMPTABLE_LOCAL}) {
             var permissions=EnumSet.copyOf(matrix.get(role));permissions.add(Permission.PASTORAL_READ);
             if(role!=UserRole.COMPTABLE_LOCAL)permissions.addAll(EnumSet.of(Permission.PASTORAL_MANAGE,Permission.PASTORAL_CONTACTS));
-            if(role==UserRole.ADMIN||role==UserRole.CURE)permissions.add(Permission.PASTORAL_PUBLISH);
+            if(role==UserRole.ADMIN||role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.PASTORAL_PUBLISH);
             matrix.put(role,immutable(permissions));
         }
         ROLE_PERMISSIONS = Collections.unmodifiableMap(matrix);
@@ -228,7 +223,8 @@ public final class RolePermissions {
                 UserRole.ADMIN,
                 UserRole.COMPTABLE_LOCAL,
                 UserRole.SECRETAIRE,
-                UserRole.CURE
+                UserRole.CURE,
+                UserRole.VICAIRE
         };
     }
 

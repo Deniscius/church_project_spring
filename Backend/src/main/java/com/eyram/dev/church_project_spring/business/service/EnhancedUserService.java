@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -86,6 +88,7 @@ public class EnhancedUserService {
         user.setRole(request.role());
         user.setIsGlobal(request.isGlobal());
         user.setIsActive(request.isActive());
+        user.setStageFin(requireStageFin(request, null));
         user.setStatusDel(false);
 
         User savedUser = userRepository.save(user);
@@ -143,10 +146,11 @@ public class EnhancedUserService {
         }
 
         String before = "role=" + user.getRole() + "; global=" + user.getIsGlobal()
-                + "; active=" + user.getIsActive();
+                + "; active=" + user.getIsActive() + "; stage=" + user.getStageFin();
         user.setRole(request.role());
         user.setIsGlobal(request.isGlobal());
         user.setIsActive(request.isActive());
+        user.setStageFin(requireStageFin(request, user.getStageFin()));
 
         User updatedUser = userRepository.save(user);
         if (!Boolean.TRUE.equals(user.getIsGlobal())) {
@@ -158,7 +162,8 @@ public class EnhancedUserService {
         }
         auditService.record(USER_UPDATED, "USER", publicId, null,
                 "before: " + before + "; after: role=" + updatedUser.getRole()
-                        + "; global=" + updatedUser.getIsGlobal() + "; active=" + updatedUser.getIsActive());
+                        + "; global=" + updatedUser.getIsGlobal() + "; active=" + updatedUser.getIsActive()
+                        + "; stage=" + updatedUser.getStageFin());
         log.info("User updated successfully: {}", publicId);
 
         return mapToResponse(updatedUser);
@@ -257,6 +262,7 @@ public class EnhancedUserService {
         // Une personne n'a qu'une paroisse active : l'ancien accès doit être fermé en base avant le nouveau.
         paroisseAccessRepository.flush();
         user.setRole(request.role());
+        user.setStageFin(null);
         user.setIsActive(true);
         User saved = userRepository.save(user);
         assignParoisse(saved, ParoisseAssignmentRequest.builder()
@@ -293,6 +299,7 @@ public class EnhancedUserService {
         return switch (role) {
             case ADMIN -> RoleParoisse.ADMIN;
             case CURE -> RoleParoisse.GESTIONNAIRE;
+            case VICAIRE -> RoleParoisse.VICAIRE;
             case SECRETAIRE -> RoleParoisse.SECRETAIRE;
             case COMPTABLE_LOCAL -> RoleParoisse.CONSULTATION;
             default -> throw new BusinessRuleException("Choisissez un rôle de paroisse");
@@ -629,6 +636,19 @@ public class EnhancedUserService {
         }
     }
 
+    /** Un stage a une date de fin, et ne concerne que le secrétariat. */
+    private static LocalDate requireStageFin(UserRequest request, LocalDate current) {
+        LocalDate end = request.stageFin();
+        if (end == null || request.role() != UserRole.SECRETAIRE) {
+            return null;
+        }
+        LocalDate today = LocalDate.now(ZoneId.of("Africa/Lome"));
+        if (!end.equals(current) && (end.isBefore(today) || end.isAfter(today.plusYears(1)))) {
+            throw new BusinessRuleException("La fin du stage est comprise entre aujourd'hui et un an.");
+        }
+        return end;
+    }
+
     private void validatePasswordForCreate(String password) {
         if (password == null || password.isBlank()) {
             throw new BusinessRuleException("Le mot de passe est obligatoire");
@@ -702,7 +722,8 @@ public class EnhancedUserService {
         ParoisseAccess access = new ParoisseAccess();
         access.setUser(user);
         access.setParoisse(paroisse);
-        access.setRoleParoisse(parseRoleParoisse(assignment.getRoleParoisse()));
+        // Le titre suit toujours le rôle du compte : les deux ne peuvent pas se contredire.
+        access.setRoleParoisse(parishTitle(user.getRole()));
         access.setActive(true);
         access.setStatusDel(false);
 
@@ -715,18 +736,6 @@ public class EnhancedUserService {
                 paroisse.getId(),
                 access.getRoleParoisse()
         );
-    }
-
-    private RoleParoisse parseRoleParoisse(String value) {
-        if (value == null || value.isBlank()) {
-            throw new BusinessRuleException("Le rôle dans la paroisse est obligatoire");
-        }
-
-        try {
-            return RoleParoisse.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            throw new BusinessRuleException("Le rôle dans la paroisse est invalide");
-        }
     }
 
     private UserRequest normalize(UserRequest request) {
@@ -748,7 +757,8 @@ public class EnhancedUserService {
                 request.isGlobal(),
                 request.isActive(),
                 request.role(),
-                request.paroisses()
+                request.paroisses(),
+                request.stageFin()
         );
     }
 
@@ -984,7 +994,8 @@ public class EnhancedUserService {
                 user.getRole() != null ? user.getRole().name() : null,
                 user.getIsActive(),
                 user.getIsGlobal(),
-                user.getEmailVerifiedAt() != null
+                user.getEmailVerifiedAt() != null,
+                user.getStageFin()
         );
     }
 }

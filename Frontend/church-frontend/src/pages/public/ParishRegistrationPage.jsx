@@ -1,39 +1,26 @@
-import React, { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import PageHeader from '../../components/ui/PageHeader';
-import AppAlert from '../../components/ui/AppAlert';
+import LoadState from '../../components/public/LoadState';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
 import AppSelect from '../../components/ui/AppSelect';
 import EmailInput from '../../components/ui/EmailInput';
 import PhoneField from '../../components/ui/PhoneField';
-import { validateOptionalPhone } from '../../utils/phone';
-import { FieldLabel } from '../../components/ui/HelpTip';
-import StepHelpBanner from '../../components/ui/StepHelpBanner';
 import { inscriptionService } from '../../services/inscription.service';
 import { catalogueQuery } from '../../services/http/catalogue';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { emailError } from '../../utils/email';
-import { HELP } from '../../constants/helpTips';
 import { sanitizePersonNameInput, personNameError } from '../../utils/personName';
-import { DEFAULT_PHONE_COUNTRY_ISO } from '../../utils/phone';
+import { DEFAULT_PHONE_COUNTRY_ISO, validateOptionalPhone } from '../../utils/phone';
 
-const STEPS = [
-  { id: 1, label: 'Paroisse', short: 'Paroisse' },
-  { id: 2, label: 'Formule', short: 'Formule' },
-  { id: 3, label: 'Administrateur', short: 'Responsable' },
-  { id: 4, label: 'Documents', short: 'Documents' },
-  { id: 5, label: 'Envoi', short: 'Envoi' },
-];
-
+const TITLES = ['Votre paroisse', 'Vos coordonnées', 'Documents et abonnement'];
 const ACCEPT_DOCS = 'application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png';
 const MAX_DOC_BYTES = 5 * 1024 * 1024;
 
 const emptyForm = {
   nomParoisse: '',
   adresse: '',
-  email: '',
   telephone: '',
   telephoneCountryIso: DEFAULT_PHONE_COUNTRY_ISO,
   telephoneNational: '',
@@ -47,56 +34,39 @@ const emptyForm = {
   adminTelephoneNational: '',
   adminUsername: '',
   otpProof: '',
-  message: '',
 };
 
-function validateFile(file, label) {
-  if (!file) return `${label} requis (scan PDF, JPEG ou PNG).`;
-  if (file.size > MAX_DOC_BYTES) return `${label} trop volumineux (max 5 Mo).`;
-  const type = (file.type || '').toLowerCase();
-  const extension = (file.name || '').toLowerCase().match(/\.(pdf|jpe?g|png)$/)?.[1] || '';
-  const ok = type.includes('pdf')
-    || type.includes('jpeg')
-    || type.includes('jpg')
-    || type.includes('png')
-    || Boolean(extension);
-  if (!ok) return `${label} : formats acceptés PDF, JPEG, PNG.`;
-  return null;
+function fileProblem(file) {
+  if (!file) return 'Ajoutez ce document.';
+  if (file.size > MAX_DOC_BYTES) return 'Ce fichier dépasse 5 Mo. Choisissez-en un plus léger.';
+  const known = /pdf|jpe?g|png/.test((file.type || '').toLowerCase()) || /\.(pdf|jpe?g|png)$/i.test(file.name || '');
+  return known ? '' : 'Choisissez un PDF ou une photo (JPEG ou PNG).';
 }
 
-function formatFileSize(bytes) {
-  if (!bytes && bytes !== 0) return '';
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+const durationLabel = (months) => (months === 1 ? '1 mois' : months === 12 ? '1 an' : `${months} mois`);
+
+function Problem({ id, text }) {
+  return text ? <p id={id} className="field-error" role="alert">{text}</p> : null;
 }
 
-function FileDropField({ id, label, help, file, onChange, required }) {
+function DocumentField({ id, label, file, problem, onChange }) {
   return (
-    <div className="form-field full">
-      <FieldLabel htmlFor={id} help={help} required={required}>
-        {label}
-      </FieldLabel>
-      <label className={`onboard-file${file ? ' has-file' : ''}`} htmlFor={id}>
+    <div className="form-field">
+      <span className="document-label" id={`${id}-nom`}>{label}</span>
+      <label className={`document-field${file ? ' is-filled' : ''}`}>
         <input
           id={id}
           type="file"
           accept={ACCEPT_DOCS}
-          capture="environment"
-          onChange={(e) => onChange(e.target.files?.[0] || null)}
+          aria-labelledby={`${id}-nom`}
+          aria-describedby={problem ? `${id}-erreur` : undefined}
+          aria-invalid={Boolean(problem)}
+          onChange={(event) => { if (event.target.files?.[0]) onChange(event.target.files[0]); }}
         />
-        {file ? (
-          <span className="onboard-file-meta">
-            <strong>{file.name}</strong>
-            <span className="muted text-sm">{formatFileSize(file.size)}</span>
-          </span>
-        ) : (
-          <span className="onboard-file-meta">
-            <strong>Choisir un fichier</strong>
-            <span className="muted text-sm">PDF, JPEG ou PNG, 5 Mo maximum</span>
-          </span>
-        )}
+        <span>{file ? file.name : 'Aucun fichier'}</span>
+        <strong>{file ? 'Changer' : 'Ajouter'}</strong>
       </label>
+      <Problem id={`${id}-erreur`} text={problem} />
     </div>
   );
 }
@@ -106,21 +76,22 @@ export default function ParishRegistrationPage() {
   const [form, setForm] = useState(emptyForm);
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
   const [mandatCure, setMandatCure] = useState(null);
   const [adminCni, setAdminCni] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [problems, setProblems] = useState({});
+  const [failure, setFailure] = useState('');
   const [done, setDone] = useState(null);
   const [horsAnnuaire, setHorsAnnuaire] = useState(false);
   const [annuairePublicId, setAnnuairePublicId] = useState('');
-  const otpBusyRef = useRef(false);
-  const submitBusyRef = useRef(false);
+  const busyRef = useRef(false);
+  const formRef = useRef(null);
+  const titleRef = useRef(null);
+  const moved = useRef(false);
 
-  const [, startTransition] = useTransition();
+  const verified = Boolean(form.otpProof && form.adminUsername);
 
-  const { data: doyennes = [], isLoading: loadingDoyennes } = useQuery({
+  const { data: doyennes = [], isLoading: loadingDoyennes, isError: doyennesError, refetch: refetchDoyennes } = useQuery({
     queryKey: ['doyennes', 'public'],
     queryFn: catalogueQuery('/doyennes'),
     staleTime: 10 * 60_000,
@@ -139,6 +110,7 @@ export default function ParishRegistrationPage() {
     data: plans = [],
     isLoading: loadingPlans,
     isError: plansError,
+    refetch: refetchPlans,
   } = useQuery({
     queryKey: ['plans-saas', 'public'],
     queryFn: catalogueQuery('/plans-saas/public'),
@@ -147,766 +119,364 @@ export default function ParishRegistrationPage() {
       value: plan.code,
       name: plan.nom,
       price: Number(plan.montantXof) || 0,
-      period: Number(plan.dureeMois) === 1 ? '/ mois' : `/ ${plan.dureeMois} mois`,
-      hint: plan.description || '',
+      months: Math.max(Number(plan.dureeMois) || 1, 1),
       featured: Boolean(plan.featured),
     })),
   });
 
+  const doyenneOptions = useMemo(() => doyennes.map((d) => ({ value: d.publicId, label: d.nom })), [doyennes]);
+  const annuaireOptions = useMemo(() => annuaire.map((p) => ({ value: p.publicId || p.nom, label: p.nom })), [annuaire]);
+  const plan = plans.find((p) => p.value === form.planAbonnement) || plans.find((p) => p.featured) || plans[0] || null;
+
   useEffect(() => {
-    if (!plans.length) return;
-    const currentAvailable = plans.some((plan) => plan.value === form.planAbonnement);
-    if (currentAvailable) return;
-    const recommended = plans.find((plan) => plan.featured) || plans[0];
-    setForm((prev) => ({ ...prev, planAbonnement: recommended.value }));
-  }, [plans, form.planAbonnement]);
+    if (!moved.current) return;
+    window.scrollTo(0, 0);
+    titleRef.current?.focus({ preventScroll: true });
+  }, [step, done]);
 
-  const doyenneOptions = useMemo(
-    () => doyennes.map((d) => ({ value: d.publicId, label: d.nom })),
-    [doyennes]
-  );
+  // Après un refus, la personne arrive directement sur le premier champ à corriger.
+  useEffect(() => {
+    if (Object.values(problems).some(Boolean)) formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [problems]);
 
-  const annuaireOptions = useMemo(
-    () => annuaire.map((p) => ({
-      value: p.publicId || p.nom,
-      label: p.nom,
-    })),
-    [annuaire]
-  );
-
-  const selectedPlan = useMemo(
-    () => plans.find((p) => p.value === form.planAbonnement) || plans[0] || null,
-    [plans, form.planAbonnement]
-  );
-
-  const doyenneNom = useMemo(
-    () => doyennes.find((d) => d.publicId === form.doyennePublicId)?.nom || '—',
-    [doyennes, form.doyennePublicId]
-  );
-
-  const progressPct = Math.round((step / STEPS.length) * 100);
-
-  function resetOtpState() {
-    setOtpVerified(false);
-    setOtpSent(false);
-    setOtpCode('');
+  function clear(...keys) {
+    setFailure('');
+    if (keys.some((key) => problems[key])) setProblems(Object.fromEntries(Object.entries(problems).filter(([key]) => !keys.includes(key))));
   }
 
-  function setField(key, value) {
-    const resetsOtp = key === 'adminEmail'
-      || key === 'adminNom'
-      || key === 'adminPrenom'
-      || key === 'nomParoisse';
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (resetsOtp) {
-        next.otpProof = '';
-        next.adminUsername = '';
-      }
-      return next;
-    });
-    if (resetsOtp) {
-      resetOtpState();
+  /** Changer le nom, l’e-mail ou la paroisse demande un nouveau code. */
+  function change(values, resetsCode = false) {
+    clear(...Object.keys(values));
+    setForm((prev) => ({ ...prev, ...values, ...(resetsCode ? { otpProof: '', adminUsername: '' } : {}) }));
+    if (resetsCode) {
+      setOtpSent(false);
+      setOtpCode('');
     }
   }
 
   function selectDoyenne(doyennePublicId) {
-    resetOtpState();
     setHorsAnnuaire(false);
     setAnnuairePublicId('');
-    setForm((prev) => ({
-      ...prev,
-      doyennePublicId,
-      nomParoisse: '',
-      adresse: '',
-      otpProof: '',
-      adminUsername: '',
-    }));
+    change({ doyennePublicId, nomParoisse: '', adresse: '' }, true);
   }
 
-  function selectParoisseAnnuaire(value) {
-    const entree = annuaire.find(
-      (p) => p.publicId === value || p.nom === value
-    );
-    resetOtpState();
+  function selectParoisse(value) {
+    const entree = annuaire.find((p) => p.publicId === value || p.nom === value);
     setAnnuairePublicId(entree?.publicId || value || '');
-    setForm((prev) => ({
-      ...prev,
-      nomParoisse: entree?.nom || value || '',
-      adresse: (entree?.adresse || '').trim(),
-      otpProof: '',
-      adminUsername: '',
-    }));
+    change({ nomParoisse: entree?.nom || value || '', adresse: (entree?.adresse || '').trim() }, true);
   }
 
-  function goToStep(target) {
-    setError(null);
-    startTransition(() => setStep(target));
+  function writeByHand(byHand) {
+    setHorsAnnuaire(byHand);
+    setAnnuairePublicId('');
+    change({ nomParoisse: '', adresse: '' }, true);
   }
 
-  function validateStep(current) {
+  function problemsOf(current) {
+    const found = {};
     if (current === 1) {
-      if (!form.doyennePublicId) return 'Sélectionnez un doyenné.';
-      if (!form.nomParoisse.trim() || form.nomParoisse.trim().length < 2) {
-        return 'Indiquez le nom de la paroisse.';
-      }
-      if (!form.adresse.trim() || form.adresse.trim().length < 5) {
-        return 'Indiquez une adresse complète (quartier, rue, ville).';
-      }
-      if (emailError(form.email)) return `E-mail de la paroisse : ${emailError(form.email)}`;
+      if (!form.doyennePublicId) found.doyennePublicId = 'Choisissez le doyenné.';
+      else if (form.nomParoisse.trim().length < 2) found.nomParoisse = horsAnnuaire ? 'Écrivez le nom de la paroisse.' : 'Choisissez la paroisse.';
+      else if (form.adresse.trim().length < 5) found.adresse = 'Indiquez le quartier et la ville.';
       const phone = validateOptionalPhone(form.telephoneCountryIso, form.telephoneNational);
-      if (!phone.ok) return phone.message;
+      if (!phone.ok) found.telephone = phone.message;
     }
     if (current === 2) {
-      if (loadingPlans) return 'Chargement des formules en cours.';
-      if (plansError || !plans.length) return 'Aucune formule d’abonnement n’est disponible actuellement.';
-      if (!form.planAbonnement || !selectedPlan) return 'Choisissez une formule.';
+      found.adminPrenom = form.adminPrenom.trim() ? personNameError(form.adminPrenom, 'Le prénom') : 'Écrivez votre prénom.';
+      found.adminNom = form.adminNom.trim() ? personNameError(form.adminNom, 'Le nom') : 'Écrivez votre nom.';
+      found.adminEmail = form.adminEmail.trim() ? emailError(form.adminEmail) : 'Écrivez votre adresse e-mail.';
+      const phone = validateOptionalPhone(form.adminTelephoneCountryIso, form.adminTelephoneNational);
+      if (!phone.ok) found.adminTelephone = phone.message;
     }
     if (current === 3) {
-      if (!form.adminNom.trim() || !form.adminPrenom.trim()) {
-        return 'Nom et prénom de l’administrateur requis.';
-      }
-      const nomErr = personNameError(form.adminNom, 'Le nom');
-      if (nomErr) return nomErr;
-      const prenomErr = personNameError(form.adminPrenom, 'Le prénom');
-      if (prenomErr) return prenomErr;
-      if (!form.adminEmail.trim()) return 'E-mail personnel requis pour la vérification.';
-      const adminPhone = validateOptionalPhone(form.adminTelephoneCountryIso, form.adminTelephoneNational);
-      if (!adminPhone.ok) return adminPhone.message;
-      if (!otpVerified || !form.otpProof || !form.adminUsername) {
-        return 'Validez d’abord votre e-mail avec le code reçu.';
-      }
+      found.mandatCure = fileProblem(mandatCure);
+      found.adminCni = fileProblem(adminCni);
     }
-    if (current === 4) {
-      return validateFile(mandatCure, 'Mandat du curé')
-        || validateFile(adminCni, 'Pièce d’identité de l’administrateur');
-    }
-    return null;
+    return Object.fromEntries(Object.entries(found).filter(([, text]) => text));
   }
 
-  async function sendOtp() {
-    if (otpBusyRef.current) return;
-    if (!form.adminEmail.trim()) {
-      setError('Indiquez votre e-mail personnel.');
-      return;
-    }
-    if (emailError(form.adminEmail)) {
-      setError(emailError(form.adminEmail));
-      return;
-    }
-    if (!form.adminNom.trim() || !form.adminPrenom.trim()) {
-      setError('Renseignez d’abord le nom et le prénom.');
-      return;
-    }
-    otpBusyRef.current = true;
-    setOtpBusy(true);
-    setError(null);
-    try {
-      await inscriptionService.sendOtp(form.adminEmail.trim());
-      setOtpSent(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Envoi du code impossible');
-    } finally {
-      otpBusyRef.current = false;
-      setOtpBusy(false);
-    }
+  function go(target) {
+    moved.current = true;
+    setFailure('');
+    setProblems({});
+    setStep(target);
   }
 
-  async function verifyOtp() {
-    if (otpBusyRef.current) return;
-    if (!otpCode.trim()) {
-      setError('Saisissez le code reçu par e-mail.');
-      return;
-    }
-    if (!form.nomParoisse.trim()) {
-      setError('Indiquez d’abord la paroisse (étape 1) pour générer un identifiant cohérent.');
-      return;
-    }
-    otpBusyRef.current = true;
-    setOtpBusy(true);
-    setError(null);
-    try {
-      const res = await inscriptionService.verifyOtp({
-        email: form.adminEmail.trim(),
-        code: otpCode.trim(),
-        adminPrenom: form.adminPrenom.trim(),
-        adminNom: form.adminNom.trim(),
-        nomParoisse: form.nomParoisse.trim(),
-      });
-      setForm((prev) => ({
-        ...prev,
-        otpProof: res.otpProof,
-        adminUsername: res.adminUsername,
-        adminEmail: res.email || prev.adminEmail,
-      }));
-      setOtpVerified(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Code incorrect');
-    } finally {
-      otpBusyRef.current = false;
-      setOtpBusy(false);
-    }
-  }
-
-  function next() {
-    const msg = validateStep(step);
-    if (msg) {
-      setError(msg);
-      return;
-    }
-    setError(null);
-    startTransition(() => setStep((s) => Math.min(5, s + 1)));
-  }
-
-  function back() {
-    setError(null);
-    startTransition(() => setStep((s) => Math.max(1, s - 1)));
-  }
-
-  async function onSubmit(e) {
-    e.preventDefault();
-    if (submitBusyRef.current) return;
-    const parishMsg = validateStep(1);
-    const planMsg = validateStep(2);
-    const adminMsg = validateStep(3);
-    const docsMsg = validateStep(4);
-    if (parishMsg) {
-      setError(parishMsg);
-      setStep(1);
-      return;
-    }
-    if (planMsg) {
-      setError(planMsg);
-      setStep(2);
-      return;
-    }
-    if (adminMsg) {
-      setError(adminMsg);
-      setStep(3);
-      return;
-    }
-    if (docsMsg) {
-      setError(docsMsg);
-      setStep(4);
-      return;
-    }
-    submitBusyRef.current = true;
+  async function run(action, fallback) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    setError(null);
+    setFailure('');
     try {
-      const payload = {
-        nomParoisse: form.nomParoisse,
-        adresse: form.adresse,
-        email: form.email || '',
-        telephone: form.telephone || '',
-        doyennePublicId: form.doyennePublicId,
-        planAbonnement: form.planAbonnement,
-        adminNom: form.adminNom,
-        adminPrenom: form.adminPrenom,
-        adminEmail: form.adminEmail,
-        adminTelephone: form.adminTelephone || '',
-        adminUsername: form.adminUsername,
-        otpProof: form.otpProof,
-        message: form.message || '',
-        membres: [],
-      };
-      const res = await inscriptionService.soumettre(payload, mandatCure, adminCni);
-      setDone(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec de l’inscription');
+      await action();
+    } catch (error) {
+      setFailure(error instanceof Error && error.message ? error.message : fallback);
     } finally {
-      submitBusyRef.current = false;
+      busyRef.current = false;
       setBusy(false);
     }
   }
 
+  const sendCode = () => run(async () => {
+    await inscriptionService.sendOtp(form.adminEmail.trim());
+    setOtpCode('');
+    setOtpSent(true);
+  }, 'Le code n’a pas pu être envoyé. Réessayez.');
+
+  const checkCode = () => run(async () => {
+    const res = await inscriptionService.verifyOtp({
+      email: form.adminEmail.trim(),
+      code: otpCode.trim(),
+      adminPrenom: form.adminPrenom.trim(),
+      adminNom: form.adminNom.trim(),
+      nomParoisse: form.nomParoisse.trim(),
+    });
+    setForm((prev) => ({ ...prev, otpProof: res.otpProof, adminUsername: res.adminUsername, adminEmail: res.email || prev.adminEmail }));
+    go(3);
+  }, 'Ce code n’est pas le bon. Vérifiez-le, ou demandez-en un autre.');
+
+  const send = () => run(async () => {
+    const res = await inscriptionService.soumettre({
+      nomParoisse: form.nomParoisse.trim(),
+      adresse: form.adresse.trim(),
+      email: '',
+      telephone: form.telephone || '',
+      doyennePublicId: form.doyennePublicId,
+      planAbonnement: plan.value,
+      adminNom: form.adminNom.trim(),
+      adminPrenom: form.adminPrenom.trim(),
+      adminEmail: form.adminEmail.trim(),
+      adminTelephone: form.adminTelephone || '',
+      adminUsername: form.adminUsername,
+      otpProof: form.otpProof,
+      message: '',
+      membres: [],
+    }, mandatCure, adminCni);
+    moved.current = true;
+    setDone(res);
+  }, 'Le dossier n’a pas pu être envoyé. Réessayez.');
+
+  function onSubmit(event) {
+    event.preventDefault();
+    const found = problemsOf(step);
+    if (step === 2 && otpSent && !verified && !Object.keys(found).length && otpCode.length < 4) {
+      found.code = 'Écrivez le code reçu par e-mail.';
+    }
+    setProblems(found);
+    if (Object.keys(found).length) return;
+    if (step === 1) go(2);
+    else if (step === 2) {
+      if (verified) go(3);
+      else if (otpSent) checkCode();
+      else sendCode();
+    } else if (plan) send();
+  }
+
   if (done) {
     return (
-      <div className="site-width page onboard-shell">
-        <div className="onboard-success">
-          <h1>Merci, {done.nomParoisse}</h1>
-          <p className="muted">
-            Votre inscription et vos documents sont en cours de validation par Missanye.
-            Conservez les identifiants reçus par e-mail. Après approbation et paiement,
-            vous pourrez accéder à l’espace paroisse.
-          </p>
-          <div className="button-row" style={{ marginTop: 20 }}>
-            <Link className="btn btn-primary" to="/">Retour à l’accueil</Link>
-            <Link className="btn btn-secondary" to="/admin/login">Se connecter plus tard</Link>
-          </div>
-        </div>
+      <div className="step-width page">
+        <h1 ref={titleRef} tabIndex={-1}>Votre dossier est envoyé</h1>
+        <p className="page-lead">{done.nomParoisse || form.nomParoisse}</p>
+        <h2 className="register-next">Et maintenant ?</h2>
+        <ol className="plain-steps">
+          <li>L’équipe Missanye lit votre dossier.</li>
+          <li>Vous recevez la réponse à <strong>{form.adminEmail}</strong>. S’il est accepté, le lien de paiement arrive à la même adresse.</li>
+          <li>Une fois l’abonnement payé, vous vous connectez avec l’identifiant et le mot de passe déjà reçus par e-mail.</li>
+        </ol>
+        <Link className="btn btn-secondary" to="/">Retour à l’accueil</Link>
       </div>
     );
   }
 
+  const last = step === 3;
+  const button = last ? 'Envoyer le dossier' : step === 2 && !verified ? (otpSent ? 'Vérifier le code' : 'Recevoir mon code') : 'Continuer';
 
   return (
-    <div className="site-width page onboard-shell">
-      <h1>Ouvrir l’espace de votre paroisse</h1>
-      {step === 1 ? (
-        <p className="page-lead">
-          Cinq étapes courtes. Vous ne payez rien maintenant : nous vérifions d’abord votre dossier.
-        </p>
-      ) : null}
-
-      <div className="onboard-progress">
-        <p>Étape {step} sur {STEPS.length}</p>
-        <div className="step-progress" aria-hidden="true">
-          <span style={{ width: `${progressPct}%` }} />
-        </div>
+    <div className="step-width page register">
+      <div className="register-progress">
+        <p>Étape {step} sur 3</p>
+        <div className="step-progress" aria-hidden="true"><span style={{ width: `${Math.round((step / 3) * 100)}%` }} /></div>
       </div>
+      <h1 ref={titleRef} tabIndex={-1}>{TITLES[step - 1]}</h1>
+      {step === 1 ? <p className="page-lead">Rien à payer maintenant : nous lisons d’abord votre dossier.</p> : null}
+      {step === 2 ? <p className="page-lead">Vous serez le premier administrateur de la paroisse.</p> : null}
+      {last ? <p className="page-lead">{form.nomParoisse}, par {form.adminPrenom} {form.adminNom}</p> : null}
 
-      <form
-        className="onboard-panel"
-        onSubmit={step === 5 ? onSubmit : (e) => { e.preventDefault(); next(); }}
-        noValidate
-      >
+      <form ref={formRef} className="register-form" onSubmit={onSubmit} noValidate>
         {step === 1 ? (
-          <section className="stack">
-            <PageHeader
-              level={2}
-              title="Votre paroisse"
-              subtitle="Identifiez la paroisse et son adresse de rattachement."
-            />
-            <div className="form-grid">
+          <>
+            {doyennesError ? <LoadState what="les doyennés" onRetry={refetchDoyennes} /> : (
               <div className="form-field">
-                <FieldLabel htmlFor="reg-doyenne" help={HELP.inscription.doyenne} required>
-                  Doyenné
-                </FieldLabel>
+                <label htmlFor="reg-doyenne">Doyenné</label>
                 <AppSelect
                   id="reg-doyenne"
                   required
                   searchable={doyenneOptions.length > 6}
-                  searchPlaceholder="Rechercher un doyenné…"
-                  placeholder={loadingDoyennes ? 'Chargement…' : 'Choisir un doyenné'}
+                  searchPlaceholder="Rechercher un doyenné"
+                  placeholder={loadingDoyennes ? 'Chargement…' : 'Choisir'}
                   value={form.doyennePublicId}
                   options={doyenneOptions}
                   disabled={loadingDoyennes}
-                  onChange={(id) => selectDoyenne(id)}
+                  aria-invalid={Boolean(problems.doyennePublicId)}
+                  aria-describedby={problems.doyennePublicId ? 'reg-doyenne-erreur' : undefined}
+                  onChange={selectDoyenne}
                 />
+                <Problem id="reg-doyenne-erreur" text={problems.doyennePublicId} />
               </div>
-
-              <div className="form-field">
-                <FieldLabel htmlFor="reg-paroisse" help={HELP.inscription.paroisse} required>
-                  Paroisse
-                </FieldLabel>
-                {horsAnnuaire ? (
-                  <AppInput
-                    id="reg-paroisse"
-                    required
-                    value={form.nomParoisse}
-                    onChange={(e) => setField('nomParoisse', e.target.value)}
-                    placeholder="Nom complet de la paroisse"
-                  />
-                ) : (
-                  <AppSelect
-                    id="reg-paroisse"
-                    required
-                    searchable
-                    searchPlaceholder="Tapez le nom de la paroisse…"
-                    placeholder={
-                      !form.doyennePublicId
-                        ? 'Choisissez d’abord un doyenné'
-                        : loadingAnnuaire
-                          ? 'Chargement…'
-                          : 'Saisir ou choisir votre paroisse'
-                    }
-                    value={annuairePublicId}
-                    options={annuaireOptions}
-                    disabled={!form.doyennePublicId || loadingAnnuaire}
-                    onChange={(id) => selectParoisseAnnuaire(id)}
-                  />
-                )}
-              </div>
-
-              {form.doyennePublicId ? (
-                <p className="muted onboard-inline-hint">
+            )}
+            {form.doyennePublicId ? (
+              <>
+                <div className="form-field">
+                  <label htmlFor="reg-paroisse">{horsAnnuaire ? 'Nom de la paroisse' : 'Paroisse'}</label>
                   {horsAnnuaire ? (
-                    <>
-                      Saisie libre.{' '}
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => {
-                          setHorsAnnuaire(false);
-                          setAnnuairePublicId('');
-                          setForm((prev) => ({ ...prev, nomParoisse: '', adresse: '' }));
-                        }}
-                      >
-                        Revenir à l’annuaire
-                      </button>
-                    </>
+                    <AppInput
+                      id="reg-paroisse"
+                      maxLength={100}
+                      value={form.nomParoisse}
+                      aria-invalid={Boolean(problems.nomParoisse)}
+                      aria-describedby={problems.nomParoisse ? 'reg-paroisse-erreur' : undefined}
+                      onChange={(e) => change({ nomParoisse: e.target.value }, true)}
+                    />
                   ) : (
-                    <>
-                      Votre paroisse n’apparaît pas ?{' '}
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => {
-                          setHorsAnnuaire(true);
-                          setAnnuairePublicId('');
-                          setForm((prev) => ({ ...prev, nomParoisse: '', adresse: '' }));
-                        }}
-                      >
-                        Saisir son nom manuellement
-                      </button>
-                    </>
+                    <AppSelect
+                      id="reg-paroisse"
+                      required
+                      searchable
+                      searchPlaceholder="Nom de la paroisse"
+                      placeholder={loadingAnnuaire ? 'Chargement…' : 'Choisir'}
+                      value={annuairePublicId}
+                      options={annuaireOptions}
+                      disabled={loadingAnnuaire}
+                      aria-invalid={Boolean(problems.nomParoisse)}
+                      aria-describedby={problems.nomParoisse ? 'reg-paroisse-erreur' : undefined}
+                      onChange={selectParoisse}
+                    />
                   )}
-                </p>
-              ) : null}
-
-              <div className="form-field full">
-                <FieldLabel htmlFor="reg-adresse" help={HELP.inscription.adresse} required>
-                  Adresse
-                </FieldLabel>
-                <textarea
-                  id="reg-adresse"
-                  className="textarea"
-                  required
-                  rows={3}
-                  maxLength={200}
-                  autoComplete="street-address"
-                  value={form.adresse}
-                  onChange={(e) => setField('adresse', e.target.value)}
-                  placeholder={
-                    !horsAnnuaire && !annuairePublicId
-                      ? 'Sélectionnez une paroisse pour préremplir l’adresse'
-                      : 'Quartier, rue, ville…'
-                  }
-                />
-                {!horsAnnuaire && annuairePublicId ? (
-                  <span className="muted text-sm">
-                    Adresse reprise de l’annuaire — vous pouvez la corriger si besoin.
-                  </span>
+                  <Problem id="reg-paroisse-erreur" text={problems.nomParoisse} />
+                  <button type="button" className="link-button" onClick={() => writeByHand(!horsAnnuaire)}>
+                    {horsAnnuaire ? 'Choisir dans la liste' : 'Elle n’est pas dans la liste'}
+                  </button>
+                </div>
+                {form.nomParoisse || horsAnnuaire ? (
+                  <div className="form-field">
+                    <label htmlFor="reg-adresse">Adresse</label>
+                    <AppInput
+                      id="reg-adresse"
+                      maxLength={200}
+                      autoComplete="street-address"
+                      value={form.adresse}
+                      aria-invalid={Boolean(problems.adresse)}
+                      aria-describedby={`reg-adresse-aide${problems.adresse ? ' reg-adresse-erreur' : ''}`}
+                      onChange={(e) => change({ adresse: e.target.value })}
+                    />
+                    <Problem id="reg-adresse-erreur" text={problems.adresse} />
+                    <small id="reg-adresse-aide" className="muted">Le quartier et la ville suffisent.</small>
+                  </div>
                 ) : null}
-              </div>
-
-              <EmailInput
-                id="reg-email"
-                label={<FieldLabel htmlFor="reg-email" help={HELP.inscription.emailParoisse}>E-mail de la paroisse (facultatif)</FieldLabel>}
-                value={form.email}
-                onChange={(value) => setField('email', value)}
-                placeholder="ex. secretariat@paroisse.tg"
-                hint="L’adresse du secrétariat, si elle existe."
+              </>
+            ) : null}
+            <div className="form-field">
+              <label htmlFor="reg-tel-national">Téléphone du secrétariat <span className="optional">(facultatif)</span></label>
+              <PhoneField
+                id="reg-tel"
+                countryIso={form.telephoneCountryIso}
+                national={form.telephoneNational}
+                problem={problems.telephone}
+                onChange={({ countryIso, national, e164 }) => change({ telephoneCountryIso: countryIso, telephoneNational: national, telephone: e164 })}
               />
-
-              <div className="form-field">
-                <FieldLabel htmlFor="reg-tel-national" help={HELP.inscription.telephone}>
-                  Téléphone
-                </FieldLabel>
-                <PhoneField
-                  id="reg-tel"
-                  countryIso={form.telephoneCountryIso}
-                  national={form.telephoneNational}
-                  onChange={({ countryIso, national, e164 }) => {
-                    setForm((prev) => ({
-                      ...prev,
-                      telephoneCountryIso: countryIso,
-                      telephoneNational: national,
-                      telephone: e164,
-                    }));
-                  }}
-                />
-              </div>
             </div>
-          </section>
+          </>
         ) : null}
 
         {step === 2 ? (
-          <section className="stack">
-            <PageHeader
-              level={2}
-              title="Formule d’abonnement"
-              subtitle="Choisissez la durée. Vous pourrez changer au renouvellement."
-            />
-            {loadingPlans ? <p className="muted">Chargement des formules…</p> : null}
-            {plansError ? (
-              <AppAlert variant="danger">Impossible de charger les formules d’abonnement.</AppAlert>
-            ) : null}
-            {!loadingPlans && !plansError && !plans.length ? (
-              <AppAlert variant="danger">Aucune formule n’est disponible actuellement.</AppAlert>
-            ) : null}
-            <div className="plan-grid" role="radiogroup" aria-label="Formules">
-              {plans.map((plan) => {
-                const selected = form.planAbonnement === plan.value;
-                return (
-                  <button
-                    key={plan.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`plan-card${selected ? ' selected' : ''}${plan.featured ? ' featured' : ''}`}
-                    onClick={() => setField('planAbonnement', plan.value)}
-                  >
-                    {plan.featured ? <span className="plan-badge">Recommandé</span> : null}
-                    <strong className="plan-name">{plan.name}</strong>
-                    <div className="plan-price">
-                      {formatCurrency(plan.price)}
-                      <span>{plan.period}</span>
-                    </div>
-                    <p className="muted plan-hint">{plan.hint}</p>
-                  </button>
-                );
-              })}
+          <>
+            <div className="register-names">
+              {[['adminPrenom', 'Prénom', 'given-name'], ['adminNom', 'Nom', 'family-name']].map(([key, label, autoComplete]) => (
+                <div className="form-field" key={key}>
+                  <label htmlFor={`reg-${key}`}>{label}</label>
+                  <AppInput
+                    id={`reg-${key}`}
+                    maxLength={80}
+                    autoComplete={autoComplete}
+                    value={form[key]}
+                    aria-invalid={Boolean(problems[key])}
+                    aria-describedby={problems[key] ? `reg-${key}-erreur` : undefined}
+                    onChange={(e) => change({ [key]: sanitizePersonNameInput(e.target.value) }, true)}
+                  />
+                  <Problem id={`reg-${key}-erreur`} text={problems[key]} />
+                </div>
+              ))}
             </div>
-          </section>
-        ) : null}
-
-        {step === 3 ? (
-          <section className="stack">
-            <PageHeader
-              level={2}
-              title="Administrateur"
-              subtitle="Compte du premier responsable. L’e-mail personnel est obligatoire : c’est là que part le code de vérification."
+            <div className="form-field">
+              <label htmlFor="reg-admin-tel-national">Téléphone <span className="optional">(facultatif)</span></label>
+              <PhoneField
+                id="reg-admin-tel"
+                countryIso={form.adminTelephoneCountryIso}
+                national={form.adminTelephoneNational}
+                problem={problems.adminTelephone}
+                onChange={({ countryIso, national, e164 }) => change({ adminTelephoneCountryIso: countryIso, adminTelephoneNational: national, adminTelephone: e164 })}
+              />
+            </div>
+            <EmailInput
+              id="reg-admin-email"
+              label="Votre e-mail"
+              value={form.adminEmail}
+              problem={problems.adminEmail}
+              onChange={(value) => change({ adminEmail: value }, true)}
+              hint={otpSent || verified ? '' : 'Un code y est envoyé. Vous vous connecterez ensuite avec cette adresse.'}
             />
-            <StepHelpBanner title="À qui part le mail ?" text={HELP.inscription.otp} />
-
-            <div className="onboard-block">
-              <h3 className="onboard-block-title">Identité</h3>
-              <div className="form-grid">
-                <div className="form-field">
-                  <FieldLabel htmlFor="reg-admin-nom" required>Nom</FieldLabel>
-                  <AppInput
-                    id="reg-admin-nom"
-                    required
-                    autoComplete="family-name"
-                    value={form.adminNom}
-                    onChange={(e) => setField('adminNom', sanitizePersonNameInput(e.target.value))}
-                    disabled={otpVerified}
-                  />
-                </div>
-                <div className="form-field">
-                  <FieldLabel htmlFor="reg-admin-prenom" required>Prénom</FieldLabel>
-                  <AppInput
-                    id="reg-admin-prenom"
-                    required
-                    autoComplete="given-name"
-                    value={form.adminPrenom}
-                    onChange={(e) => setField('adminPrenom', sanitizePersonNameInput(e.target.value))}
-                    disabled={otpVerified}
-                  />
-                </div>
-                <EmailInput
-                  id="reg-admin-email"
-                  label={<FieldLabel htmlFor="reg-admin-email" help={HELP.inscription.adminEmail} required>Votre e-mail</FieldLabel>}
-                  required
-                  value={form.adminEmail}
-                  onChange={(value) => setField('adminEmail', value)}
-                  disabled={otpVerified}
-                  placeholder="ex. jean.dupont@gmail.com"
-                  hint="Le code y est envoyé. Vous vous connecterez ensuite avec cette adresse."
+            {otpSent && !verified ? (
+              <div className="form-field">
+                <label htmlFor="reg-code">Code reçu par e-mail</label>
+                <AppInput
+                  id="reg-code"
+                  className="register-code"
+                  autoFocus
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  value={otpCode}
+                  aria-invalid={Boolean(problems.code)}
+                  aria-describedby={`reg-code-aide${problems.code ? ' reg-code-erreur' : ''}`}
+                  onChange={(e) => { clear('code'); setOtpCode(e.target.value.replace(/\D/g, '')); }}
                 />
-                <div className="form-field">
-                  <FieldLabel htmlFor="reg-admin-tel-national" help={HELP.inscription.telephone}>
-                    Téléphone
-                  </FieldLabel>
-                  <PhoneField
-                    id="reg-admin-tel"
-                    countryIso={form.adminTelephoneCountryIso}
-                    national={form.adminTelephoneNational}
-                    onChange={({ countryIso, national, e164 }) => {
-                      setForm((prev) => ({
-                        ...prev,
-                        adminTelephoneCountryIso: countryIso,
-                        adminTelephoneNational: national,
-                        adminTelephone: e164,
-                      }));
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {!otpVerified ? (
-              <div className="onboard-block">
-                <h3 className="onboard-block-title">Vérifier l’e-mail</h3>
-                <p className="muted text-sm" style={{ marginTop: 0 }}>
-                  {form.adminEmail.trim()
-                    ? <>Le code sera envoyé à <strong>{form.adminEmail.trim()}</strong>.</>
-                    : 'Saisissez d’abord votre e-mail personnel ci-dessus.'}
-                </p>
-                <div className="button-row">
-                  <AppButton
-                    type="button"
-                    variant="secondary"
-                    loading={otpBusy}
-                    onClick={sendOtp}
-                    disabled={!form.adminEmail.trim()}
-                  >
-                    {otpSent ? 'Renvoyer le code' : 'Envoyer le code'}
-                  </AppButton>
-                </div>
-                {otpSent ? (
-                  <div className="form-grid" style={{ marginTop: 12 }}>
-                    <div className="form-field">
-                      <FieldLabel htmlFor="reg-otp" required>Code reçu</FieldLabel>
-                      <AppInput
-                        id="reg-otp"
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        placeholder="6 chiffres"
-                        maxLength={8}
-                      />
-                    </div>
-                    <div className="form-field" style={{ display: 'flex', alignItems: 'flex-end' }}>
-                      <AppButton type="button" loading={otpBusy} onClick={verifyOtp}>
-                        Valider le code
-                      </AppButton>
-                    </div>
-                  </div>
-                ) : null}
+                <Problem id="reg-code-erreur" text={problems.code} />
+                <small id="reg-code-aide" className="muted">Envoyé à {form.adminEmail.trim()}. Regardez aussi les courriers indésirables.</small>
+                <button type="button" className="link-button" disabled={busy} onClick={sendCode}>Renvoyer le code</button>
               </div>
             ) : null}
-
-            {otpVerified ? (
-              <AppAlert variant="success">
-                <strong>E-mail vérifié</strong>
-                <p className="muted text-sm" style={{ marginTop: 8, marginBottom: 0 }}>
-                  Identifiant réservé : <strong>{form.adminUsername}</strong>.
-                  Le mot de passe temporaire a été envoyé uniquement à{' '}
-                  <strong>{form.adminEmail}</strong>. Il n’apparaît jamais dans cette page.
-                </p>
-              </AppAlert>
-            ) : null}
-
-            <div className="form-field full">
-              <FieldLabel htmlFor="reg-message">Message (optionnel)</FieldLabel>
-              <textarea
-                id="reg-message"
-                className="textarea"
-                rows={3}
-                value={form.message}
-                onChange={(e) => setField('message', e.target.value)}
-                placeholder="Contexte, contact curé, besoins…"
-              />
-            </div>
-          </section>
+            {verified ? <p className="notice" role="status">Adresse vérifiée. Votre identifiant est <strong>{form.adminUsername}</strong>, et votre mot de passe est arrivé par e-mail.</p> : null}
+          </>
         ) : null}
 
-        {step === 4 ? (
-          <section className="stack">
-            <PageHeader
-              level={2}
-              title="Documents officiels"
-              subtitle="Scannez ou photographiez les pièces (PDF, JPEG ou PNG, max 5 Mo)."
-            />
-            <StepHelpBanner title="Documents à fournir" text={HELP.inscription.documents} />
-            <div className="form-grid">
-              <FileDropField
-                id="reg-mandat"
-                label="Mandat du curé"
-                help={HELP.inscription.documents}
-                file={mandatCure}
-                required
-                onChange={setMandatCure}
-              />
-              <FileDropField
-                id="reg-cni"
-                label="Pièce d’identité de l’administrateur"
-                file={adminCni}
-                required
-                onChange={setAdminCni}
-              />
+        {last ? (
+          <>
+            <div className="register-documents">
+              <DocumentField id="reg-mandat" label="Mandat du curé" file={mandatCure} problem={problems.mandatCure} onChange={(file) => { clear('mandatCure'); setMandatCure(file); }} />
+              <DocumentField id="reg-cni" label="Votre pièce d’identité" file={adminCni} problem={problems.adminCni} onChange={(file) => { clear('adminCni'); setAdminCni(file); }} />
+              <p className="muted">Une photo nette ou un PDF, 5 Mo au plus.</p>
             </div>
-          </section>
+            {loadingPlans || plansError ? <LoadState loading={loadingPlans} what="les abonnements" onRetry={refetchPlans} /> : plan ? (
+              <fieldset className="choice-list">
+                <legend className="step-subtitle">Abonnement</legend>
+                {plans.map((item) => (
+                  <label key={item.value} className="choice">
+                    <input type="radio" name="formule" checked={item.value === plan.value} onChange={() => change({ planAbonnement: item.value })} />
+                    <span>{item.name}<small>{durationLabel(item.months)}{item.months > 1 ? `, soit ${formatCurrency(Math.round(item.price / item.months))} par mois` : ''}</small></span>
+                    <strong className="choice-price">{formatCurrency(item.price)}</strong>
+                  </label>
+                ))}
+              </fieldset>
+            ) : <p role="alert">Aucun abonnement n’est proposé pour le moment. Réessayez plus tard.</p>}
+            <p className="muted">Vous paierez seulement si votre dossier est accepté.</p>
+          </>
         ) : null}
 
-        {step === 5 ? (
-          <section className="stack">
-            <PageHeader
-              level={2}
-              title="Vérification avant envoi"
-              subtitle="Contrôlez les informations. Vous pouvez revenir à une étape pour corriger."
-            />
+        {failure ? <p className="field-error" role="alert">{failure}</p> : null}
 
-            <div className="onboard-recap">
-              <div className="onboard-recap-card">
-                <div className="onboard-recap-head">
-                  <h3>Paroisse</h3>
-                  <button type="button" className="link-button" onClick={() => goToStep(1)}>Modifier</button>
-                </div>
-                <div className="info-list">
-                  <div className="info-row"><span>Nom</span><strong>{form.nomParoisse}</strong></div>
-                  <div className="info-row"><span>Doyenné</span><span>{doyenneNom}</span></div>
-                  <div className="info-row"><span>Adresse</span><span>{form.adresse}</span></div>
-                  {form.telephone ? (
-                    <div className="info-row"><span>Téléphone</span><span>{form.telephone}</span></div>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="onboard-recap-card">
-                <div className="onboard-recap-head">
-                  <h3>Formule</h3>
-                  <button type="button" className="link-button" onClick={() => goToStep(2)}>Modifier</button>
-                </div>
-                <div className="info-list">
-                  <div className="info-row">
-                    <span>Abonnement</span>
-                    <strong>
-                      {selectedPlan
-                        ? `${selectedPlan.name} — ${formatCurrency(selectedPlan.price)}`
-                        : 'Aucune formule disponible'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              <div className="onboard-recap-card">
-                <div className="onboard-recap-head">
-                  <h3>Administrateur</h3>
-                  <button type="button" className="link-button" onClick={() => goToStep(3)}>Modifier</button>
-                </div>
-                <div className="info-list">
-                  <div className="info-row">
-                    <span>Nom</span>
-                    <span>{form.adminPrenom} {form.adminNom}</span>
-                  </div>
-                  <div className="info-row"><span>E-mail</span><span>{form.adminEmail}</span></div>
-                  <div className="info-row"><span>Identifiant</span><strong>{form.adminUsername}</strong></div>
-                </div>
-              </div>
-
-              <div className="onboard-recap-card">
-                <div className="onboard-recap-head">
-                  <h3>Documents</h3>
-                  <button type="button" className="link-button" onClick={() => goToStep(4)}>Modifier</button>
-                </div>
-                <div className="info-list">
-                  <div className="info-row"><span>Mandat</span><span>{mandatCure?.name || '—'}</span></div>
-                  <div className="info-row"><span>Pièce d’identité</span><span>{adminCni?.name || '—'}</span></div>
-                </div>
-              </div>
-            </div>
-
-            <p className="muted text-sm">
-              Aucun paiement maintenant. Après validation, vous vous connecterez avec votre
-              identifiant ou votre adresse e-mail.
-            </p>
-          </section>
-        ) : null}
-
-        {error ? <AppAlert variant="danger">{error}</AppAlert> : null}
-
-        <div className="button-row onboard-actions">
-          {step > 1 ? (
-            <AppButton type="button" variant="secondary" onClick={back} disabled={busy}>
-              Retour
-            </AppButton>
-          ) : (
-            <Link className="btn btn-secondary" to="/">Annuler</Link>
-          )}
-          {step < 5 ? (
-            <AppButton type="submit" disabled={step === 2 && (loadingPlans || plansError || !plans.length)}>
-              Continuer
-            </AppButton>
-          ) : (
-            <AppButton type="submit" loading={busy}>
-              Soumettre l’inscription
-            </AppButton>
-          )}
+        <div className="register-actions">
+          <AppButton type="submit" loading={busy} disabled={last && !plan}>{button}</AppButton>
+          {step > 1 ? <button type="button" className="link-button" disabled={busy} onClick={() => go(step - 1)}>Étape précédente</button> : null}
         </div>
       </form>
     </div>

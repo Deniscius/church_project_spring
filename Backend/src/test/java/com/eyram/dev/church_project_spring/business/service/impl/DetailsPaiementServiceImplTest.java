@@ -74,7 +74,8 @@ class DetailsPaiementServiceImplTest {
                 tenantAccessService,
                 cashPaymentSupport,
                 parishLedgerService,
-                demandePaymentEligibilityService
+                demandePaymentEligibilityService,
+                org.mockito.Mockito.mock(com.eyram.dev.church_project_spring.business.service.caisse.AuteursGuichet.class)
         );
 
         assertThrows(BusinessRuleException.class, () -> service.encaisserCaisse(demandeId));

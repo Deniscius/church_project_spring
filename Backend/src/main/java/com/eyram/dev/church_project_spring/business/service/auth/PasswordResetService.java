@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service.auth;
 
+import java.time.Duration;
+import com.eyram.dev.church_project_spring.notifications.MailRequestLimits;
 import com.eyram.dev.church_project_spring.business.DTO.request.ForgotPasswordRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.ResetPasswordRequest;
 import com.eyram.dev.church_project_spring.business.config.CacheConfig;
@@ -54,6 +56,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final AppMailService appMailService;
     private final LoginAttempts loginAttempts;
+    private final MailRequestLimits mailLimits;
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -79,6 +82,11 @@ public class PasswordResetService {
         }
         if (!StringUtils.hasText(user.getEmail())) {
             log.warn("Forgot-password : utilisateur {} sans e-mail", user.getUsername());
+            return Map.of("message", GENERIC_MESSAGE);
+        }
+
+        // Le lien déjà envoyé reste valable : même réponse, sans nouvel e-mail.
+        if (!mailLimits.allow("reset", user.getPublicId().toString(), Duration.ofSeconds(45), 5)) {
             return Map.of("message", GENERIC_MESSAGE);
         }
 

@@ -59,7 +59,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 UserDetailsImpl userDetails = (UserDetailsImpl) userDetailsService
                         .loadUserByUsername(jwtPrincipal.username());
 
-                long currentVersion=stamps.currentVersion(userDetails.getPublicId());
+                long currentVersion=stamps.currentVersion(userDetails.getPublicId(), jwtPrincipal.sessionId());
                 if(jwtPrincipal.tokenVersion()!=currentVersion)
                     throw new CredentialsExpiredException("Session révoquée");
                 if(userDetails.getTokenVersion()!=currentVersion) {

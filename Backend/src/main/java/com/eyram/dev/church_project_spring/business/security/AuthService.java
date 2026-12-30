@@ -38,7 +38,7 @@ public class AuthService {
             UserDetailsImpl principal =
                     (UserDetailsImpl) authentication.getPrincipal();
 
-            attempts.clear(request.username());
+            attempts.succeeded(request.username());
             String token = jwtUtils.generateToken(principal);
 
             return JwtResponse.from(token, principal);

@@ -158,7 +158,7 @@ public class ReversementService {
     }
 
     private DemandeReversement requireDemande(UUID publicId) {
-        return demandeReversementRepository.findByPublicIdAndStatusDelFalse(publicId)
+        return demandeReversementRepository.findByPublicIdForUpdate(publicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Demande de reversement introuvable"));
     }
 

@@ -52,7 +52,7 @@ function Todo({ parishId }) {
         <TodoRow
           to={ROUTES.REQUESTS}
           title={`${canAnswer ? 'Répondre à ' : ''}${waiting} ${waiting > 1 ? 'messes spéciales' : 'messe spéciale'}${canAnswer ? '' : ` ${waiting > 1 ? 'attendent' : 'attend'} une réponse`}`}
-          detail={canAnswer ? 'À accepter ou à refuser' : 'Le curé ou l’administrateur doit accepter ou refuser'}
+          detail={canAnswer ? 'À accepter ou à refuser' : 'Le curé ou un vicaire doit répondre'}
         />
       ) : null}
       {unpaid.map((item) => (

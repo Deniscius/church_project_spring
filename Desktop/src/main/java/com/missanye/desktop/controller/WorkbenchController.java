@@ -203,6 +203,7 @@ public final class WorkbenchController implements AutoCloseable {
             run(()->{LocalStore opened=null;try{
                 opened=LocalStore.unlock(file,apiBaseUrl,username,local,null);var info=opened.get("session");
                 if(!opened.owner().equals(info.path("user").path("id").asText()))throw new IllegalArgumentException("Une connexion en ligne est nécessaire pour terminer la préparation de cet espace.");
+                if(com.missanye.desktop.service.ParishLoginService.internshipOver(info))throw new IllegalArgumentException("Votre période de stage est terminée. Adressez-vous à l’administrateur de la paroisse.");
                 var ready=json.createArrayNode();for(var parish:WorkspaceBootstrap.eligible(opened.get("parishes")))if(opened.workspaceReady(WorkspaceBootstrap.parishId(parish)))ready.add(parish);
                 if(ready.isEmpty())throw new IllegalArgumentException("Connectez-vous en ligne pour préparer les données de votre paroisse sur ce poste.");
                 String selected=opened.get("selected-parish").asText(WorkspaceBootstrap.parishId(ready.get(0)));if(!WorkspaceBootstrap.allows(ready,selected))selected=WorkspaceBootstrap.parishId(ready.get(0));

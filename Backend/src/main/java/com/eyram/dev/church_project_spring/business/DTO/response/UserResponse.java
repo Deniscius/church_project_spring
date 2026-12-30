@@ -15,6 +15,7 @@ public record UserResponse(
         String role,
         Boolean isActive,
         Boolean isGlobal,
-        boolean emailVerified
+        boolean emailVerified,
+        java.time.LocalDate stageFin
 ) {
 }

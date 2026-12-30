@@ -9,6 +9,7 @@ import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRep
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.UnpaidApproachingResponse;
 import com.eyram.dev.church_project_spring.business.enums.StatutDemandeEnum;
+import com.eyram.dev.church_project_spring.business.service.caisse.AuteurGuichet;
 
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,9 @@ public interface DemandeService {
     List<DemandeResponse> getSyncChanges(UUID paroissePublicId, java.util.Collection<UUID> publicIds);
 
     DemandeResponse create(DemandeRequest request);
+
+    /** Demande enregistrée sans connexion par {@code auteur}, puis transmise. */
+    DemandeResponse create(DemandeRequest request, AuteurGuichet auteur);
 
     DemandeResponse update(UUID publicId, DemandeRequest request);
 

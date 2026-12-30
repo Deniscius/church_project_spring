@@ -3,7 +3,7 @@ import AppInput from '../../../components/ui/AppInput';
 import EmailInput from '../../../components/ui/EmailInput';
 import CheckLine from '../../../components/ui/CheckLine';
 import ViewTabs from '../../../components/ui/ViewTabs';
-import { GROUP_KINDS, PERSON_KINDS, sameName, usualYear } from '../../../utils/pastoral';
+import { GROUP_KINDS, PERSON_KINDS, sameName, USUAL_DUTIES, USUAL_NAMES, usualYear } from '../../../utils/pastoral';
 import { emailError } from '../../../utils/email';
 import CardDialog from './CardDialog';
 
@@ -61,7 +61,7 @@ export function GroupForm({ data, card, imported, save, onClose }) {
         <>
           <div className="form-field">
             <label htmlFor="group-kind">Type de groupe</label>
-            <select id="group-kind" className="select" value={values.kind} onChange={(event) => change({ kind: event.target.value })}>
+            <select id="group-kind" className="select" value={values.kind} onChange={(event) => change({ kind: event.target.value, ...(!values.name.trim() || Object.values(USUAL_NAMES).includes(values.name) ? { name: USUAL_NAMES[event.target.value] || '' } : {}) })}>
               {Object.entries(GROUP_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
@@ -85,12 +85,12 @@ export function GroupForm({ data, card, imported, save, onClose }) {
 export function MandateForm({ data, card, structureId, today, save, onClose }) {
   const check = (values) => [
     [!values.participantId, 'Choisissez la personne.'],
-    [!values.responsibility.trim(), 'Écrivez sa responsabilité.'],
+    [!values.responsibility.trim(), 'Écrivez sa fonction.'],
     [!values.startsOn, 'Indiquez depuis quand.'],
     [values.endsOn && values.endsOn < values.startsOn, 'La fin doit venir après le début.'],
   ].find(([test]) => test)?.[1];
   return (
-    <CardDialog kind="MANDATE" card={card} start={{ participantId: '', structureId, responsibility: '', startsOn: today, endsOn: null }} title={card ? 'Modifier la responsabilité' : 'Ajouter un responsable'} check={check} save={save} onClose={onClose}>
+    <CardDialog kind="MANDATE" card={card} start={{ participantId: '', structureId, responsibility: 'Membre', startsOn: today, endsOn: null }} title={card ? 'Modifier la fonction' : 'Ajouter un membre'} check={check} save={save} onClose={onClose}>
       {(values, change) => (
         <>
           <div className="form-field">
@@ -101,7 +101,7 @@ export function MandateForm({ data, card, structureId, today, save, onClose }) {
             </select>
             <small>Absente de la liste ? Ajoutez-la d’abord dans « Personnes ».</small>
           </div>
-          <div className="form-field"><label htmlFor="mandate-role">Responsabilité</label><AppInput id="mandate-role" maxLength={150} placeholder="Ex. Président, trésorière" value={values.responsibility} onChange={(event) => change({ responsibility: event.target.value })} /></div>
+          <div className="form-field"><label htmlFor="mandate-role">Fonction</label><AppInput id="mandate-role" maxLength={150} list="mandate-duties" value={values.responsibility} onChange={(event) => change({ responsibility: event.target.value })} /><datalist id="mandate-duties">{USUAL_DUTIES.map((duty) => <option key={duty} value={duty} />)}</datalist></div>
           <div className="field-pair">
             <div className="form-field"><label htmlFor="mandate-start">Depuis le</label><AppInput id="mandate-start" type="date" value={values.startsOn} onChange={(event) => change({ startsOn: event.target.value })} /></div>
             <div className="form-field"><label htmlFor="mandate-end">Jusqu’au <span className="optional">(facultatif)</span></label><AppInput id="mandate-end" type="date" min={values.startsOn} value={values.endsOn || ''} onChange={(event) => change({ endsOn: event.target.value || null })} /></div>

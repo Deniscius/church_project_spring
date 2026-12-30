@@ -1,5 +1,8 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
+import io.jsonwebtoken.JwtException;
+import com.eyram.dev.church_project_spring.business.security.AuthenticationStampService;
+import com.eyram.dev.church_project_spring.business.security.jwt.JwtUtils;
 import com.eyram.dev.church_project_spring.business.security.ClientAddress;
 import com.eyram.dev.church_project_spring.business.security.MultiTenantAuthService;
 import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
@@ -36,6 +39,8 @@ public class MultiTenantAuthController {
     private final PasswordResetService passwordResetService;
     private final AuthCookieService authCookieService;
     private final ClientAddress clientAddress;
+    private final JwtUtils jwtUtils;
+    private final AuthenticationStampService stamps;
 
     @PostMapping("/login-multi-tenant")
     public ResponseEntity<MultiTenantLoginResponse> loginMultiTenant(
@@ -58,9 +63,17 @@ public class MultiTenantAuthController {
         return ResponseEntity.ok(multiTenantAuthService.currentSession(principal));
     }
 
-    /** Invalide le cookie d'accès côté navigateur. */
+    /** Efface le cookie et ferme la session : une copie du cookie ne sert plus à rien. */
     @PostMapping("/logout")
-    public ResponseEntity<Map<String, String>> logout(HttpServletResponse httpResponse) {
+    public ResponseEntity<Map<String, String>> logout(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        authCookieService.readAccessToken(httpRequest).ifPresent(token -> {
+            try {
+                JwtUtils.JwtPrincipal session = jwtUtils.parsePrincipal(token);
+                stamps.close(session.sessionId(), session.expiresAt());
+            } catch (JwtException | IllegalArgumentException alreadyInvalid) {
+                // Session expirée ou illisible : rien à fermer.
+            }
+        });
         authCookieService.clearAccessCookie(httpResponse);
         return ResponseEntity.ok(Map.of("message", "Déconnexion effectuée"));
     }

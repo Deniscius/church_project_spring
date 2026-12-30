@@ -29,6 +29,8 @@ public interface DetailsPaiementMapper {
     @Mapping(target = "paymentUrl", ignore = true)
     @Mapping(target = "encaisseurNom", ignore = true)
     @Mapping(target = "encaisseurUserPublicId", ignore = true)
+    @Mapping(target = "caisseSuivie", ignore = true)
+    @Mapping(target = "caisseClotureId", ignore = true)
     DetailsPaiement dtoToModel(DetailsPaiementRequest request);
 
     @Mapping(target = "typePaiementPublicId", source = "typePaiement.publicId")
@@ -57,5 +59,7 @@ public interface DetailsPaiementMapper {
     @Mapping(target = "paymentUrl", ignore = true)
     @Mapping(target = "encaisseurNom", ignore = true)
     @Mapping(target = "encaisseurUserPublicId", ignore = true)
+    @Mapping(target = "caisseSuivie", ignore = true)
+    @Mapping(target = "caisseClotureId", ignore = true)
     void dtoToModel(DetailsPaiementRequest request, @MappingTarget DetailsPaiement detailsPaiement);
 }

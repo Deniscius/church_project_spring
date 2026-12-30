@@ -53,7 +53,10 @@ public record UserRequest(
         @NotNull(message = "Le rôle est obligatoire")
         UserRole role,
 
-        List<@Valid ParoisseAssignmentRequest> paroisses
+        List<@Valid ParoisseAssignmentRequest> paroisses,
+
+        /** Dernier jour d'accès d'un stagiaire ; vide pour un compte sans limite. */
+        java.time.LocalDate stageFin
 
 ) {
     public interface Create {

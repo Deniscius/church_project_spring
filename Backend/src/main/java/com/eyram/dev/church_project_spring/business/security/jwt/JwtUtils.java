@@ -68,6 +68,10 @@ public class JwtUtils {
      * Les exceptions JWT sont volontairement laissées au filtre d'authentification.
      */
     public JwtPrincipal parsePrincipal(String token) {
+        // Une session est un jeton signé, en trois parties : un jeton chiffré n'est même pas lu.
+        if (token.chars().filter(c -> c == '.').count() != 2) {
+            throw new IllegalArgumentException("Jeton de session invalide");
+        }
         Claims claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .requireIssuer(issuer)
@@ -80,14 +84,18 @@ public class JwtUtils {
         if (!(rawVersion instanceof Number number)) {
             throw new IllegalArgumentException("JWT sans version de sécurité");
         }
-        return new JwtPrincipal(claims.getSubject(), number.longValue());
+        if (claims.getId() == null) {
+            throw new IllegalArgumentException("JWT sans identifiant de session");
+        }
+        return new JwtPrincipal(claims.getSubject(), number.longValue(),
+                UUID.fromString(claims.getId()), claims.getExpiration().toInstant());
     }
 
     public String parseUsername(String token) {
         return parsePrincipal(token).username();
     }
 
-    public record JwtPrincipal(String username, long tokenVersion) {
+    public record JwtPrincipal(String username, long tokenVersion, UUID sessionId, java.time.Instant expiresAt) {
     }
 
 }

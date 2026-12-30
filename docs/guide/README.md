@@ -5,7 +5,7 @@ Chaque partie se lit seule. Les mots en **gras** sont écrits tels quels à l’
 - [Vous voulez demander une messe](#demander)
 - [Vous travaillez dans une paroisse, et vous vous connectez pour la première fois](#connecter)
 - [Vous êtes au secrétariat](#secretariat)
-- [Vous êtes curé](#cure)
+- [Vous êtes curé ou vicaire](#cure)
 - [Vous tenez les comptes de la paroisse](#comptes)
 - [Vous êtes administrateur de la paroisse](#administrer)
 - [Vous utilisez l’application sur l’ordinateur Windows](#windows)
@@ -108,7 +108,7 @@ La page **Aujourd’hui** montre ce qui vous attend, puis les messes du jour. Cl
 2. Écrivez l’intention et le téléphone du fidèle. Le nom est facultatif.
 3. Choisissez le jour, puis l’heure. Le tarif s’affiche tout seul.
 4. Recevez l’argent, cliquez sur **Enregistrer et encaisser**, puis sur **Oui, encaisser**.
-5. Cliquez sur **Imprimer le reçu** et remettez-le au fidèle.
+5. Cliquez sur **Imprimer le reçu** et remettez-le au fidèle. Il porte votre nom.
 
 <img src="images/admin-demande-nouvelle.png" width="760" alt="">
 
@@ -122,6 +122,19 @@ La page **Aujourd’hui** montre ce qui vous attend, puis les messes du jour. Cl
 > **Bon à savoir.** Un paiement en ligne est en cours ? Attendez son résultat avant de prendre des espèces. La fiche vous le dit.
 
 <img src="images/admin-demande-detail.png" width="760" alt="">
+
+### Clôturer votre caisse
+
+Tout l’argent que vous recevez entre dans votre caisse, à votre nom. Clôturez-la avant de remettre l’argent au comptable, par exemple à la fin de la journée.
+
+1. Ouvrez **Comptes et quêtes**, puis **Trésorerie** et **Espèces au secrétariat**.
+2. Cliquez sur **Clôturer ma caisse**.
+3. Comptez l’argent et écrivez le montant trouvé. S’il est différent, dites pourquoi.
+4. Cliquez sur **Clôturer la caisse**, puis remettez l’argent au comptable.
+
+<img src="images/admin-caisse-secretaire.png" width="760" alt="">
+
+> **Bon à savoir.** Vous êtes stagiaire ? Vous travaillez de la même façon. Clôturez votre caisse avant votre dernier jour : ensuite, votre accès s’arrête. Une autre personne du secrétariat pourra encore la clôturer pour vous.
 
 ### Corriger une intention ou changer le jour
 
@@ -154,9 +167,9 @@ La page **Aujourd’hui** montre ce qui vous attend, puis les messes du jour. Cl
 
 <a id="cure"></a>
 
-## Pour le curé
+## Pour le curé et les vicaires
 
-Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes.
+Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes, suivre les groupes.
 
 ### Répondre à une messe spéciale
 
@@ -191,6 +204,19 @@ Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes.
 
 > **Bon à savoir.** On ne peut pas valider un comptage que l’on a fait soi-même. C’est une sécurité pour tout le monde.
 
+### Tenir à jour les conseils et les groupes
+
+Le CPP, le CPAE, les commissions, les chorales, les mouvements et les associations ont chacun leur fiche. Le secrétariat et l’administrateur peuvent aussi les remplir.
+
+1. Ouvrez **Vie de la paroisse**, puis **Vie pastorale**.
+2. Dans **Personnes**, ajoutez les membres, une seule fois chacun.
+3. Dans **Groupes**, cliquez sur **Ajouter un groupe** et choisissez son type.
+4. Ouvrez le groupe et cliquez sur **Ajouter un membre**. Indiquez sa fonction : président, trésorière, membre…
+
+<img src="images/admin-pastorale-groupes.png" width="760" alt="">
+
+> **Bon à savoir.** Être membre d’un groupe ne donne aucun accès à Missanye. Seul l’administrateur crée les comptes.
+
 <a id="comptes"></a>
 
 ## Tenir les comptes
@@ -203,9 +229,18 @@ Pour le comptable de la paroisse.
 2. **Payé en ligne** montre l’argent disponible et les virements demandés.
 3. **Espèces au secrétariat** montre qui a encaissé, quand et combien.
 
-<img src="images/admin-caisse.png" width="760" alt="">
-
 > **Bon à savoir.** Les deux ne s’additionnent pas. Les espèces sont déjà à la paroisse ; l’argent en ligne lui est envoyé par virement.
+
+### Recevoir l’argent du secrétariat
+
+1. Ouvrez **Trésorerie**, puis **Espèces au secrétariat**. Les caisses clôturées sont sous **À recevoir**.
+2. Recomptez l’argent remis. Un écart déjà expliqué est écrit en couleur.
+3. Le compte est bon ? Cliquez sur **J’ai reçu l’argent** et confirmez.
+4. Sinon, cliquez sur **Renvoyer** et dites pourquoi. Le secrétariat recompte.
+
+<img src="images/admin-caisse-comptable.png" width="760" alt="">
+
+> **Bon à savoir.** Votre confirmation est définitive. Elle est gardée avec votre nom, le jour et l’heure.
 
 ### Demander un virement
 
@@ -286,7 +321,26 @@ Faites ces six réglages dans l’ordre. Ensuite, les fidèles peuvent demander 
 4. Ajoutez son adresse e-mail personnelle.
 5. Remettez-lui en privé l’identifiant et le mot de passe. Ils ne s’affichent qu’une fois.
 
-<img src="images/admin-equipe-ajout.png" width="760" alt="">
+<img src="images/admin-equipe-stagiaire-ajout.png" width="760" alt="">
+
+> **Bon à savoir.** Il faut au moins un compte **Secrétaire** pour enregistrer et encaisser, un **Curé** ou un **Vicaire** pour les messes spéciales et un **Comptable** pour recevoir l’argent. L’administrateur ne peut pas le faire à leur place.
+
+### Accueillir un stagiaire au secrétariat
+
+1. Ajoutez la personne avec le rôle **Secrétaire**.
+2. Cochez **Stagiaire** et choisissez le dernier jour du stage.
+3. Son accès s’arrête tout seul après ce jour.
+4. Le stage est prolongé, ou la personne reste ? Ouvrez sa fiche, changez la date ou décochez **Stagiaire**.
+
+> **Bon à savoir.** Donnez à chacun son propre compte. Son nom figure sur les reçus et dans l’historique.
+
+### Annuler un encaissement fait par erreur
+
+1. Ouvrez la demande.
+2. Sous **Autres actions**, cliquez sur **Annuler l’encaissement** et écrivez la raison.
+3. La demande redevient à payer. Reprenez le reçu déjà remis : il n’est plus valable.
+
+> **Bon à savoir.** Ce n’est plus possible une fois la caisse clôturée. Le comptable doit d’abord la renvoyer.
 
 ### Une personne est nommée ailleurs
 
@@ -341,7 +395,7 @@ Pour l’ordinateur du secrétariat, même quand Internet est coupé.
 2. Quand la connexion revient, tout part seul.
 3. Ouvrez **Brouillons et envois** pour voir ce qui attend. Si un envoi est refusé, la raison est écrite et vous pouvez corriger.
 
-> **Bon à savoir.** Sans Internet, on ne peut ni payer en ligne, ni changer les réglages de la paroisse, ni changer son adresse e-mail. Vous pouvez compter une quête dans l’application ; le contrôle et la clôture se font sur le site.
+> **Bon à savoir.** Sans Internet, on ne peut ni payer en ligne, ni changer les réglages de la paroisse, ni changer son adresse e-mail. Vous pouvez compter une quête dans l’application ; le contrôle et la clôture se font sur le site. La caisse se clôture aussi sur le site : attendez que tous les envois soient partis.
 
 <a id="inscrire"></a>
 
@@ -356,9 +410,9 @@ Ayez sous la main le **mandat du curé** et la **pièce d’identité** du respo
 ### Envoyer le dossier
 
 1. En bas de la page d’accueil, touchez **Inscrire ma paroisse**.
-2. Choisissez le doyenné et la paroisse, puis l’abonnement.
-3. Écrivez le nom, le téléphone et l’e-mail du responsable. Un code à 6 chiffres vérifie l’adresse.
-4. Ajoutez les deux documents, relisez et envoyez.
+2. Choisissez le doyenné et la paroisse. L’adresse se remplit toute seule si elle est connue.
+3. Écrivez le prénom, le nom et l’e-mail du responsable, puis le code reçu dans cette boîte.
+4. Ajoutez les deux documents, choisissez l’abonnement et envoyez.
 5. Vous recevez la réponse par e-mail. L’accès s’ouvre dès que l’abonnement est payé.
 
 <img src="images/inscription-paroisse.png" width="220" alt="">
@@ -454,15 +508,20 @@ Les questions les plus fréquentes.
 
 **Un message d’erreur donne une référence.**<br>Notez-la et transmettez-la à l’équipe Missanye. Elle permet de retrouver la cause.
 
-**La mauvaise demande a été encaissée.**<br>Ne corrigez pas seul. Prévenez l’administrateur : une demande payée ne s’efface pas.
+**La mauvaise demande a été encaissée.**<br>Prévenez l’administrateur avant de clôturer votre caisse. Il peut annuler l’encaissement.
+
+**Un stagiaire ne peut plus se connecter.**<br>Son stage est terminé. L’administrateur peut changer la date dans **Équipe**.
 
 ### Qui peut faire quoi dans la paroisse
 
-| Action | Secrétaire | Curé | Comptable | Administrateur |
+| Action | Secrétaire | Curé, vicaire | Comptable | Administrateur |
 | --- | --- | --- | --- | --- |
-| Enregistrer et encaisser une demande | Oui |   |   | Oui |
-| Corriger une intention, changer le jour | Oui |   |   | Oui |
-| Accepter ou refuser une messe spéciale |   | Oui |   | Oui |
+| Enregistrer et encaisser une demande | Oui |   |   |   |
+| Corriger une intention, changer le jour | Oui |   |   |   |
+| Clôturer sa caisse | Oui |   |   |   |
+| Confirmer l’argent reçu du secrétariat |   |   | Oui |   |
+| Annuler un encaissement |   |   |   | Oui |
+| Accepter ou refuser une messe spéciale |   | Oui |   |   |
 | Imprimer les intentions | Oui | Oui | Oui | Oui |
 | Voir la trésorerie | Oui |   | Oui | Oui |
 | Compter une quête | Oui |   |   | Oui |
@@ -476,6 +535,8 @@ Les questions les plus fréquentes.
 
 | Mot | Ce que cela veut dire |
 | --- | --- |
+| CPP | Le conseil pastoral paroissial. |
+| CPAE | Le conseil paroissial pour les affaires économiques. |
 | Intention | Ce pour quoi la messe est demandée. Elle est lue pendant la messe. |
 | Code de suivi | Le numéro qui retrouve une demande. Il commence par MS. |
 | Triduum, neuvaine, trentaine | Une série de 3, 9 ou 30 messes. |

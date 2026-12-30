@@ -71,7 +71,7 @@ public class MultiTenantAuthService {
             MultiTenantLoginResponse.ParoisseAccessDto selectedParoisse =
                     paroissesDtos.isEmpty() ? null : paroissesDtos.get(0);
 
-            attempts.clear(username);
+            attempts.succeeded(username);
             String token = jwtUtils.generateToken(principal);
 
             return MultiTenantLoginResponse.builder()
@@ -129,12 +129,18 @@ public class MultiTenantAuthService {
                 .role(user.getRole().name())
                 .permissions(RolePermissions.authoritiesFor(user.getRole()).stream().sorted().toList())
                 .isGlobal(user.getIsGlobal())
+                .stageFin(user.getStageFin())
                 .build();
     }
 
     private void validateAuthenticatedUser(User user) {
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new AccountDisabledException("Compte désactivé. Contactez un administrateur.");
+        }
+        if (user.isStageTermine()) {
+            throw new AccountDisabledException(
+                    "Votre période de stage est terminée. Adressez-vous à l'administrateur de la paroisse."
+            );
         }
         if (user.getRole() == null) {
             throw new AccountDisabledException(

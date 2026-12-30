@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service;
 
+import com.eyram.dev.church_project_spring.notifications.MailRequestLimits;
+import java.time.Duration;
 import com.eyram.dev.church_project_spring.business.config.DemandePaymentProperties;
 import com.eyram.dev.church_project_spring.business.entities.Demande;
 import com.eyram.dev.church_project_spring.business.entities.DemandeDate;
@@ -32,10 +34,13 @@ public class DemandeNotifier {
     private final AppMailService mail;
     private final SmsService sms;
     private final DemandePaymentProperties properties;
+    private final MailRequestLimits mailLimits;
 
     /** Au guichet, le fidèle repart avec son reçu : rien à confirmer. */
     public void created(Demande demande, boolean mustBeAccepted) {
-        if (atCounter(demande)) return;
+        if (atCounter(demande) || !StringUtils.hasText(demande.getEmailFidele())) return;
+        // L'adresse est écrite librement par le visiteur : au-delà, la demande est gardée sans autre e-mail.
+        if (!mailLimits.allow("demande", demande.getEmailFidele(), Duration.ZERO, 10)) return;
         String next = mustBeAccepted
                 ? "La paroisse doit d'abord accepter cette messe. Vous recevrez sa réponse par e-mail."
                 : "Il reste à payer. Le total, frais compris, s'affiche avant le paiement :\n" + trackingUrl(demande);

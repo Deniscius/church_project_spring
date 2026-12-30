@@ -9,6 +9,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useTenant } from '../../../hooks/useTenant';
 import { userService } from '../../../services/user.service';
 import { servicePeriod } from '../../../utils/affectations';
+import { internshipOver, internshipText, missingRoles } from '../../../utils/internship';
 import { formatRole } from '../../../utils/roleMapper';
 import { personName, titleLabel } from '../../../utils/teamRoles';
 
@@ -27,6 +28,12 @@ export default function UsersPage() {
     enabled: Boolean(activeParish?.id),
   });
 
+  const missing = data ? missingRoles(data) : [];
+  const stateOf = (member) => {
+    if (member.isActive === false) return 'Accès bloqué';
+    return internshipOver(member) ? 'Stage terminé' : '';
+  };
+
   return (
     <div className="stack">
       <PageHeader title="Équipe" subtitle="Les personnes qui travaillent avec Missanye dans la paroisse" actions={<Link className="btn btn-primary" to={ROUTES.TEAM_CREATE}>Ajouter une personne</Link>} />
@@ -34,6 +41,7 @@ export default function UsersPage() {
       {error ? <LoadError onRetry={refetch}>Impossible d’afficher l’équipe.</LoadError> : null}
       {isLoading ? <p className="muted">Chargement…</p> : null}
       {data && !data.length ? <p className="muted" role="status">Personne pour l’instant.</p> : null}
+      {missing.length ? <div className="email-notice" role="status">{missing.map((text) => <p key={text}>{text}</p>)}</div> : null}
       <ul className="rows">
         {(data || []).map((member) => (
           <li key={member.publicId}>
@@ -41,9 +49,10 @@ export default function UsersPage() {
               <span>
                 <strong>{[member.prenom, member.nom].filter(Boolean).join(' ') || member.username}{member.publicId === user?.id ? ' (vous)' : ''}</strong>
                 <small>{member.username}</small>
+                {member.stageFin ? <small>{internshipText(member)}</small> : null}
               </span>
               <span className="row-side row-when">{formatRole(member.role)}</span>
-              <span className={`row-side row-state${member.isActive === false ? ' due' : ''}`}>{member.isActive === false ? 'Accès bloqué' : ''}</span>
+              <span className={`row-side row-state${stateOf(member) ? ' due' : ''}`}>{stateOf(member)}</span>
               <Chevron />
             </Link>
           </li>

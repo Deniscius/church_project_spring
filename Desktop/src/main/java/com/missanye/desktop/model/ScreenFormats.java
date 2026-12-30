@@ -22,7 +22,7 @@ public final class ScreenFormats {
         var dates=new ArrayList<String>();for(var d:demand.path("datesCelebration"))dates.add(date(d.asText("")));if(dates.isEmpty()&&!demand.path("dateDebut").asText("").isBlank())dates.add(date(demand.path("dateDebut").asText("")));
         return "Code de suivi : "+reference(demand)+"\nFidèle : "+faithful(demand)+"\nTéléphone : "+demand.path("telFidele").asText("")+"\nMontant : "+money(demand.path("montant"))+"\nPaiement : "+state(demand.path("statutPaiement").asText(""))+"\nCélébrations : "+String.join(", ",dates)+"\nIntention : "+demand.path("intention").asText("");
     }
-    public static String role(String role){return switch(role){case "SUPER_ADMIN"->"Administrateur plateforme";case "ADMIN"->"Administrateur";case "SECRETAIRE"->"Secrétaire";case "CURE"->"Curé";case "COMPTABLE_LOCAL"->"Comptable paroissial";case "COMPTABLE"->"Comptable";case "LECTEUR"->"Lecteur";default->role.replace('_',' ');};}
+    public static String role(String role){return switch(role){case "SUPER_ADMIN"->"Administrateur plateforme";case "ADMIN"->"Administrateur";case "SECRETAIRE"->"Secrétaire";case "CURE"->"Curé";case "VICAIRE"->"Vicaire";case "COMPTABLE_LOCAL"->"Comptable paroissial";case "COMPTABLE"->"Comptable";case "LECTEUR"->"Lecteur";default->role.replace('_',' ');};}
     public static String date(String date){try{return LocalDate.parse(date.substring(0,10)).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));}catch(Exception e){return "—";}}
     /** 06:30:00 devient 06:30 ; un texte qui n'est pas une heure reste inchangé. */
     public static String time(String time){try{return LocalTime.parse(time).format(DateTimeFormatter.ofPattern("HH:mm"));}catch(Exception e){return time;}}

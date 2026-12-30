@@ -24,6 +24,9 @@ public interface DetailsPaiementService {
      */
     DetailsPaiementResponse encaisserCaisse(UUID demandePublicId);
 
+    /** Espèces reçues sans connexion par {@code auteur}, puis transmises. */
+    DetailsPaiementResponse encaisserCaisse(UUID demandePublicId, com.eyram.dev.church_project_spring.business.service.caisse.AuteurGuichet auteur);
+
     /** Tout l'historique : utilisé par l'application Windows, qui le garde hors connexion. */
     CaisseResumeResponse resumeCaisse(UUID paroissePublicId);
 

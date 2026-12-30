@@ -314,8 +314,8 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .day-date span { display: block; color: var(--muted); font-size: 1rem; text-transform: capitalize; }
 .day-date strong { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
 .day-date small { margin-left: 5px; font-size: 1rem; font-weight: 600; }
-.day-date .day-price { display: block; margin: 4px 0 0; font-size: 0.875rem; white-space: nowrap; }
-.day-list--prices .day-row { grid-template-columns: 112px 1fr; }
+.day-date .day-price { display: block; margin: 4px 0 0; font-size: 0.9375rem; white-space: nowrap; }
+.day-list--prices .day-row { grid-template-columns: 118px 1fr; }
 .day-list--prices .slot { min-height: 52px; min-width: 88px; font-size: 1.125rem; }
 .day-note { margin: 0 0 4px; }
 .day-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -489,7 +489,7 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
   .site-width, .step-width { padding-inline: 18px; }
   .week-picker { margin-inline: -18px; padding-inline: 18px; }
   .day-row { grid-template-columns: 78px 1fr; }
-  .day-list--prices .day-row { grid-template-columns: 104px 1fr; gap: 8px; }
+  .day-list--prices .day-row { grid-template-columns: 110px 1fr; gap: 8px; }
   .day-list--prices .slot { min-width: 76px; padding-inline: 8px; }
   .review-line { grid-template-columns: 1fr auto; }
   .review-line dt { grid-column: 1 / -1; }
@@ -501,12 +501,31 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 }
 
 /* Inscription d’une paroisse */
-.site .onboard-shell { max-width: 768px; }
-.onboard-progress { display: grid; gap: 8px; color: var(--muted); }
-.onboard-shell .page-title { font-size: 1.5rem; font-weight: 700; }
-.onboard-shell .help-tip-trigger { width: 44px; height: 44px; margin: -10px -6px; border: 0; background: none; color: var(--primary); font-size: 1rem; }
-.onboard-shell .onboard-actions { justify-content: space-between; }
-.onboard-shell .plan-card, .onboard-shell .onboard-recap-card { border-radius: 10px; background: var(--bg); }
+.register-progress { display: grid; gap: 8px; margin-bottom: 24px; color: var(--muted); }
+.register h1:focus { outline: none; }
+.register-form { display: grid; gap: 24px; margin-top: 28px; }
+.register-form .link-button { min-height: 44px; justify-self: start; }
+.register-names { display: grid; gap: 24px; }
+.register-code { max-width: 220px; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.2em; }
+.register-documents { display: grid; gap: 20px; }
+.document-label { font-size: 1.0625rem; font-weight: 700; }
+.document-field { position: relative; display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 16px; border: 1.5px solid var(--border-strong, var(--border)); border-radius: 9px; padding: 10px 16px; cursor: pointer; }
+.document-field input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.document-field span { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.document-field strong { flex: none; color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+.document-field.is-filled { background: var(--primary-light); }
+.document-field.is-filled span { color: var(--text); font-weight: 600; }
+.document-field:hover { border-color: var(--primary); }
+.document-field:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.document-field:has([aria-invalid="true"]) { border-color: var(--danger); }
+.register-actions { display: grid; gap: 8px; }
+.register-actions .link-button { justify-self: center; }
+.site .page > .register-next { margin-top: 32px; }
+.plain-steps { display: grid; gap: 14px; margin: 16px 0 28px; padding-left: 1.4em; }
+
+@media (min-width: 640px) {
+  .register-names { grid-template-columns: 1fr 1fr; gap: 16px; }
+}
 
 /* ── Saisie au secrétariat : la personne à gauche, la messe à droite ── */
 .counter > * > * + * { margin-top: 26px; }

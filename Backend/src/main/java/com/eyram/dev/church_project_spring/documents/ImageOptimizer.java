@@ -5,8 +5,11 @@ import org.springframework.http.MediaType;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -26,6 +29,8 @@ final class ImageOptimizer {
     record OptimizedImage(byte[] bytes, String contentType, String extension) {
     }
 
+    private static final long MAX_PIXELS = 50_000_000;
+
     private ImageOptimizer() {
     }
 
@@ -37,7 +42,7 @@ final class ImageOptimizer {
 
         BufferedImage source;
         try {
-            source = ImageIO.read(new ByteArrayInputStream(raw));
+            source = readReduced(raw, maxSidePx);
         } catch (IOException e) {
             throw new BusinessRuleException("Logo illisible — utilisez un JPEG ou PNG valide");
         }
@@ -72,6 +77,32 @@ final class ImageOptimizer {
             return new OptimizedImage(jpeg, MediaType.IMAGE_JPEG_VALUE, ".jpg");
         } catch (IOException e) {
             throw new BusinessRuleException("Impossible d'optimiser le logo");
+        }
+    }
+
+    /**
+     * Un fichier de quelques Ko peut annoncer une image de plusieurs centaines de Mo : les dimensions sont lues
+     * d'abord, puis seule une version réduite est chargée en mémoire.
+     */
+    private static BufferedImage readReduced(byte[] raw, int maxSidePx) throws IOException {
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) return null;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if ((long) width * height > MAX_PIXELS) {
+                    throw new BusinessRuleException("Cette image est trop grande. Choisissez-en une plus petite.");
+                }
+                ImageReadParam param = reader.getDefaultReadParam();
+                int step = maxSidePx <= 0 ? 1 : Math.max(1, Math.max(width, height) / (2 * maxSidePx));
+                param.setSourceSubsampling(step, step, 0, 0);
+                return reader.read(0, param);
+            } finally {
+                reader.dispose();
+            }
         }
     }
 

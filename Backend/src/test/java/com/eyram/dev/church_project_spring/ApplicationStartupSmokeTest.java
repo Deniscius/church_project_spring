@@ -350,7 +350,7 @@ class ApplicationStartupSmokeTest {
         var headers=new HttpHeaders();
         headers.set(
                 HttpHeaders.COOKIE,
-                login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+                sessionCookie(login).split(";", 2)[0]);
         headers.setOrigin("http://localhost:5173");
         headers.set("X-Requested-With", "XMLHttpRequest");
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -578,16 +578,23 @@ class ApplicationStartupSmokeTest {
                 ),
                 String.class
         );
-        String setCookie = login.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        String setCookie = sessionCookie(login);
         assertThat(setCookie).isNotBlank();
 
-        HttpHeaders cashHeaders = new HttpHeaders();
-        cashHeaders.set(HttpHeaders.COOKIE, setCookie.split(";", 2)[0]);
-        cashHeaders.setOrigin("http://localhost:5173");
-        cashHeaders.set("X-Requested-With", "XMLHttpRequest");
-        cashHeaders.setContentType(MediaType.APPLICATION_JSON);
+        HttpHeaders adminHeaders = new HttpHeaders();
+        adminHeaders.set(HttpHeaders.COOKIE, setCookie.split(";", 2)[0]);
+        adminHeaders.setOrigin("http://localhost:5173");
+        adminHeaders.set("X-Requested-With", "XMLHttpRequest");
+        adminHeaders.setContentType(MediaType.APPLICATION_JSON);
         String demandPublicId = created.path("publicId").asText();
-        assertTenantObjectIsolation(parish, demandPublicId,cashHeaders);
+        assertTenantObjectIsolation(parish, demandPublicId,adminHeaders);
+
+        // Même l'administrateur de la plateforme ne traite pas une demande : c'est le travail du secrétariat.
+        assertThat(restTemplate.postForEntity("/demandes", new HttpEntity<>(cashPayload, adminHeaders), String.class)
+                .getStatusCode().is4xxClientError()).isTrue();
+        assertThat(restTemplate.exchange("/details-paiement/caisse/" + demandPublicId, HttpMethod.POST,
+                new HttpEntity<>(adminHeaders), String.class).getStatusCode().value()).isEqualTo(403);
+        HttpHeaders cashHeaders = parishSession("ci-counter-secretary", UserRole.SECRETAIRE, parish);
 
         ResponseEntity<String> counterCreation = restTemplate.postForEntity(
                 "/demandes",
@@ -595,6 +602,8 @@ class ApplicationStartupSmokeTest {
                 String.class
         );
         assertThat(counterCreation.getStatusCode().value()).isEqualTo(201);
+        assertThat(objectMapper.readTree(counterCreation.getBody()).path("enregistreParNom").asText()).isEqualTo("CI Local");
+        assertThat(created.has("enregistreParNom")).isFalse();
 
         assertThat(created.path("natureForfait").asText()).isEqualTo("NORMALE");
         assertThat(created.path("validationRequise").asBoolean()).isFalse();
@@ -766,23 +775,7 @@ class ApplicationStartupSmokeTest {
                         String.class);
         assertThat(replay.getStatusCode().value()).isEqualTo(200);
         assertThat(objectMapper.readTree(replay.getBody())).isEqualTo(desktopDemand);
-        User colleague=new User();
-        colleague.setNom("Collègue");
-        colleague.setPrenom("CI");
-        colleague.setUsername("ci-colleague");
-        colleague.setEmail("ci-colleague@example.test");
-        colleague.setPassword(passwordEncoder.encode(PASSWORD));colleague.setRole(UserRole.SUPER_ADMIN);colleague.setIsGlobal(true);colleague.setIsActive(true);colleague.setStatusDel(false);userRepository.save(colleague);
-        var colleagueLogin =
-                restTemplate.postForEntity(
-                        "/auth/login",
-                        new HttpEntity<>(
-                                Map.of("username", "ci-colleague", "password", PASSWORD),
-                                loginHeaders),
-                        String.class);
-        HttpHeaders colleagueHeaders=new HttpHeaders();colleagueHeaders.putAll(cashHeaders);
-        colleagueHeaders.set(
-                HttpHeaders.COOKIE,
-                colleagueLogin.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+        HttpHeaders colleagueHeaders = parishSession("ci-colleague", UserRole.SECRETAIRE, parish);
         var colleagueReplay =
                 restTemplate.postForEntity(
                         "/desktop/operations",
@@ -896,12 +889,13 @@ class ApplicationStartupSmokeTest {
                             new com.lowagie.text.pdf.parser.PdfTextExtractor(pdf)
                                     .getTextFromPage(1)
                                     .replaceAll("\\s+", ""))
-                    .contains(localReference);
+                    .contains(localReference)
+                    .contains("EnregistréetencaisséparCILocal");
         }
         var localInvoice =
                 restTemplate.getForEntity("/facture/code-suivie/" + localReference, String.class);
         assertThat(localInvoice.getStatusCode().value()).isEqualTo(200);
-        assertSasPayHostedCheckout(payload,headers,cashHeaders,parish);
+        assertSasPayHostedCheckout(payload,headers,adminHeaders,cashHeaders,parish);
     }
 
     @Autowired private com.eyram.dev.church_project_spring.business.config.SasPayProperties sasPayProperties;
@@ -918,6 +912,7 @@ class ApplicationStartupSmokeTest {
             Map<String, Object> original,
             HttpHeaders publicHeaders,
             HttpHeaders adminHeaders,
+            HttpHeaders cashHeaders,
             Paroisse parish)
             throws Exception {
         var posted = new java.util.concurrent.ConcurrentHashMap<String, JsonNode>();
@@ -1105,7 +1100,7 @@ class ApplicationStartupSmokeTest {
                                     .postForEntity(
                                             "/details-paiement/caisse/"
                                                     + demand.path("publicId").asText(),
-                                            new HttpEntity<>(Map.of(), adminHeaders),
+                                            new HttpEntity<>(Map.of(), cashHeaders),
                                             String.class)
                                     .getStatusCode()
                                     .value())
@@ -1246,7 +1241,7 @@ class ApplicationStartupSmokeTest {
                                     .postForEntity(
                                             "/comptabilite/abonnements/checkout/"
                                                     + parish.getPublicId(),
-                                            new HttpEntity<>(Map.of(), adminHeaders),
+                                            new HttpEntity<>(Map.of(), cashHeaders),
                                             String.class)
                                     .getStatusCode()
                                     .value())
@@ -1278,7 +1273,7 @@ class ApplicationStartupSmokeTest {
             financeHeaders.putAll(adminHeaders);
             financeHeaders.set(
                     HttpHeaders.COOKIE,
-                    login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+                    sessionCookie(login).split(";", 2)[0]);
             parish.setEmail("ci-saspay-parish@missanye.com");
             paroisseRepository.save(parish);
             paid.set(false);
@@ -1377,7 +1372,7 @@ class ApplicationStartupSmokeTest {
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         var headers=new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        headers.set(HttpHeaders.COOKIE,sessionCookie(login).split(";",2)[0]);
         var denied=restTemplate.postForEntity("/auth/login",new HttpEntity<>(Map.of("username",USERNAME,"password",PASSWORD),headers),String.class);
         assertThat(denied.getStatusCode().value()).isEqualTo(403);
         var request=java.util.UUID.fromString(denied.getHeaders().getFirst("X-Request-ID"));
@@ -1394,14 +1389,14 @@ class ApplicationStartupSmokeTest {
         var login=restTemplate.postForEntity("/auth/login",Map.of("username",user.getUsername(),"password",PASSWORD),String.class);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         var headers=new HttpHeaders();
-        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        headers.set(HttpHeaders.COOKIE,sessionCookie(login).split(";",2)[0]);
         assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(200);
         jdbc.update("UPDATE users SET is_active=false WHERE id=?",user.getId());
         assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(401);
         jdbc.update("UPDATE users SET is_active=true WHERE id=?",user.getId());
         var fresh=restTemplate.postForEntity("/auth/login",Map.of("username",user.getUsername(),"password",PASSWORD),String.class);
         assertThat(fresh.getStatusCode().value()).isEqualTo(200);
-        headers.set(HttpHeaders.COOKIE,fresh.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        headers.set(HttpHeaders.COOKIE,sessionCookie(fresh).split(";",2)[0]);
         assertThat(restTemplate.exchange("/auth/me",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value()).isEqualTo(200);
     }
 
@@ -1411,7 +1406,7 @@ class ApplicationStartupSmokeTest {
         var login=restTemplate.postForEntity("/auth/login",Map.of("username",USERNAME,"password",PASSWORD),String.class);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         var headers=new HttpHeaders();
-        headers.set(HttpHeaders.COOKIE,login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";",2)[0]);
+        headers.set(HttpHeaders.COOKIE,sessionCookie(login).split(";",2)[0]);
         var first=restTemplate.exchange("/administrative-audit/search?size=2&action="+action,HttpMethod.GET,new HttpEntity<>(headers),String.class);
         assertThat(first.getStatusCode().value()).isEqualTo(200);
         var body=objectMapper.readTree(first.getBody());
@@ -1678,7 +1673,7 @@ class ApplicationStartupSmokeTest {
         var login = restTemplate.postForEntity("/auth/login",
                 new HttpEntity<>(Map.of("username", username, "password", PASSWORD), json), String.class);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
-        json.set(HttpHeaders.COOKIE, login.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+        json.set(HttpHeaders.COOKIE, sessionCookie(login).split(";", 2)[0]);
         json.setOrigin("http://localhost:5173");
         json.set("X-Requested-With", "XMLHttpRequest");
         return json;
@@ -1723,7 +1718,7 @@ class ApplicationStartupSmokeTest {
         assertThat(loginResponse.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(loginResponse.getBody()).doesNotContain("eyJ");
 
-        String setCookie = loginResponse.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        String setCookie = sessionCookie(loginResponse);
         assertThat(setCookie)
                 .isNotBlank()
                 .contains("MS_AT=")
@@ -1744,5 +1739,18 @@ class ApplicationStartupSmokeTest {
         assertThat(meResponse.getBody())
                 .contains(USERNAME)
                 .contains("\"isGlobal\":true");
+
+        // Une copie du cookie gardée après la déconnexion ne sert plus à rien.
+        authenticatedHeaders.set("X-Requested-With", "XMLHttpRequest");
+        assertThat(restTemplate.exchange("/auth/logout", HttpMethod.POST,
+                new HttpEntity<>(authenticatedHeaders), String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(restTemplate.exchange("/auth/me", HttpMethod.GET,
+                new HttpEntity<>(authenticatedHeaders), String.class).getStatusCode().value()).isEqualTo(401);
+    }
+
+    /** La connexion pose aussi le cookie qui reconnaît l'appareil : on ne garde que la session. */
+    private static String sessionCookie(org.springframework.http.ResponseEntity<?> login) {
+        return login.getHeaders().getOrDefault(HttpHeaders.SET_COOKIE, java.util.List.of()).stream()
+                .filter(cookie -> cookie.startsWith("MS_AT=") && !cookie.startsWith("MS_AT=;")).findFirst().orElse(null);
     }
 }

@@ -51,11 +51,19 @@ class NominationIntegrationTest {
         member("ADMIN","ADMIN",to);users.nominate(priest,new NominationRequest(from,UserRole.CURE),platform);reload();
         assertThat(users.getFormerMembers(from,admin)).isEmpty();
     }
+    @Test void aVicarKeepsHisOwnTitleAndCanBecomeParishPriest(){
+        users.nominate(priest,new NominationRequest(to,UserRole.VICAIRE),platform);reload();
+        assertThat(users.getAffectations(priest,platform)).first().extracting(AffectationResponse::roleParoisse).isEqualTo(RoleParoisse.VICAIRE);
+        var promoted=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null,null);
+        users.updateUser(priest,promoted,platform);reload();
+        assertThat(users.getUserByPublicId(priest,platform).role()).isEqualTo("CURE");
+        assertThat(users.getAffectations(priest,platform)).first().extracting(AffectationResponse::roleParoisse).isEqualTo(RoleParoisse.GESTIONNAIRE);
+    }
     @Test void leavingKeepsTheAccountButEndsEverySessionUntilTheNextNomination(){
         users.revokeParoisseAccess(priest,from,admin);reload();
         assertThatThrownBy(()->stamps.currentVersion(priest)).isInstanceOf(CredentialsExpiredException.class);
         assertThat(users.getUserByPublicId(priest,platform).isActive()).isFalse();
-        var update=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null);
+        var update=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null,null);
         assertThatThrownBy(()->users.updateUser(priest,update,platform)).isInstanceOf(BusinessRuleException.class).hasMessageContaining("plus de paroisse");
         users.nominate(priest,new NominationRequest(to,UserRole.CURE),platform);reload();
         assertThat(stamps.currentVersion(priest)).isPositive();

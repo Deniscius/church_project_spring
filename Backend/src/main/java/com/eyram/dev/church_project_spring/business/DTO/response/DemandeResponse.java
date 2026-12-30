@@ -75,6 +75,9 @@ public record DemandeResponse(
         String refFacture,
         LocalDateTime dateDetailsPaiement,
         String idTransaction,
-        String numero
+        String numero,
+        /** Compte du secrétariat qui a enregistré la demande ; absent pour une demande faite en ligne. */
+        String enregistreParNom,
+        String encaisseurNom
 ) {
 }

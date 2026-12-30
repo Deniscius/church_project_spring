@@ -105,6 +105,13 @@ public class Demande extends BaseEntity implements Serializable {
     @JoinColumn(name = "type_paiement_id")
     private TypePaiement typePaiement;
 
+    /** Personne du secrétariat qui a enregistré la demande ; vide quand le fidèle l'a faite lui-même. */
+    @Column(name = "enregistre_par_public_id")
+    private UUID enregistreParPublicId;
+
+    @Column(name = "enregistre_par_nom", length = 255)
+    private String enregistreParNom;
+
     /** Horodatage du soft delete — null tant que la demande est active. */
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;

@@ -7,6 +7,7 @@ import { paymentService } from '../../../services/payment.service';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatJour, majuscule } from '../../../utils/formatDate';
 import { formatHeure } from '../../../utils/formatTime';
+import CashDrawers from './CashDrawers';
 
 /** Espèces reçues au guichet, de la plus récente à la plus ancienne. */
 export default function CashRegister({ parishId }) {
@@ -25,6 +26,8 @@ export default function CashRegister({ parishId }) {
 
   return (
     <>
+      <CashDrawers parishId={parishId} />
+      <h2>Espèces encaissées</h2>
       <div className="sums">
         <div className="sum"><p>Reçu aujourd’hui</p><strong>{formatCurrency(data.totalDuJour)}</strong></div>
         <div className="sum"><p>Reçu ce mois-ci</p><strong>{formatCurrency(data.totalDuMois)}</strong></div>

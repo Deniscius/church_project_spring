@@ -4,6 +4,7 @@
  */
 export const ROLES = {
   CURE: 'CURE',
+  VICAIRE: 'VICAIRE',
   SECRETAIRE: 'SECRETAIRE',
   ADMIN: 'ADMIN',
   COMPTABLE_LOCAL: 'COMPTABLE_LOCAL',
@@ -13,6 +14,7 @@ export const ROLES = {
 
 export const ROLE_LABELS = {
   CURE: 'Curé',
+  VICAIRE: 'Vicaire',
   SECRETAIRE: 'Secrétaire',
   ADMIN: 'Administrateur',
   COMPTABLE_LOCAL: 'Comptable paroissial',
@@ -22,9 +24,10 @@ export const ROLE_LABELS = {
 
 export const ROLE_DESCRIPTIONS = {
   CURE: 'Curé - Consultation et validation des demandes',
+  VICAIRE: 'Vicaire - Mêmes droits que le curé',
   SECRETAIRE: 'Secrétaire - Demandes et encaissements en caisse',
   ADMIN: 'Administrateur - Gestion complète de sa paroisse et de son équipe',
-  COMPTABLE_LOCAL: 'Comptable paroissial - Trésorerie locale et demandes de virement',
+  COMPTABLE_LOCAL: 'Comptable paroissial - Réception des espèces, trésorerie locale et demandes de virement',
   COMPTABLE: 'Comptable plateforme - Abonnements, reversements et catalogue par défaut',
   SUPER_ADMIN: 'Super Administrateur - Administration de la plateforme et assistance aux paroisses',
 };
@@ -90,6 +93,7 @@ export const PERMISSIONS = {
 
 export const ROLE_TAGS = {
   CURE: 'ROLE_CURE',
+  VICAIRE: 'ROLE_VICAIRE',
   SECRETAIRE: 'ROLE_SECRETAIRE',
   ADMIN: 'ROLE_ADMIN',
   COMPTABLE_LOCAL: 'ROLE_COMPTABLE_LOCAL',

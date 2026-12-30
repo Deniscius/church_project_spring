@@ -79,6 +79,14 @@ public class DetailsPaiement extends BaseEntity implements Serializable {
     @Column(name = "encaisseur_user_public_id")
     private UUID encaisseurUserPublicId;
 
+    /** Espèces à remettre par la personne qui les a reçues. */
+    @Column(name = "caisse_suivie", nullable = false)
+    private Boolean caisseSuivie = true;
+
+    /** Caisse clôturée qui compte ce paiement ; écrite seulement par la clôture. */
+    @Column(name = "caisse_cloture_id", insertable = false, updatable = false)
+    private Long caisseClotureId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "statut_paiement", nullable = false)
     private StatutPaiementEnum statutPaiement;

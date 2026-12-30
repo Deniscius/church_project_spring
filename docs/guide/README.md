@@ -134,6 +134,8 @@ Tout l’argent que vous recevez entre dans votre caisse, à votre nom. Clôture
 
 <img src="images/admin-caisse-secretaire.png" width="760" alt="">
 
+Les étapes sont les mêmes sur l’application Windows. Si des paiements enregistrés sans connexion attendent encore, envoyez-les d’abord : l’application vous le rappelle.
+
 > **Bon à savoir.** Vous êtes stagiaire ? Vous travaillez de la même façon. Clôturez votre caisse avant votre dernier jour : ensuite, votre accès s’arrête. Une autre personne du secrétariat pourra encore la clôturer pour vous.
 
 ### Corriger une intention ou changer le jour

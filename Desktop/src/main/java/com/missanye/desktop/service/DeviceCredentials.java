@@ -52,7 +52,8 @@ public final class DeviceCredentials {
             String script="$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::ReadLine()); $r=[Security.Cryptography.ProtectedData]::"+(seal?"Protect":"Unprotect")+"($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Write([Convert]::ToBase64String($r))";
             var process=new ProcessBuilder("powershell.exe","-NoProfile","-NonInteractive","-Command",script).start();
             try{try(var input=process.getOutputStream()){input.write((Base64.getEncoder().encodeToString(value)+"\n").getBytes(StandardCharsets.US_ASCII));}
-                if(!process.waitFor(20,java.util.concurrent.TimeUnit.SECONDS))throw new java.io.IOException("La protection du poste n'a pas répondu.");
+                // Le premier lancement de PowerShell est lent sur un ordinateur ancien ou très occupé.
+                if(!process.waitFor(60,java.util.concurrent.TimeUnit.SECONDS))throw new java.io.IOException("La protection du poste n'a pas répondu.");
                 if(process.exitValue()!=0)throw new java.io.IOException("La protection Windows du poste a échoué.");return Base64.getDecoder().decode(new String(process.getInputStream().readAllBytes(),StandardCharsets.US_ASCII).strip());
             }finally{process.destroy();}
         }

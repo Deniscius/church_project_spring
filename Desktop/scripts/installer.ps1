@@ -1,6 +1,6 @@
 param(
     [string]$IsccPath,
-    [string]$AppVersion = '0.3.2'
+    [string]$AppVersion = '0.3.3'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')

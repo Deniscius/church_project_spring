@@ -47,6 +47,22 @@ class ParishAdministrationTest {
             current.set(session("schedule:read"));assertThrows(IllegalArgumentException.class,()->service.save(module("schedules"),schedule,selected));assertEquals(before,calls.get());api.clear();
         }finally{server.stop(0);}
     }
+    @Test void cashDrawerWaitsForPaymentsStillOnThisComputer()throws Exception{
+        String person="731c7ab4-2fae-4d78-a17b-0ff7653f4574",colleague="731c7ab4-2fae-4d78-a17b-0ff7653f4575";var current=session("payment:manage","treasury:read");((ObjectNode)current.path("user")).put("id",person);
+        var sent=new java.util.concurrent.LinkedBlockingQueue<JsonNode>();var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",e->{byte[] read=e.getRequestBody().readAllBytes();if(e.getRequestMethod().equals("POST"))sent.add(JSON.readTree(read));byte[] bytes=(e.getRequestURI().getPath().equals("/auth/me")?current.toString():"{}").getBytes(StandardCharsets.UTF_8);e.sendResponseHeaders(200,bytes.length);e.getResponseBody().write(bytes);e.close();});server.start();
+        try(var store=LocalStore.unlock(directory.resolve("drawer.sqlite"),"http://localhost:8081/","alice","Local password 1234!".toCharArray(),person)){
+            var service=new ParishAdministration(new ApiClient("http://127.0.0.1:"+server.getAddress().getPort()+"/"),store,PARISH,current);var drawer=JSON.createObjectNode().put("secretaireId",person).put("attendu",7000);
+            var entry=JSON.createObjectNode().put("id","cash-1").put("kind","CASH_PAYMENT").put("state","PENDING").put("createdAt","2026-12-30T08:00:00Z").put("createdBy",colleague).put("parish",PARISH);entry.putObject("payload").put("demandePublicId","demand-1");store.put("entry:cash-1",entry);
+            store.put("session",current);
+            for(String state:new String[]{"PENDING","BLOCKED"}){entry.put("state",state).put("createdBy",person);var shared=(ObjectNode)entry;store.put("entry:cash-1",shared);assertEquals(1,service.unsentCash(drawer),state);assertThrows(IllegalArgumentException.class,()->service.closeDrawer(drawer,7000,""));}
+            assertTrue(sent.isEmpty(),"Rien ne part tant qu’un paiement attend sur ce poste");
+            entry.put("state","REJECTED");store.put("entry:cash-1",entry);assertEquals(0,service.unsentCash(drawer));assertTrue(service.refusedCash(drawer));
+            store.put("demands:"+PARISH,JSON.createArrayNode().add(JSON.createObjectNode().put("publicId","demand-1").put("statutPaiement","PAYE")));assertFalse(service.refusedCash(drawer),"La demande a finalement été payée");
+            entry.put("state","SENT");store.put("entry:cash-1",entry);service.closeDrawer(drawer,6500,"Monnaie");var body=sent.poll();assertEquals(person,body.path("secretaireId").asText());assertEquals(7000,body.path("attendu").asInt());assertEquals(6500,body.path("compte").asInt());assertEquals("Monnaie",body.path("motif").asText());
+            var other=drawer.deepCopy().put("secretaireId",colleague);entry.put("state","PENDING");store.put("entry:cash-1",entry);assertEquals(0,service.unsentCash(other),"L’attente d’une collègue ne bloque pas la caisse d’une autre");
+        }finally{server.stop(0);}
+    }
     @Test void teamEditingCannotResetIdentityOrElevateToPlatformAndPasswordsStayOutOfPayload()throws Exception{
         var service=new ParishAdministration(null,null,PARISH,session("user:manage"));
         var existing=JSON.createObjectNode().put("publicId","another-user").put("nom","Original").put("prenom","Name").put("username","original").put("email","original@example.test");

@@ -262,6 +262,10 @@ public final class LocalStore implements AutoCloseable {
         }
         result.sort(Comparator.comparing(e -> e.path("createdAt").asText()));return result;
     }
+    /** Encaissements en espèces d'une personne ; un ancien enregistrement sans nom compte aussi, par prudence. */
+    public synchronized List<ObjectNode> cashOf(String person,String parish,Set<String> states)throws Exception{
+        return entries().stream().filter(e->"CASH_PAYMENT".equals(e.path("kind").asText())&&states.contains(e.path("state").asText())&&Set.of(person,"").contains(recordedBy(e))&&Set.of(parish,"").contains(entryParish(e))).toList();
+    }
     public synchronized ObjectNode draft(String id,JsonNode payload) throws Exception {
         ObjectNode entry;
         if(id==null) {entry=JSON.createObjectNode();entry.put("id",UUID.randomUUID().toString());entry.put("createdAt",Instant.now().toString());entry.put("kind","CREATE_DEMANDE");entry.put("state","DRAFT");}

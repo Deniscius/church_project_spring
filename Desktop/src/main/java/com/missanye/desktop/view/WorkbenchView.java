@@ -169,6 +169,7 @@ public final class WorkbenchView {
         parish.valueProperty().addListener((o,a,b)->{if(b!=null)label("headerParish").setText(b.label());});
         button("navHome").setOnAction(e->navigate(HOME));button("navDemands").setOnAction(e->navigate(DEMANDS));button("navActivity").setOnAction(e->navigate(ACTIVITY));button("homeRequest").setOnAction(e->navigate(REQUEST));
         GROUPS.keySet().forEach(group->{var title=button(group);title.setGraphic(Ui.chevron(0));title.setGraphicTextGap(8);title.setOnAction(e->toggle(group));});
+        status.visibleProperty().bind(label("formError").visibleProperty().not());
         tabs.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{if(!workspace.isDisabled()){status.setText("");clearError();}showPage();});
         root.heightProperty().addListener((o,a,b)->{root.getStyleClass().remove("compact-height");if(b.doubleValue()<800)root.getStyleClass().add("compact-height");});showPage();
     }

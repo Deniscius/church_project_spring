@@ -60,7 +60,9 @@ public final class ParishAdministration {
             case "archives"->{var archived=JSON.createArrayNode();for(var demand:com.missanye.desktop.service.WorkspaceBootstrap.demands(api,parish,true))if(demand.path("statusDel").asBoolean())archived.add(demand);result=archived;}
             case "invoices"->result=api.get("facture/paroisse/"+parish);
             case "payments"->result=com.missanye.desktop.service.WorkspaceBootstrap.demands(api,parish);
-            case "cash"->result=api.get("details-paiement/caisse/paroisse/"+parish);
+            case "cash"->{var cash=(ObjectNode)api.get("details-paiement/caisse/paroisse/"+parish);
+                // Un serveur plus ancien ne connaît pas encore les caisses : les paiements restent consultables.
+                try{cash.set("caisse",api.get("caisse/paroisse/"+parish));}catch(ApiClient.ApiException old){if(old.status()!=404)throw old;}result=cash;}
             case "account"->result=api.get("comptabilite/comptes/"+parish);
             case "transfers"->result=api.get("comptabilite/reversements/paroisse/"+parish);
             default->throw new IllegalArgumentException("Rubrique inconnue.");
@@ -108,5 +110,17 @@ public final class ParishAdministration {
     private String emailPath(String module)throws Exception{permit(all().stream().filter(x->x.id().equals(module)).findFirst().orElseThrow(),true);return module.equals("parish")?"paroisses/"+parish+"/email":"admin/profile/email";}
     public JsonNode sendEmailCode(String module,String email)throws Exception{return api.post(emailPath(module),JSON.createObjectNode().put("email",email));}
     public JsonNode confirmEmail(String module,String code)throws Exception{return api.post(emailPath(module)+"/confirm",JSON.createObjectNode().put("code",code));}
+    /** Espèces reçues sur ce poste par la personne et pas encore confirmées par le serveur. */
+    public int unsentCash(JsonNode drawer)throws Exception{return store.cashOf(drawer.path("secretaireId").asText(),parish,Set.of("PENDING","BLOCKED")).size();}
+    /** Un paiement refusé dont la demande n'est toujours pas payée : son argent n'est pas dans le total du serveur. */
+    public boolean refusedCash(JsonNode drawer)throws Exception{
+        var paid=new HashSet<String>();for(var row:store.get("demands:"+parish))if("PAYE".equals(row.path("statutPaiement").asText()))paid.add(row.path("publicId").asText());
+        return store.cashOf(drawer.path("secretaireId").asText(),parish,Set.of("REJECTED")).stream().anyMatch(e->!paid.contains(e.path("payload").path("demandePublicId").asText()));
+    }
+    public JsonNode closeDrawer(JsonNode drawer,long counted,String reason)throws Exception{
+        verifyLivePermission("payment:manage");if(unsentCash(drawer)>0)throw new IllegalArgumentException("Un paiement en espèces n’est pas encore envoyé. Envoyez-le avant de clôturer la caisse.");
+        String person=drawer.path("secretaireId").asText();UUID.fromString(person);var body=JSON.createObjectNode().put("secretaireId",person).put("attendu",drawer.path("attendu").asLong()).put("compte",counted);if(!reason.isBlank())body.put("motif",reason);
+        return api.post("caisse/paroisse/"+parish+"/clotures",body);
+    }
     public byte[] sampleReceipt()throws Exception{if(!allowed("parish:read")||api==null)throw new IllegalArgumentException("Connexion et permission de lecture de la paroisse nécessaires.");return api.binary("paroisses/"+parish+"/recu-modele.pdf");}
 }

@@ -50,7 +50,7 @@ jobs:
       - name: Resolve application version
         id: version
         run: |
-          $appVersion = '0.3.2'
+          $appVersion = '0.3.3'
           if ($env:GITHUB_REF -like 'refs/tags/desktop-v*') {
             $appVersion = $env:GITHUB_REF_NAME -replace '^desktop-v', ''
             if ($appVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid desktop release tag' }
@@ -70,6 +70,8 @@ jobs:
           foreach ($file in @('Missanye.exe', 'runtime/bin/server/jvm.dll', 'app/missanye-desktop-0.1.0-SNAPSHOT.jar', 'unins000.exe')) {
             if (-not (Test-Path (Join-Path $installDir $file))) { throw "Installed file missing: $file" }
           }
+          # L'application installée s'ouvre vraiment, à trois agrandissements d'écran courants.
+          ./scripts/essai-windows.ps1 -Application (Join-Path $installDir 'Missanye.exe')
           # An upgrade must keep per-installation parish configuration.
           $binding = Join-Path $installDir 'app/parish.properties'
           'upgrade-fixture=preserved' | Set-Content $binding
@@ -96,6 +98,13 @@ jobs:
           path: |
             Desktop/target/installer/Missanye-Setup.exe
             Desktop/target/installer/Missanye-Setup.exe.sha256
+          if-no-files-found: error
+
+      - name: Publish screens of the installed application
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Missanye-Essai-Windows
+          path: Desktop/target/essai-windows/*.png
           if-no-files-found: error
 
       - name: Publish desktop interface previews

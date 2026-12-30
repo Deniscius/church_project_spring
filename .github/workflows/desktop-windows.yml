@@ -70,14 +70,14 @@ jobs:
           foreach ($file in @('Missanye.exe', 'runtime/bin/server/jvm.dll', 'app/missanye-desktop-0.1.0-SNAPSHOT.jar', 'unins000.exe')) {
             if (-not (Test-Path (Join-Path $installDir $file))) { throw "Installed file missing: $file" }
           }
+          # L'application installée s'ouvre vraiment, à trois agrandissements d'écran courants.
+          ./scripts/essai-windows.ps1 -Application (Join-Path $installDir 'Missanye.exe')
           # An upgrade must keep per-installation parish configuration.
           $binding = Join-Path $installDir 'app/parish.properties'
           'upgrade-fixture=preserved' | Set-Content $binding
           $upgrade = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
           if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed: $($upgrade.ExitCode)" }
           if ((Get-Content $binding -Raw).Trim() -ne 'upgrade-fixture=preserved') { throw 'Upgrade replaced parish configuration.' }
-          # L'application installée s'ouvre vraiment, à trois agrandissements d'écran courants.
-          ./scripts/essai-windows.ps1 -Application (Join-Path $installDir 'Missanye.exe')
           $uninstall = Start-Process -FilePath (Join-Path $installDir 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstallation failed: $($uninstall.ExitCode)" }
           if (Test-Path (Join-Path $installDir 'Missanye.exe')) { throw 'Application was not uninstalled.' }

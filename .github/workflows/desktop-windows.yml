@@ -81,6 +81,17 @@ jobs:
           $uninstall = Start-Process -FilePath (Join-Path $installDir 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstallation failed: $($uninstall.ExitCode)" }
           if (Test-Path (Join-Path $installDir 'Missanye.exe')) { throw 'Application was not uninstalled.' }
+      - name: Montrer les photos
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($photo in Get-ChildItem target/essai-windows/*.png) {
+            $image = [System.Drawing.Image]::FromFile($photo.FullName)
+            $flux = New-Object IO.MemoryStream
+            $image.Save($flux, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $texte = [Convert]::ToBase64String($flux.ToArray())
+            for ($i = 0; $i -lt $texte.Length; $i += 4000) { Write-Output "PHOTO $($photo.BaseName) $($texte.Substring($i, [Math]::Min(4000, $texte.Length - $i)))" }
+          }
       - name: Archive portable Windows application
         run: |
           Compress-Archive -Path target/distribution/Missanye -DestinationPath target/Missanye-Windows.zip

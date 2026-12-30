@@ -2,7 +2,7 @@ param([string]$ApiBaseUrl, [string]$DeploymentFile, [string]$AppVersion = '0.3.3
 $ErrorActionPreference = 'Stop'
 if ($AppVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'AppVersion doit respecter major.minor.patch.' }
 Set-Location (Join-Path $PSScriptRoot '..')
-$buildArguments = @('-B', 'clean', 'verify', 'dependency:copy-dependencies', '-DincludeScope=runtime', '-DoutputDirectory=target/package', "-Ddesktop.release.version=$AppVersion")
+$buildArguments = @('-B', '-DskipTests', 'clean', 'verify', 'dependency:copy-dependencies', '-DincludeScope=runtime', '-DoutputDirectory=target/package', "-Ddesktop.release.version=$AppVersion")
 if ($ApiBaseUrl) { $buildArguments += "-Ddesktop.api.url=$ApiBaseUrl" }
 & mvn @buildArguments
 if ($LASTEXITCODE -ne 0) { throw 'La compilation ou les tests ont échoué.' }

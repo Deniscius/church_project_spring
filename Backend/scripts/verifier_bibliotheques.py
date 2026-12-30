@@ -12,15 +12,8 @@ import urllib.request
 API = "https://api.osv.dev/v1/"
 GRAVES = {"HIGH", "CRITICAL"}
 
-SANS_CORRECTIF = "aucun correctif pour Spring Boot 3.5 ; à retirer avec le passage à Spring Boot 4"
 # Failles examinées une à une : la fonction touchée n'est pas utilisée ici.
 EXAMINEES = {
-    "CVE-2026-59414": f"filtres de chemins fournis par Spring Boot non utilisés ; {SANS_CORRECTIF}",
-    "CVE-2026-59313": f"envois en continu (SSE fonctionnels) non utilisés ; {SANS_CORRECTIF}",
-    "CVE-2026-47890": f"envois en continu de fragments non utilisés ; {SANS_CORRECTIF}",
-    "CVE-2026-47884": f"pages XSLT non utilisées ; {SANS_CORRECTIF}",
-    "CVE-2026-59282": f"formulaires liés à des objets non utilisés, tout passe en JSON ; {SANS_CORRECTIF}",
-    "CVE-2026-47889": f"serveur Jetty non utilisé ; {SANS_CORRECTIF}",
     "CVE-2026-142242": "jetons chiffrés refusés avant lecture ; aucun correctif publié",
 }
 

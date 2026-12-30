@@ -11,6 +11,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # À partir de la 2.1, cet outil PDF demande Java 21 ; le projet est en Java 17.
+      - dependency-name: "com.github.librepdf:openpdf"
+        versions: [">=2.1"]
     groups:
       backend-dependencies:
         patterns:
@@ -28,6 +31,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # À partir de la 2.1, cet outil PDF demande Java 21 ; le projet est en Java 17.
+      - dependency-name: "com.github.librepdf:openpdf"
+        versions: [">=2.1"]
     groups:
       desktop-dependencies:
         patterns:

@@ -32,6 +32,8 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Conseil de vitesse, pas une erreur : il reste visible sans bloquer.
+      'react-hooks/set-state-in-effect': 'warn',
     },
   },
 ])

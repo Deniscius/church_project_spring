@@ -34,7 +34,6 @@ public interface FactureMapper {
     @Mapping(target = "typePaiementLibelle", source = "demande.typePaiement.libelle")
     @Mapping(target = "modePaiement", source = "demande.typePaiement.mode")
     @Mapping(target = "reglement", ignore = true)
-    @Mapping(target = "withReglement", ignore = true)
     FactureResponse modelToDto(Facture facture);
 
     @Mapping(target = "id", ignore = true)

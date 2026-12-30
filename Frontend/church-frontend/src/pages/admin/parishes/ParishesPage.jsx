@@ -22,11 +22,6 @@ export function ParishesPage() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Charger la liste des paroisses
-  useEffect(() => {
-    fetchParishes();
-  }, []);
-
   const fetchParishes = async () => {
     try {
       setLoading(true);
@@ -40,6 +35,11 @@ export function ParishesPage() {
       setLoading(false);
     }
   };
+
+  // Charger la liste des paroisses
+  useEffect(() => {
+    fetchParishes();
+  }, []);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;

@@ -7,6 +7,10 @@ updates:
       day: monday
       time: "06:00"
       timezone: Africa/Lome
+    # Un grand changement de version se fait à part, avec le code adapté.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       backend-dependencies:
         patterns:
@@ -20,6 +24,10 @@ updates:
       day: monday
       time: "06:05"
       timezone: Africa/Lome
+    # Un grand changement de version se fait à part, avec le code adapté.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       desktop-dependencies:
         patterns:
@@ -33,6 +41,10 @@ updates:
       day: monday
       time: "06:15"
       timezone: Africa/Lome
+    # Un grand changement de version se fait à part, avec le code adapté.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       frontend-dependencies:
         patterns:
@@ -59,6 +71,10 @@ updates:
       day: monday
       time: "06:45"
       timezone: Africa/Lome
+    # Un grand changement de version se fait à part, avec le code adapté.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       backend-container:
         patterns:

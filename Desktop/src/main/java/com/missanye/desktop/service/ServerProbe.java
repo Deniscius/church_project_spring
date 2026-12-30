@@ -14,8 +14,8 @@ public final class ServerProbe {
         var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build();
         var request=HttpRequest.newBuilder(URI.create(base).resolve("actuator/health")).timeout(Duration.ofMinutes(2)).header("Accept","application/json").GET().build();
         var response=client.send(request,HttpResponse.BodyHandlers.ofString());
-        if(response.statusCode()!=200)throw new IllegalArgumentException("Le service ne répond pas correctement au contrôle de santé (HTTP "+response.statusCode()+"). Vérifiez l'adresse du backend.");
+        if(response.statusCode()!=200)throw new IllegalArgumentException("Ce serveur ne répond pas comme prévu (code "+response.statusCode()+"). Vérifiez son adresse.");
         var result=new ObjectMapper().readTree(response.body());
-        if(result==null||!"UP".equals(result.path("status").asText()))throw new IllegalArgumentException("Le serveur est accessible, mais son état de santé ne permet pas la connexion. Vérifiez le backend et sa base de données.");
+        if(result==null||!"UP".equals(result.path("status").asText()))throw new IllegalArgumentException("Le serveur est accessible, mais il n'est pas prêt. Réessayez dans quelques minutes ou prévenez l'équipe Missanye.");
     }
 }

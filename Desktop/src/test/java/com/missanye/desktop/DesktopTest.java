@@ -56,7 +56,7 @@ class DesktopTest {
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.createContext("/auth/login-multi-tenant",e->{byte[] body="{}".getBytes();e.sendResponseHeaders(200,body.length);e.getResponseBody().write(body);e.close();});
         server.createContext("/auth/me",e->{e.sendResponseHeaders(401,-1);e.close();});server.start();
-        try{var client=new ApiClient("http://127.0.0.1:"+server.getAddress().getPort());var failure=assertThrows(IllegalArgumentException.class,()->client.login("admin","test password"));assertTrue(failure.getMessage().contains("identifiants ont été acceptés"));assertTrue(failure.getMessage().contains("cookies"));}
+        try{var client=new ApiClient("http://127.0.0.1:"+server.getAddress().getPort());var failure=assertThrows(IllegalArgumentException.class,()->client.login("admin","test password"));assertTrue(failure.getMessage().contains("identifiants ont été acceptés"));assertTrue(failure.getMessage().contains("votre session"));}
         finally{server.stop(0);}
     }
 

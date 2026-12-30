@@ -44,7 +44,7 @@ public final class ApiClient {
         try {
             request("auth/login-multi-tenant", json.writeValueAsString(Map.of("username", username, "password", password)),timeout);
             try{return request("auth/me", null,timeout);}catch(ApiException rejected){
-                if(rejected.status()==401||rejected.status()==403)throw new IllegalArgumentException("Vos identifiants ont été acceptés, mais le serveur n'a pas confirmé la session du desktop. Vérifiez la configuration des cookies du backend et l'adresse du serveur.");
+                if(rejected.status()==401||rejected.status()==403)throw new IllegalArgumentException("Vos identifiants ont été acceptés, mais le serveur n'a pas ouvert votre session. Vérifiez son adresse ou prévenez l'équipe Missanye.");
                 throw rejected;
             }
         } catch (ApiException refused) {

@@ -68,6 +68,10 @@ public class JwtUtils {
      * Les exceptions JWT sont volontairement laissées au filtre d'authentification.
      */
     public JwtPrincipal parsePrincipal(String token) {
+        // Une session est un jeton signé, en trois parties : un jeton chiffré n'est même pas lu.
+        if (token.chars().filter(c -> c == '.').count() != 2) {
+            throw new IllegalArgumentException("Jeton de session invalide");
+        }
         Claims claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .requireIssuer(issuer)

@@ -45,6 +45,15 @@ class JwtUtilsTest {
         assertThrows(JwtException.class, () -> verifier.parseUsername(token));
     }
 
+    @Test
+    void encryptedTokenIsRefusedWithoutBeingRead() {
+        JwtUtils verifier = jwtUtils("missanye-api", "missanye-web");
+
+        var refusal = assertThrows(IllegalArgumentException.class, () -> verifier.parseUsername("a.b.c.d.e"));
+
+        assertEquals("Jeton de session invalide", refusal.getMessage());
+    }
+
     private static JwtUtils jwtUtils(String issuer, String audience) {
         return new JwtUtils(new JwtProperties(
                 SECRET,

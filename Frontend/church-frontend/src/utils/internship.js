@@ -17,10 +17,10 @@ export const internshipText = (person) => (person?.stageFin
 export const isWorking = (person) => person.isActive !== false && !internshipOver(person);
 
 const NEEDED = [
-  [ROLES.SECRETAIRE, 'Sans secrétaire, personne ne peut enregistrer une demande au guichet ni encaisser des espèces.'],
-  [ROLES.CURE, 'Sans curé, personne ne peut accepter les messes spéciales.'],
-  [ROLES.COMPTABLE_LOCAL, 'Sans comptable, personne ne peut confirmer l’argent remis par le secrétariat ni demander un virement.'],
+  [[ROLES.SECRETAIRE], 'Sans secrétaire, personne ne peut enregistrer une demande au guichet ni encaisser des espèces.'],
+  [[ROLES.CURE, ROLES.VICAIRE], 'Sans curé ni vicaire, personne ne peut accepter les messes spéciales.'],
+  [[ROLES.COMPTABLE_LOCAL], 'Sans comptable, personne ne peut confirmer l’argent remis par le secrétariat ni demander un virement.'],
 ];
 
 /** Ce qui est bloqué tant qu’un rôle n’a aucun compte en service. */
-export const missingRoles = (members) => NEEDED.filter(([role]) => !members.some((member) => member.role === role && isWorking(member))).map(([, text]) => text);
+export const missingRoles = (members) => NEEDED.filter(([roles]) => !members.some((member) => roles.includes(member.role) && isWorking(member))).map(([, text]) => text);

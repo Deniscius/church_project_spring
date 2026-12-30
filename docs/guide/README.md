@@ -5,7 +5,7 @@ Chaque partie se lit seule. Les mots en **gras** sont écrits tels quels à l’
 - [Vous voulez demander une messe](#demander)
 - [Vous travaillez dans une paroisse, et vous vous connectez pour la première fois](#connecter)
 - [Vous êtes au secrétariat](#secretariat)
-- [Vous êtes curé](#cure)
+- [Vous êtes curé ou vicaire](#cure)
 - [Vous tenez les comptes de la paroisse](#comptes)
 - [Vous êtes administrateur de la paroisse](#administrer)
 - [Vous utilisez l’application sur l’ordinateur Windows](#windows)
@@ -167,9 +167,9 @@ Tout l’argent que vous recevez entre dans votre caisse, à votre nom. Clôture
 
 <a id="cure"></a>
 
-## Pour le curé
+## Pour le curé et les vicaires
 
-Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes.
+Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes, suivre les groupes.
 
 ### Répondre à une messe spéciale
 
@@ -203,6 +203,19 @@ Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes.
 <img src="images/admin-quete.png" width="760" alt="">
 
 > **Bon à savoir.** On ne peut pas valider un comptage que l’on a fait soi-même. C’est une sécurité pour tout le monde.
+
+### Tenir à jour les conseils et les groupes
+
+Le CPP, le CPAE, les commissions, les chorales, les mouvements et les associations ont chacun leur fiche. Le secrétariat et l’administrateur peuvent aussi les remplir.
+
+1. Ouvrez **Vie de la paroisse**, puis **Vie pastorale**.
+2. Dans **Personnes**, ajoutez les membres, une seule fois chacun.
+3. Dans **Groupes**, cliquez sur **Ajouter un groupe** et choisissez son type.
+4. Ouvrez le groupe et cliquez sur **Ajouter un membre**. Indiquez sa fonction : président, trésorière, membre…
+
+<img src="images/admin-pastorale-groupes.png" width="760" alt="">
+
+> **Bon à savoir.** Être membre d’un groupe ne donne aucun accès à Missanye. Seul l’administrateur crée les comptes.
 
 <a id="comptes"></a>
 
@@ -310,7 +323,7 @@ Faites ces six réglages dans l’ordre. Ensuite, les fidèles peuvent demander 
 
 <img src="images/admin-equipe-stagiaire-ajout.png" width="760" alt="">
 
-> **Bon à savoir.** Il faut au moins un compte **Secrétaire** pour enregistrer et encaisser, un **Curé** pour les messes spéciales et un **Comptable** pour recevoir l’argent. L’administrateur ne peut pas le faire à leur place.
+> **Bon à savoir.** Il faut au moins un compte **Secrétaire** pour enregistrer et encaisser, un **Curé** ou un **Vicaire** pour les messes spéciales et un **Comptable** pour recevoir l’argent. L’administrateur ne peut pas le faire à leur place.
 
 ### Accueillir un stagiaire au secrétariat
 
@@ -397,9 +410,9 @@ Ayez sous la main le **mandat du curé** et la **pièce d’identité** du respo
 ### Envoyer le dossier
 
 1. En bas de la page d’accueil, touchez **Inscrire ma paroisse**.
-2. Choisissez le doyenné et la paroisse, puis l’abonnement.
-3. Écrivez le nom, le téléphone et l’e-mail du responsable. Un code à 6 chiffres vérifie l’adresse.
-4. Ajoutez les deux documents, relisez et envoyez.
+2. Choisissez le doyenné et la paroisse. L’adresse se remplit toute seule si elle est connue.
+3. Écrivez le prénom, le nom et l’e-mail du responsable, puis le code reçu dans cette boîte.
+4. Ajoutez les deux documents, choisissez l’abonnement et envoyez.
 5. Vous recevez la réponse par e-mail. L’accès s’ouvre dès que l’abonnement est payé.
 
 <img src="images/inscription-paroisse.png" width="220" alt="">
@@ -501,7 +514,7 @@ Les questions les plus fréquentes.
 
 ### Qui peut faire quoi dans la paroisse
 
-| Action | Secrétaire | Curé | Comptable | Administrateur |
+| Action | Secrétaire | Curé, vicaire | Comptable | Administrateur |
 | --- | --- | --- | --- | --- |
 | Enregistrer et encaisser une demande | Oui |   |   |   |
 | Corriger une intention, changer le jour | Oui |   |   |   |
@@ -522,6 +535,8 @@ Les questions les plus fréquentes.
 
 | Mot | Ce que cela veut dire |
 | --- | --- |
+| CPP | Le conseil pastoral paroissial. |
+| CPAE | Le conseil paroissial pour les affaires économiques. |
 | Intention | Ce pour quoi la messe est demandée. Elle est lue pendant la messe. |
 | Code de suivi | Le numéro qui retrouve une demande. Il commence par MS. |
 | Triduum, neuvaine, trentaine | Une série de 3, 9 ou 30 messes. |

@@ -4,6 +4,7 @@ import { ROLES } from '../constants/roles';
 export const PARISH_JOBS = [
   { value: ROLES.SECRETAIRE, title: 'SECRETAIRE', label: 'Secrétaire', hint: 'Enregistre les demandes, encaisse et compte les quêtes. Ce rôle est le seul à pouvoir encaisser.' },
   { value: ROLES.CURE, title: 'GESTIONNAIRE', label: 'Curé', hint: 'Accepte ou refuse les messes spéciales, contrôle les quêtes.' },
+  { value: ROLES.VICAIRE, title: 'VICAIRE', label: 'Vicaire', hint: 'Collaborateur du curé. Il a les mêmes droits que lui.' },
   { value: ROLES.COMPTABLE_LOCAL, title: 'CONSULTATION', label: 'Comptable', hint: 'Reçoit l’argent du secrétariat, demande les virements, contrôle et clôture les quêtes.' },
   { value: ROLES.ADMIN, title: 'ADMIN', label: 'Administrateur', hint: 'Règle l’équipe, les tarifs et le compte bancaire. Consulte les demandes sans les traiter.' },
 ];

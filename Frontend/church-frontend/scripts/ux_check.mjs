@@ -68,6 +68,7 @@ const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Miss
 const members = [
   { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
   { publicId: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', isActive: true, email: 'akouvi@paroisse.test' },
+  { publicId: 'u7', username: 'jean.koffi', prenom: 'Jean', nom: 'Koffi', role: 'VICAIRE', isActive: true },
   { publicId: 'u5', username: 'esi.amegan', prenom: 'Esi', nom: 'Amegan', role: 'SECRETAIRE', isActive: true, stageFin: '2031-03-31' },
   { publicId: 'u6', username: 'kodjo.adjei', prenom: 'Kodjo', nom: 'Adjei', role: 'SECRETAIRE', isActive: true, stageFin: '2026-08-31' },
 ];
@@ -84,8 +85,8 @@ const card = (id, values) => ({ id, version: 1, values });
 const pastoral = {
   years: [card('y1', { name: '2029-2030', startsOn: '2020-09-01', endsOn: '2040-08-31', zone: 'Africa/Lome' })],
   people: [card('i1', { name: 'Père Jean Amouzou', kind: 'PRIEST', phone: '90 11 22 33' }), card('i2', { name: 'Afi Lawson', kind: 'PERSON' })],
-  structures: [card('s1', { name: 'Conseil pastoral', kind: 'CPP', active: true }), card('s2', { name: 'Commission liturgie', kind: 'COMMISSION', active: true })],
-  mandates: [card('m1', { participantId: 'i2', structureId: 's1', responsibility: 'Présidente', startsOn: '2024-01-01', endsOn: null })],
+  structures: [card('s1', { name: 'Conseil pastoral paroissial', kind: 'CPP', active: true }), card('s3', { name: 'Conseil paroissial pour les affaires économiques', kind: 'CPAE', active: true }), card('s2', { name: 'Commission liturgie', kind: 'COMMISSION', active: true }), card('s4', { name: 'Commission mass média', kind: 'COMMISSION', active: true }), card('s5', { name: 'Chorale Sainte-Cécile', kind: 'CHOIR', active: true }), card('s6', { name: 'Légion de Marie', kind: 'MOVEMENT', active: true }), card('s7', { name: 'Femmes catholiques', kind: 'ASSOCIATION', active: true })],
+  mandates: [card('m1', { participantId: 'i2', structureId: 's1', responsibility: 'Présidente', startsOn: '2024-01-01', endsOn: null }), card('m2', { participantId: 'i1', structureId: 's1', responsibility: 'Membre', startsOn: '2024-01-01', endsOn: null }), card('m3', { participantId: 'i2', structureId: 's4', responsibility: 'Secrétaire', startsOn: '2024-01-01', endsOn: null })],
   activities: [card('a1', { title: 'Réunion du conseil pastoral', yearId: 'y1', structureId: 's1', startsOn: '2030-01-05', time: '18:00:00', durationMinutes: 60, frequency: 'ONCE', place: 'Salle paroissiale', state: 'DRAFT' }), card('a2', { title: 'Pèlerinage', yearId: 'y1', startsOn: null, durationMinutes: 480, frequency: 'ONCE', place: 'Togoville', state: 'DRAFT' })],
   occurrences: [{ activityId: 'a1', title: 'Réunion du conseil pastoral', date: '2030-01-05', startsAt: '2030-01-05T18:00:00', endsAt: '2030-01-05T19:00:00', place: 'Salle paroissiale', state: 'DRAFT', timing: 'Heure fixe' }],
   choirs: [], celebrations: [], contactsVisible: true,
@@ -141,6 +142,11 @@ function mock(path, authed, platform, persona) {
   if (own !== undefined) return own;
   if (path.includes('/auth/me')) return authed ? { user: persona || user, paroisses: [parish], selectedParoisse: parish } : null;
   if (path.includes('/plans-saas/public')) return formules;
+  if (path.includes('/paroisses/annuaire/')) return [{ publicId: 'n1', nom: 'Paroisse Saint-Michel', adresse: 'Adidogomé, Lomé' }];
+  if (path.includes('/otp/envoyer')) return {};
+  if (path.includes('/otp/verifier')) return { otpProof: 'preuve', adminUsername: 'kossi.mensah', email: 'kossi@paroisse.test' };
+  if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1 }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
+  if (path.endsWith('/inscriptions-paroisse')) return { nomParoisse: 'Paroisse Saint-Michel' };
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
   if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
@@ -195,7 +201,7 @@ function mock(path, authed, platform, persona) {
   const price = (mode, fee) => ({ mode, montantFacture: 2000, montantFraisPlateforme: 150, montantFraisAgregeateur: fee || 0, montantFrais: 150 + (fee || 0), montantCharge: 2150 + (fee || 0), providerFeesPending: !fee });
   if (path.includes('/paiements/quote')) return price('TMONEY', 54);
   if (path.includes('/paiements/frais')) return [price('TMONEY', 54), price('FLOOZ', 43), price('CARTE')];
-  if (path.includes('/demandes/payee')) return { ...demande, publicId: 'payee', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', modePaiement: 'ESPECES', typePaiementLibelle: 'Espèces', dateDetailsPaiement: '2029-12-21T09:00:00', enregistreParNom: 'Esi Amegan', encaisseurNom: 'Akouvi Lawson' };
+  if (path.includes('/demandes/payee')) return { ...demande, publicId: 'payee', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', modePaiement: 'ESPECES', typePaiementLibelle: 'Espèces', dateDetailsPaiement: '2029-12-21T09:00:00', enregistreParNom: 'Akouvi Lawson', encaisseurNom: 'Akouvi Lawson' };
   if (/\/demandes\/(code|d1)/.test(path)) return demande;
   if (/\/demandes\/paroisse\/[^/]+\/liste/.test(path)) return { content: [demande, { ...demande, publicId: 'd2', statutDemande: 'VALIDEE' }, { ...demande, publicId: 'd3', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', dateDetailsPaiement: '2029-12-21T09:00:00' }], totalElements: 43, totalPages: 3, page: 0, size: 20 };
   if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
@@ -207,6 +213,28 @@ const today = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
 const filled = { intention: 'Action de grâce pour la famille', telCountryIso: 'TG', telNational: '90123456', telFidele: '+22890123456' };
 const chosen = { ...filled, paroissePublicId: 'p1', paroisseNom: parish.nom, typeDemandePublicId: 't1', typeDemandeLibelle: type.libelle, forfaitTarifPublicId: 'f1', forfaitLabel: 'Messe normale', forfaitNature: 'NORMALE', forfaitNombreCelebration: 1, forfaitNombreJour: 1, forfaitMontant: 2000, dateDebut: today, horairePublicId: `h${new Date(`${today}T12:00`).getDay()}1`, horaireLibelle: 'Messe du soir', horaireHeureCelebration: '18:30', forfaitJoursCelebrationAutorises: DAYS, typeDemandeJoursCelebrationAutorises: DAYS, typeDemandeDelaiMinimumHeures: 24, typePaiementPublicId: 'tm', typePaiementMode: 'TMONEY' };
 const next = (label) => (page) => page.getByRole('button', { name: label, exact: true }).click();
+const register = (stop) => async (page) => {
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  const choose = async (field, option) => { await page.locator(field).click(); await page.getByRole('option', { name: option }).click(); };
+  await choose('#reg-doyenne', 'Lomé Ouest');
+  await choose('#reg-paroisse', 'Paroisse Saint-Michel');
+  if (stop === 1) return;
+  await press('Continuer');
+  if (stop === 'erreurs') return press('Recevoir mon code');
+  await page.locator('#reg-adminPrenom').fill('Kossi');
+  await page.locator('#reg-adminNom').fill('Mensah');
+  await page.locator('#reg-admin-email').fill('kossi@paroisse.test');
+  await press('Recevoir mon code');
+  await page.locator('#reg-code').fill('482913');
+  if (stop === 2) return;
+  await press('Vérifier le code');
+  const file = { name: 'mandat-du-cure.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
+  await page.locator('#reg-mandat').setInputFiles(file);
+  if (stop === 3) return;
+  await page.locator('#reg-cni').setInputFiles({ ...file, name: 'carte-identite.pdf' });
+  await press('Envoyer le dossier');
+  await page.getByRole('heading', { name: 'Votre dossier est envoyé' }).waitFor();
+};
 const SCREENS = [
   ['accueil', '/'],
   ['demande-1-intention', '/demande'],
@@ -225,6 +253,11 @@ const SCREENS = [
   ['offres', '/offres'],
   ['demande-2-email', '/demande?etape=2', false, chosen, async (page) => { const field = page.locator('input[type=email]').first(); await field.fill('afi.mensah@gmial.com'); await field.press('Tab'); }],
   ['inscription-paroisse', '/inscription-paroisse'],
+  ['inscription-paroisse-choisie', '/inscription-paroisse', false, null, register(1)],
+  ['inscription-paroisse-erreurs', '/inscription-paroisse', false, null, register('erreurs')],
+  ['inscription-paroisse-code', '/inscription-paroisse', false, null, register(2)],
+  ['inscription-paroisse-documents', '/inscription-paroisse', false, null, register(3)],
+  ['inscription-paroisse-envoyee', '/inscription-paroisse', false, null, register(4)],
   ['telechargement', '/telechargement'],
   ['plan-du-site', '/plan-du-site'],
   ['connexion', '/admin/login'],
@@ -275,6 +308,8 @@ const SCREENS = [
   ['admin-pastorale-ajout', '/admin/pastorale', true, null, next('Ajouter une activité')],
   ['admin-pastorale-personnes', '/admin/pastorale', true, null, next('Personnes')],
   ['admin-pastorale-groupes', '/admin/pastorale', true, null, next('Groupes')],
+  ['admin-pastorale-groupe', '/admin/pastorale', true, null, async (page) => { await next('Groupes')(page); await page.getByRole('button', { name: /^Conseil pastoral paroissial/ }).click(); }],
+  ['admin-pastorale-membre-ajout', '/admin/pastorale', true, null, async (page) => { await next('Groupes')(page); await page.getByRole('button', { name: /^Conseil pastoral paroissial/ }).click(); await page.getByRole('button', { name: 'Ajouter un membre' }).click(); }],
   ['plateforme-accueil', '/admin/plateforme', true],
   ['plateforme-paroisses', '/admin/paroisses', true],
   ['plateforme-paroisse', '/admin/paroisses/p1', true],
@@ -439,6 +474,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     }
   }, { code: CODE, draft, authed, user: platform ? platformUser : (personaOf(name) || user), parishes: platform ? [] : [parish] });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     const api = url.pathname.startsWith('/api/') || url.origin !== new URL(BASE).origin;
@@ -462,7 +498,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
   } catch (e) {
     row.error = String(e.message).split('\n')[0];
   }
-  await ctx.close();
+  await ctx.close().catch(() => {});
   results.push(row);
 }
 const jobs = SCREENS.flatMap((s) => VIEWS.map((v) => () => run(s, v)));

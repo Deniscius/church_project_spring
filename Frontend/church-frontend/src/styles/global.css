@@ -26,7 +26,7 @@
   --surface-alt: #f3f6fb;
   --tint: #f1f4f8;
   --text: #22304a;
-  --muted: #596579;
+  --muted: #465267;
   --primary: #34527d;
   --primary-hover: #28436a;
   --primary-light: #edf1f6;
@@ -325,113 +325,6 @@ body.sidebar-open {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text);
-}
-
-.field-label-with-help {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-/* ── Bulles d’aide ── */
-.help-tip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-}
-
-.help-tip-trigger {
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: help;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background var(--transition), border-color var(--transition), color var(--transition);
-}
-
-.help-tip-trigger:hover,
-.help-tip.is-open .help-tip-trigger {
-  background: var(--primary-light);
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.help-tip-bubble {
-  position: absolute;
-  z-index: 40;
-  width: min(280px, 72vw);
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.4;
-  box-shadow: 0 10px 28px rgba(21, 32, 51, 0.14);
-  text-align: left;
-}
-
-.help-tip--top .help-tip-bubble {
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.help-tip--bottom .help-tip-bubble {
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.help-tip--right .help-tip-bubble {
-  left: calc(100% + 8px);
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.step-help-banner {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: linear-gradient(135deg, var(--primary-light), var(--surface));
-}
-
-.step-help-banner-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.step-help-banner p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
-@media (max-width: 640px) {
-  .help-tip--top .help-tip-bubble,
-  .help-tip--bottom .help-tip-bubble {
-    left: 0;
-    transform: none;
-  }
 }
 
 .form-field.full {
@@ -986,188 +879,6 @@ a.btn-ghost:focus {
   }
 }
 
-/* ── SaaS onboarding (inscription paroisse) ── */
-
-.onboard-panel .page-header {
-  margin-bottom: 4px;
-}
-
-.onboard-panel .page-title {
-  font-size: 1.35rem;
-}
-
-.onboard-inline-hint {
-  grid-column: 1 / -1;
-  margin: -4px 0 0;
-}
-
-.onboard-block {
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 92%, #f4f7fb);
-}
-
-.onboard-block-title {
-  margin: 0 0 12px;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.plan-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.plan-card {
-  position: relative;
-  text-align: left;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  padding: 16px 16px 14px;
-  cursor: pointer;
-  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
-}
-
-.plan-card:hover {
-  border-color: #9fb6d9;
-  box-shadow: var(--shadow-sm);
-}
-
-.plan-card.selected {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(30, 77, 140, 0.12);
-  transform: translateY(-1px);
-}
-
-.plan-card.featured {
-  background: linear-gradient(180deg, #f7faff 0%, #fff 55%);
-}
-
-.plan-badge {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--primary);
-  background: var(--primary-light);
-  padding: 3px 8px;
-  border-radius: 999px;
-}
-
-.plan-name {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 1.02rem;
-}
-
-.plan-price {
-  font-size: 1.35rem;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-.plan-price span {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--muted);
-  margin-left: 4px;
-}
-
-.plan-hint {
-  margin: 8px 0 0;
-  font-size: 0.88rem;
-  line-height: 1.4;
-}
-
-.onboard-file {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 14px 16px;
-  border: 1.5px dashed var(--border);
-  border-radius: var(--radius-lg);
-  background: #fbfcfe;
-  cursor: pointer;
-  transition: border-color var(--transition), background var(--transition);
-}
-
-.onboard-file:hover,
-.onboard-file:focus-within {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-  background: var(--primary-light);
-}
-
-.onboard-file.has-file {
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
-  background: var(--success-light);
-}
-
-.onboard-file input[type='file'] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.onboard-file-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  pointer-events: none;
-}
-
-.onboard-file-meta strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.onboard-recap {
-  display: grid;
-  gap: 12px;
-}
-
-.onboard-recap-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 14px 16px;
-  background: var(--surface);
-}
-
-.onboard-recap-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.onboard-recap-head h3 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.onboard-actions {
-  margin-top: 18px;
-  justify-content: space-between;
-}
-
-.onboard-success h1 {
-  margin-top: 6px;
-}
-
 .alert-success {
   background: var(--success-light);
   color: var(--success);
@@ -1176,12 +887,6 @@ a.btn-ghost:focus {
   padding: 12px 14px;
 }
 
-@media (max-width: 900px) {
-
-  .plan-grid {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* ── Barre de progression navigation ── */
 
@@ -1464,14 +1169,6 @@ a.btn-ghost:focus {
     gap: 8px;
   }
 
-  .onboard-shell .select,
-  .onboard-shell .input,
-  .onboard-shell .textarea,
-  .onboard-shell .app-select-trigger {
-    font-size: 16px; /* évite le zoom iOS — hors admin */
-    min-height: 48px;
-  }
-
   /* Même règle dans l’admin : le secrétariat travaille aussi sur téléphone. */
   .admin-shell .select,
   .admin-shell .input,
@@ -1665,6 +1362,7 @@ a.btn-ghost:focus {
 }
 
 .theme-toggle-label {
+  font-size: 0.9375rem;
   line-height: 1;
 }
 
@@ -1756,10 +1454,6 @@ a.btn-ghost:focus {
   border-color: var(--border);
 }
 
-[data-theme="dark"] .onboard-file {
-  background: var(--surface-alt);
-}
-
 [data-theme="dark"] .skip-link {
   color: var(--on-primary);
 }
@@ -1804,18 +1498,6 @@ a.btn-ghost:focus {
   opacity: 1;
 }
 
-.onboard-file {
-  background: var(--surface-alt);
-}
-
-.plan-card.featured {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--primary) 8%, var(--surface)) 0%,
-    var(--surface) 100%
-  );
-}
-
 .alert-info,
 .alert.alert-info {
   border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
@@ -1848,9 +1530,6 @@ a.btn-ghost:focus {
 /* ── Confort : cibles tactiles, tableaux lisibles, actions discrètes ── */
 
 /* La bulle d’aide garde sa taille visuelle ; sa zone de clic, elle, fait 32 à 44 px. */
-.help-tip-trigger { position: relative; width: 24px; height: 24px; min-width: 24px; }
-.help-tip-trigger::after { content: ""; position: absolute; inset: -4px; }
-
 .linkish,
 .link-button {
   border: 0;
@@ -1882,7 +1561,6 @@ a.btn-ghost:focus {
 
   .back-button,
   .theme-toggle-trigger { min-width: 44px; }
-  .help-tip-trigger::after { inset: -10px; }
   .linkish,
   .link-button { min-height: 44px; }
 

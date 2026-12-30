@@ -17,7 +17,7 @@ import { formatDate, formatJour } from '../../../utils/formatDate';
 import { planName } from '../../../utils/subscriptions';
 import { registrationState } from './registrationState';
 
-const JOBS = { ADMIN: 'administrateur', GESTIONNAIRE: 'curé', SECRETAIRE: 'secrétaire', CONSULTATION: 'comptable' };
+const JOBS = { ADMIN: 'administrateur', GESTIONNAIRE: 'curé', VICAIRE: 'vicaire', SECRETAIRE: 'secrétaire', CONSULTATION: 'comptable' };
 
 function Contact({ email, phone }) {
   if (!email && !phone) return 'Non renseigné';

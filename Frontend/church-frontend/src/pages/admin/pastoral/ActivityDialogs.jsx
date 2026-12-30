@@ -158,7 +158,7 @@ export function ActivityDetails({ data, card, canEdit, canPublish, save, onEdit,
     <AppDialog open title={values.title} confirmLabel={ACTIONS[next].verb} cancelLabel="Fermer" hideConfirm={!possible} busy={save.isPending} onCancel={onClose} onConfirm={() => apply(next)}>
       <dl className="facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {values.state === 'DRAFT' && !values.startsOn && canPublish ? <p className="muted">Fixez une date pour pouvoir la confirmer.</p> : null}
-      {values.state === 'DRAFT' && !canPublish ? <p className="muted">Le curé ou l’administrateur confirme les activités.</p> : null}
+      {values.state === 'DRAFT' && !canPublish ? <p className="muted">Le curé, un vicaire ou l’administrateur confirme les activités.</p> : null}
       {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
       <div className="button-row">
         {canEdit && values.state === 'DRAFT' ? <button type="button" className="text-action" onClick={onEdit}>Modifier</button> : null}

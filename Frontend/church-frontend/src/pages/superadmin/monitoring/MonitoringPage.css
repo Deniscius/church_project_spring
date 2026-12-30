@@ -32,7 +32,7 @@
 .metric-bar { fill: var(--mark); }
 .metric-line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .metric-cursor { stroke: var(--text); stroke-width: 1; }
-.metric-chart-scale { display: flex; justify-content: space-between; font-size: 0.8rem; }
+.metric-chart-scale { display: flex; justify-content: space-between; font-size: 0.9375rem; }
 
 @media (max-width: 640px) {
   .incident-body dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }

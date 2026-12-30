@@ -1,6 +1,16 @@
 export const GROUP_KINDS = {
   CPP: 'Conseil pastoral (CPP)', CPAE: 'Conseil économique (CPAE)', COMMISSION: 'Commission', ASSOCIATION: 'Association', CHOIR: 'Chorale', MOVEMENT: 'Mouvement', FEDERATION: 'Fédération', OTHER: 'Autre groupe',
 };
+/** Rubriques de la liste des groupes, dans l’ordre d’affichage. */
+export const GROUP_SECTIONS = [
+  ['Conseils', ['CPP', 'CPAE']],
+  ['Commissions', ['COMMISSION']],
+  ['Chorales', ['CHOIR']],
+  ['Mouvements et associations', ['MOVEMENT', 'ASSOCIATION', 'FEDERATION', 'OTHER']],
+];
+/** Une paroisse n’a qu’un conseil de chaque sorte : son nom est connu d’avance. */
+export const USUAL_NAMES = { CPP: 'Conseil pastoral paroissial', CPAE: 'Conseil paroissial pour les affaires économiques' };
+export const USUAL_DUTIES = ['Président', 'Présidente', 'Vice-président', 'Vice-présidente', 'Secrétaire', 'Trésorier', 'Trésorière', 'Conseiller', 'Conseillère', 'Membre'];
 export const PERSON_KINDS = { PERSON: 'Personne', PRIEST: 'Prêtre', GROUP: 'Groupe' };
 export const ACTIVITY_STATES = { DRAFT: 'À confirmer', CONFIRMED: 'Confirmée', CANCELLED: 'Annulée' };
 export const DAYS = { MONDAY: 'lundi', TUESDAY: 'mardi', WEDNESDAY: 'mercredi', THURSDAY: 'jeudi', FRIDAY: 'vendredi', SATURDAY: 'samedi', SUNDAY: 'dimanche' };

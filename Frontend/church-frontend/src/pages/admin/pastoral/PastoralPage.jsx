@@ -14,7 +14,7 @@ import { formatDateShort, formatJour, majuscule } from '../../../utils/formatDat
 import { formatHeure } from '../../../utils/formatTime';
 import { lastDay } from '../../../utils/months';
 import { parishTodayIso } from '../../../utils/parishCalendar';
-import { ACTIVITY_STATES, GROUP_KINDS, isCurrent, PERSON_KINDS, toCsv } from '../../../utils/pastoral';
+import { ACTIVITY_STATES, GROUP_KINDS, GROUP_SECTIONS, isCurrent, PERSON_KINDS, toCsv } from '../../../utils/pastoral';
 import { ActivityDetails, ActivityForm } from './ActivityDialogs';
 import { GroupForm, MandateForm, PersonForm, YearForm } from './PeopleDialogs';
 import WordImport from './WordImport';
@@ -98,17 +98,22 @@ function People({ data, today, canEdit, onOpen }) {
   );
 }
 
-function Groups({ data, onOpen }) {
+function Groups({ data, today, onOpen }) {
+  const size = (id) => data.mandates.filter((mandate) => mandate.values.structureId === id && isCurrent(mandate, today)).length;
+  const detail = (card) => [GROUP_KINDS[card.values.kind], size(card.id) ? `${size(card.id)} membre${size(card.id) > 1 ? 's' : ''}` : 'aucun membre indiqué'].join(', ');
   const rows = (cards) => (
     <ul className="rows">
-      {cards.map((card) => <RowButton key={card.id} onClick={() => onOpen(card.id)}><span><strong>{card.values.name}</strong><small>{GROUP_KINDS[card.values.kind]}</small></span></RowButton>)}
+      {cards.map((card) => <RowButton key={card.id} onClick={() => onOpen(card.id)}><span><strong>{card.values.name}</strong><small>{detail(card)}</small></span></RowButton>)}
     </ul>
   );
   const active = data.structures.filter((card) => card.values.active);
   const old = data.structures.filter((card) => !card.values.active);
   return (
     <>
-      {active.length ? rows(active) : <p className="muted" role="status">Aucun groupe pour l’instant.</p>}
+      {active.length ? GROUP_SECTIONS.map(([title, kinds]) => {
+        const cards = active.filter((card) => kinds.includes(card.values.kind)).sort((a, b) => kinds.indexOf(a.values.kind) - kinds.indexOf(b.values.kind));
+        return cards.length ? <section key={title}><h2>{title}</h2>{rows(cards)}</section> : null;
+      }) : <p className="muted" role="status">Ajoutez le CPP, le CPAE, les commissions, les chorales, les mouvements et les associations de la paroisse.</p>}
       {old.length ? <details className="more"><summary>Anciens groupes ({old.length})</summary>{rows(old)}</details> : null}
     </>
   );
@@ -140,8 +145,8 @@ function Group({ data, group, today, canEdit, onBack, open }) {
         {canEdit ? <button type="button" className="text-action" onClick={() => open('group', group)}>Modifier le groupe</button> : null}
       </div>
       <p className="muted">{GROUP_KINDS[group.values.kind]}{group.values.active ? '' : ', ancien groupe'}</p>
-      {current.length ? rows(current) : <p className="muted" role="status">Aucun responsable indiqué.</p>}
-      {past.length ? <details className="more"><summary>Anciens responsables ({past.length})</summary>{rows(past)}</details> : null}
+      {current.length ? rows(current) : <p className="muted" role="status">Aucun membre indiqué.</p>}
+      {past.length ? <details className="more"><summary>Anciens membres ({past.length})</summary>{rows(past)}</details> : null}
     </section>
   );
 }
@@ -152,7 +157,7 @@ function exportRows(tab, data) {
     case 'agenda': return [['Activité', 'Début', 'Fin', 'Lieu', 'État'], ...data.activities.map(({ values }) => [values.title, values.startsOn, values.endsOn, values.place, ACTIVITY_STATES[values.state]])];
     case 'personnes': return [['Nom', 'Type'], ...data.people.map(({ values }) => [values.name, PERSON_KINDS[values.kind]])];
     case 'groupes': return [
-      ['Groupe', 'Type', 'En activité', 'Responsable', 'Responsabilité', 'Depuis', 'Jusqu’au'],
+      ['Groupe', 'Type', 'En activité', 'Membre', 'Fonction', 'Depuis', 'Jusqu’au'],
       ...data.structures.flatMap((group) => {
         const head = [group.values.name, GROUP_KINDS[group.values.kind], group.values.active ? 'oui' : 'non'];
         const mandates = data.mandates.filter((card) => card.values.structureId === group.id);
@@ -191,12 +196,12 @@ function PastoralWorkspace({ parishId }) {
   const noYear = Boolean(data) && !data.years.length && tab === 'agenda';
   const shared = { data, save, onClose: close, card: dialog?.card, imported: dialog?.imported };
   const add = noYear ? { label: 'Indiquer l’année pastorale', run: () => open('year') }
-    : group ? { label: 'Ajouter un responsable', run: () => open('mandate') }
+    : group ? { label: 'Ajouter un membre', run: () => open('mandate') }
       : { label: view.add, run: () => open(view.dialog) };
 
   return (
     <div className="stack">
-      <PageHeader title="Vie pastorale" subtitle="Les activités, les personnes et les groupes de la paroisse" actions={canEdit && data ? <AppButton onClick={add.run}>{add.label}</AppButton> : null} />
+      <PageHeader title="Vie pastorale" subtitle="L’agenda, les conseils, les commissions, les mouvements et les chorales" actions={canEdit && data ? <AppButton onClick={add.run}>{add.label}</AppButton> : null} />
       <ViewTabs label="Vie pastorale" options={Object.entries(TABS).map(([value, item]) => ({ value, label: item.label }))} value={tab} onChange={(next) => { setTab(next); setGroupId(null); }} />
       {tab === 'agenda' ? <MonthNav month={month} onChange={setMonth} /> : null}
       {error ? <LoadError onRetry={refetch}>Impossible d’afficher la vie pastorale.</LoadError> : null}
@@ -206,7 +211,7 @@ function PastoralWorkspace({ parishId }) {
           {noYear ? <p role="status">Pour commencer, indiquez quand débute et finit l’année pastorale.</p> : null}
           {tab === 'agenda' && !noYear ? <Agenda data={data} onOpen={(card) => open('details', card)} /> : null}
           {tab === 'personnes' ? <People data={data} today={today} canEdit={canEdit} onOpen={(card) => open('person', card)} /> : null}
-          {tab === 'groupes' && !group ? <Groups data={data} onOpen={setGroupId} /> : null}
+          {tab === 'groupes' && !group ? <Groups data={data} today={today} onOpen={setGroupId} /> : null}
           {group ? <Group data={data} group={group} today={today} canEdit={canEdit} onBack={() => setGroupId(null)} open={open} /> : null}
           {tab === 'annees' ? (
             data.years.length ? (

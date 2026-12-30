@@ -21,6 +21,7 @@ export default function PhoneField({
   required = false,
   disabled = false,
   helpHint,
+  problem = '',
 }) {
   // L’erreur attend la sortie du champ : un numéro en cours de saisie n’est pas faux.
   const [left, setLeft] = useState(false);
@@ -31,7 +32,8 @@ export default function PhoneField({
     ? validatePhoneForCountry(iso, national)
     : { ok: true, message: null, e164: '' };
 
-  const showError = left && hasDigits && !check.ok;
+  const error = left && hasDigits && !check.ok ? check.message : problem;
+  const showError = Boolean(error);
 
   const countryOptions = useMemo(
     () => PHONE_COUNTRIES.map((c) => ({
@@ -82,7 +84,7 @@ export default function PhoneField({
       </div>
       {showError || helpHint ? (
         <small id={`${id}-hint`} className={showError ? 'text-red-600' : 'muted'}>
-          {showError ? check.message : helpHint}
+          {error || helpHint}
         </small>
       ) : null}
     </div>

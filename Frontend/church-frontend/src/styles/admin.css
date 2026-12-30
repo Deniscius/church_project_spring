@@ -243,7 +243,7 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
   .row-time { width: 74px; font-size: 1.1875rem; }
 }
 
-@media (max-width: 380px) { .mobile-tabs > * { font-size: 0.875rem; } .mobile-tabs b { margin-left: 3px; } }
+@media (max-width: 380px) { .mobile-tabs > * { font-size: 0.9375rem; letter-spacing: -0.015em; } .mobile-tabs b { margin-left: 3px; } }
 
 @media print { .side, .mobile-head, .mobile-tabs { display: none; } .admin-shell { display: block; } }
 

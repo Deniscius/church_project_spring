@@ -125,13 +125,13 @@ export default function CashDrawers({ parishId }) {
         <section>
           <h2>{receives ? 'À recevoir' : 'À remettre au comptable'}</h2>
           <ul className="rows">
-            {data.aRecevoir.map((closing) => (
+            {data.aRecevoir.map((closing, index) => (
               <li key={closing.publicId} className="row-item drawer">
                 <ClosingText closing={closing} />
                 <strong>{formatCurrency(closing.compte)}</strong>
                 {receives ? (
                   <div className="drawer-actions">
-                    <AppButton onClick={() => start(() => setAnswer({ closing, kind: 'receive' }))}>J’ai reçu l’argent</AppButton>
+                    <AppButton variant={index ? 'secondary' : 'primary'} onClick={() => start(() => setAnswer({ closing, kind: 'receive' }))}>J’ai reçu l’argent</AppButton>
                     <button type="button" className="text-action" onClick={() => start(() => { setReason(''); setReasonProblem(''); setAnswer({ closing, kind: 'return' }); })}>Renvoyer</button>
                   </div>
                 ) : null}

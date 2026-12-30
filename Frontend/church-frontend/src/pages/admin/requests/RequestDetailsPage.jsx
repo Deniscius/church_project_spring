@@ -50,7 +50,7 @@ function NextStep({ demande, canValidate, canCash, busy, onAccept, onRefuse, onC
         <AppButton variant="secondary" onClick={onRefuse} disabled={busy}>Refuser</AppButton>
         <small>{demande.emailFidele ? 'La réponse est envoyée au fidèle par e-mail. ' : ''}Il paie une fois la demande acceptée.</small>
       </>
-    ) : <small>Le curé doit accepter ou refuser cette demande.</small>);
+    ) : <small>Le curé ou un vicaire doit accepter ou refuser cette demande.</small>);
   }
   if (demande.statutPaiement === 'PAYE') {
     return panel('Payé', amount, (
@@ -204,8 +204,9 @@ export default function RequestDetailsPage() {
     ['E-mail', demande.emailFidele ? <a href={`mailto:${demande.emailFidele}`}>{demande.emailFidele}</a> : ''],
     ['Code de suivi', demande.codeSuivie],
     ['Déposée', majuscule(formatJour(demande.createdAt))],
-    ['Enregistrée par', demande.enregistreParNom],
-    ['Encaissé par', paid ? demande.encaisseurNom : ''],
+    ...(paid && demande.enregistreParNom && demande.enregistreParNom === demande.encaisseurNom
+      ? [['Enregistrée et encaissée par', demande.encaisseurNom]]
+      : [['Enregistrée par', demande.enregistreParNom], ['Encaissée par', paid ? demande.encaisseurNom : '']]),
     ['Réponse', demande.validationRequise && demande.validateBy ? `${demande.statutValidation === 'REJETEE' ? 'Refusée' : 'Acceptée'} par ${demande.validateBy}` : ''],
     ['Transaction', demande.idTransaction],
   ].filter(([, value]) => value);

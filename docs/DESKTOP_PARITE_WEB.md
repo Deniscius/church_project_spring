@@ -25,7 +25,7 @@ pas intégrées dans ce parcours.
 | Feuille d’intentions | Aujourd’hui ou Intentions à lire → Imprimer les intentions | Date, choix d’une messe (la prochaine est proposée) ou de toutes, une feuille par messe, inclusion des intentions validées non payées, moteur PDF partagé avec le backend |
 | Factures / détail | Comptes et quêtes → Factures | Référence, fidèle, intention, date, montant, statut, mode et détail du règlement (frais, net, transaction) |
 | Paiements | Paiements | Demandes de la paroisse, coordonnées du fidèle, montant, statut et mode de paiement ; encaissement et rapprochement restent dans le parcours Demandes |
-| Journal de caisse | Comptes et quêtes → Trésorerie → Espèces au secrétariat | Totaux, jour/mois, nombre d’encaissements, date, encaisseur, code, fidèle, montant et recherche |
+| Journal de caisse | Comptes et quêtes → Trésorerie → Espèces au secrétariat | Totaux, jour/mois, nombre d’encaissements, date, encaisseur, code, fidèle, montant et recherche ; clôture de sa caisse par la secrétaire, bloquée tant qu’un encaissement du poste n’est pas envoyé (la réception par le comptable reste sur le site) |
 | Compte paroissial | Comptes et quêtes → Trésorerie → Payé en ligne | Solde disponible et en attente |
 | Reversements | Comptes et quêtes → Trésorerie → Virements | Historique, montant, statut, motif et référence ; demande par le comptable de la paroisse, avec minimum 100 XOF, solde et RIB vérifiés côté serveur |
 | Mon profil | Mon profil | Nom, prénoms et téléphone ; e-mail personnel changé par un code envoyé à la nouvelle adresse (connexion nécessaire) ; identifiant et rôle non modifiables ; changement de mot de passe courant/nouveau/confirmation |

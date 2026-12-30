@@ -154,3 +154,10 @@ d’une préparation impossible et précise le statut HTTP des erreurs serveur, 
 exposer de secrets ni de traces internes. Vérifier également `/actuator/health`.
 Ne pas supprimer le coffre ou les fichiers DPAPI pour tenter de réparer une erreur
 Neon/Flyway : cela risquerait de rendre le travail local inaccessible.
+
+## Clôture de caisse
+
+La caisse se clôture avec une connexion. Le poste refuse tant qu’un encaissement en
+espèces de la même personne est en attente ou bloqué. Un encaissement refusé par le
+serveur ne bloque pas : la fenêtre de comptage demande de mettre cet argent de côté.
+Le serveur revérifie le total attendu au moment de la clôture.

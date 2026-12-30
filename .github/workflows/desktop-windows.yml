@@ -76,6 +76,8 @@ jobs:
           $upgrade = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
           if ($upgrade.ExitCode -ne 0) { throw "Upgrade failed: $($upgrade.ExitCode)" }
           if ((Get-Content $binding -Raw).Trim() -ne 'upgrade-fixture=preserved') { throw 'Upgrade replaced parish configuration.' }
+          # L'application installée s'ouvre vraiment, à trois agrandissements d'écran courants.
+          ./scripts/essai-windows.ps1 -Application (Join-Path $installDir 'Missanye.exe')
           $uninstall = Start-Process -FilePath (Join-Path $installDir 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstallation failed: $($uninstall.ExitCode)" }
           if (Test-Path (Join-Path $installDir 'Missanye.exe')) { throw 'Application was not uninstalled.' }
@@ -96,6 +98,13 @@ jobs:
           path: |
             Desktop/target/installer/Missanye-Setup.exe
             Desktop/target/installer/Missanye-Setup.exe.sha256
+          if-no-files-found: error
+
+      - name: Publish screens of the installed application
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Missanye-Essai-Windows
+          path: Desktop/target/essai-windows/*.png
           if-no-files-found: error
 
       - name: Publish desktop interface previews

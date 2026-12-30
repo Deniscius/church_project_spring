@@ -40,6 +40,7 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
     private final Map<Module,ToggleButton> sectionTabs=new LinkedHashMap<>();
     private final VBox form=new VBox(16),summary=new VBox(12),editor=new VBox(18),listing=new VBox(12);
     private final FlowPane extras=new FlowPane(8,8),figures=new FlowPane(36,12);
+    private final VBox drawers=new VBox(18);
     private final HBox dateBar=new HBox(12),actions=new HBox(16);
     private final ListDetail page;
     private final Button save=new Button("Enregistrer"),fresh=new Button("Ajouter"),remove=new Button("Supprimer"),refresh=new Button("Actualiser");
@@ -85,7 +86,7 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
         message.setId("administrationMessage");save.setId("administrationSave");fresh.setId("administrationNew");remove.setId("administrationDelete");refresh.setId("administrationRefresh");
         // Une information efface l’erreur précédente ; problem() ajoute le style après le texte.
         message.textProperty().addListener((o,a,b)->{message.getStyleClass().remove("error-message");Ui.show(message,!b.isBlank());});Ui.show(message,false);setBottom(message);
-        listing.getChildren().addAll(figures,new HBox(12,search,fresh),table);listing.setMinSize(0,0);VBox.setVgrow(table,Priority.ALWAYS);HBox.setHgrow(listing,Priority.ALWAYS);listing.getStyleClass().add("administration-list");
+        listing.getChildren().addAll(drawers,figures,new HBox(12,search,fresh),table);listing.setMinSize(0,0);VBox.setVgrow(table,Priority.ALWAYS);HBox.setHgrow(listing,Priority.ALWAYS);listing.getStyleClass().add("administration-list");
         editor.getStyleClass().add("administration-editor");editor.setMinWidth(0);form.setMaxWidth(560);editor.getChildren().addAll(editorTitle,summary,form,extras);
         var scroll=new ScrollPane(editor);scroll.setId("administrationFormScroll");scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.setMinSize(0,0);scroll.getStyleClass().add("plain-scroll");VBox.setVgrow(scroll,Priority.ALWAYS);
         actions.getStyleClass().add("administration-actions");actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);actions.getChildren().addAll(save,remove);
@@ -133,17 +134,26 @@ public final class AdministrationPane extends BorderPane implements AutoCloseabl
     }
     private void load(){
         if(module()==null||busy)return;var chosen=module();LocalDate selectedDate=date.getValue();if(selectedDate==null){message.setText("Choisissez une date.");return;}
-        loaded=false;selected=null;creating=false;data=JSON.nullNode();rows.clear();clearForm();figures.getChildren().clear();page.setAlone(alone(chosen));page.setOpen(false);
-        hint.setText(switch(chosen.id()){case "collections"->"Comptez ici, même sans connexion. Le contrôle et la clôture du mois se font sur le site.";case "liturgy"->"Préparez ici les équipes. La publication se fait sur le site.";case "pastoral"->"Préparez ici vos fiches. La publication se fait sur le site.";case "programme"->"Changez les messes d’un seul jour, sans toucher aux horaires habituels.";case "account"->"Ce que les fidèles ont payé en ligne, à verser sur le compte de la paroisse.";case "parish"->"Ces informations figurent sur vos reçus.";case "archives"->"Demandes supprimées par l’équipe.";case "cash"->service.allowed("payment:manage")?"Pour clôturer votre caisse, ouvrez cette page sur le site, une fois tous vos envois terminés.":service.allowed("treasury:manage")?"Confirmez sur le site l’argent reçu de chaque caisse.":"";default->"";});Ui.show(hint,!hint.getText().isEmpty());
+        loaded=false;selected=null;creating=false;data=JSON.nullNode();rows.clear();clearForm();figures.getChildren().clear();drawers.getChildren().clear();Ui.show(drawers,false);page.setAlone(alone(chosen));page.setOpen(false);
+        hint.setText(switch(chosen.id()){case "collections"->"Comptez ici, même sans connexion. Le contrôle et la clôture du mois se font sur le site.";case "liturgy"->"Préparez ici les équipes. La publication se fait sur le site.";case "pastoral"->"Préparez ici vos fiches. La publication se fait sur le site.";case "programme"->"Changez les messes d’un seul jour, sans toucher aux horaires habituels.";case "account"->"Ce que les fidèles ont payé en ligne, à verser sur le compte de la paroisse.";case "parish"->"Ces informations figurent sur vos reçus.";case "archives"->"Demandes supprimées par l’équipe.";default->"";});Ui.show(hint,!hint.getText().isEmpty());
         String when=switch(chosen.id()){case "celebrations","programme"->"Jour";case "collections","liturgy","pastoral"->"Mois";default->"";};dateLabel.setText(when);date.getEditor().setText(date.getConverter().toString(selectedDate));Ui.show(dateBar,!when.isEmpty());Ui.show(dateBar.getParent(),hint.isVisible()||dateBar.isVisible());
         record Loaded(JsonNode data,JsonNode types,JsonNode slots){}
         execute(()->new Loaded(service.load(chosen,selectedDate),chosen.id().equals("prices")?service.types():JSON.createArrayNode(),chosen.id().equals("celebrations")?service.daySlots(selectedDate):JSON.createArrayNode()),loaded->{this.loaded=true;loadedDate=selectedDate;data=loaded.data();types=loaded.types();daySlots=loaded.slots();selected=null;rows.clear();
             if(data.isArray())data.forEach(rows::add);else if(chosen.id().equals("cash")&&data.path("encaissements").isArray())data.path("encaissements").forEach(rows::add);
             else if(data.path("content").isArray())data.path("content").forEach(rows::add);else if(!chosen.singleton()&&data.isObject())rows.add(data);
-            columns(chosen);figures(chosen);if(chosen.singleton())selected=data;
+            columns(chosen);figures(chosen);CashDrawers.fill(drawers,data.path("caisse"),service,this::closeDrawer);if(!drawers.getChildren().isEmpty()){drawers.getChildren().add(Ui.text("Tous les paiements en espèces","section-title"));Ui.show(drawers,true);}if(chosen.singleton())selected=data;
             else if(restoreSelection!=null)for(var row:rows)if(!restoreSelection.isBlank()&&restoreSelection.equals(id(row))){selected=row;internal=true;table.getSelectionModel().select(row);internal=false;break;}
             restoreSelection=null;showForm();if(afterLoad!=null){message.setText(afterLoad);afterLoad=null;}
         });
+    }
+    /** L'argent encaissé sans connexion doit être transmis avant : sinon le total attendu serait faux. */
+    private void closeDrawer(JsonNode drawer){
+        try{
+            int waiting=service.unsentCash(drawer);
+            if(waiting>0){problem((waiting>1?waiting+" paiements en espèces ne sont pas encore envoyés.":"Un paiement en espèces n’est pas encore envoyé.")+" Ouvrez « Brouillons et envois », envoyez, puis revenez clôturer la caisse.");return;}
+            var closed=CashDrawers.count(view,service,drawer,service.refusedCash(drawer));
+            closed.ifPresent(done->{afterLoad="Caisse clôturée : "+ScreenFormats.money(done.path("compte"))+" à remettre au comptable.";changed.run();});load();
+        }catch(Exception failure){problem(OperationErrors.message(failure));}
     }
     private void figures(Module chosen){
         if(chosen.id().equals("cash"))for(String key:List.of("totalDuJour","totalDuMois","total"))figure(key);

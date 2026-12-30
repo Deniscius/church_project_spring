@@ -27,7 +27,7 @@ jobs:
         working-directory: Desktop
         shell: pwsh
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Validate PowerShell scripts
@@ -41,7 +41,7 @@ jobs:
               throw "PowerShell syntax errors in $($script.Name)"
             }
           }
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -83,14 +83,14 @@ jobs:
         run: |
           Compress-Archive -Path target/distribution/Missanye -DestinationPath target/Missanye-Windows.zip
           (Get-FileHash target/Missanye-Windows.zip -Algorithm SHA256).Hash | Set-Content target/Missanye-Windows.zip.sha256
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Missanye-Windows
           path: |
             Desktop/target/Missanye-Windows.zip
             Desktop/target/Missanye-Windows.zip.sha256
           if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Missanye-Setup-Windows
           path: |
@@ -99,7 +99,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish desktop interface previews
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Missanye-Interface-Previews
           path: |
@@ -116,7 +116,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: Missanye-Setup-Windows
           path: release

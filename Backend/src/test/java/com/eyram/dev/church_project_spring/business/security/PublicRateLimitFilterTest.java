@@ -36,6 +36,23 @@ class PublicRateLimitFilterTest {
     }
 
     @Test
+    void oneIpv6SubscriberCannotEscapeByChangingAddress() throws Exception {
+        PublicRateLimitFilter filter = new PublicRateLimitFilter(
+                new RateLimitProperties(true, 9, 9, 1, 9, 9, 9, 9), new ClientAddress("X-Ip"));
+        assertThat(ipv6(filter, "2001:db8:1:2::1")).isEqualTo(200);
+        assertThat(ipv6(filter, "2001:db8:1:2:aaaa:bbbb:cccc:dddd")).isEqualTo(429);
+        assertThat(ipv6(filter, "2001:db8:1:3::1")).isEqualTo(200);
+    }
+
+    private static int ipv6(PublicRateLimitFilter filter, String address) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/login");
+        request.addHeader("X-Ip", address);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, new MockFilterChain());
+        return response.getStatus();
+    }
+
+    @Test
     void aSharedAddressIsNotBlockedByGoodCodesButGuessingIs() throws Exception {
         PublicRateLimitFilter filter = new PublicRateLimitFilter(
                 new RateLimitProperties(true, 9, 9, 1, 9, 9, 9, 2), new ClientAddress(""));

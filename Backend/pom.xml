@@ -23,6 +23,8 @@
         <!-- Correctifs de sécurité plus récents que ceux fournis par Spring Boot 3.5.16. -->
         <tomcat.version>10.1.63</tomcat.version>
         <jackson-bom.version>2.21.10</jackson-bom.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
+        <log4j2.version>2.25.5</log4j2.version>
         <postgresql.version>42.7.15</postgresql.version>
         <spring-modulith.version>1.4.14</spring-modulith.version>
         <mapstruct.version>1.5.5.Final</mapstruct.version>

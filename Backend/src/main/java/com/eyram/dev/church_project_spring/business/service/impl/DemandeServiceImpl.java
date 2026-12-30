@@ -121,6 +121,13 @@ public class DemandeServiceImpl implements DemandeService {
         }
     }
 
+    private static UUID currentUserId() {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null
+                && authentication.getPrincipal() instanceof com.eyram.dev.church_project_spring.business.security.UserDetailsImpl user
+                ? user.getPublicId() : null;
+    }
+
     private DemandeResponse deposer(DemandeRequest request, AuteurGuichet transmis) {
 
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(request.paroissePublicId())
@@ -155,11 +162,9 @@ public class DemandeServiceImpl implements DemandeService {
         // Tarif selon le jour / nature d'honoraire du créneau (NORMALE vs DOMINICALE…).
         forfaitTarif = planner.resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
 
-        User user = null;
-        if (request.userPublicId() != null) {
-            user = userRepository.findByPublicIdAndStatusDelFalse(request.userPublicId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
-        }
+        // Le compte vient de la session, jamais de ce qu'écrit le visiteur.
+        User user = request.userPublicId() == null || !request.userPublicId().equals(currentUserId()) ? null
+                : userRepository.findByPublicIdAndStatusDelFalse(request.userPublicId()).orElse(null);
 
         validateSpecialeContact(request, forfaitTarif);
         planner.validateDates(request, forfaitTarif);
@@ -300,11 +305,7 @@ public class DemandeServiceImpl implements DemandeService {
 
         forfaitTarif = planner.resolveForfaitForCelebrationDay(typeDemande, forfaitTarif, request, horaire);
 
-        User user = null;
-        if (request.userPublicId() != null) {
-            user = userRepository.findByPublicIdAndStatusDelFalse(request.userPublicId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
-        }
+        User user = existingDemande.getUser();
 
         validateSpecialeContact(request, forfaitTarif);
         planner.validateDates(request, forfaitTarif);

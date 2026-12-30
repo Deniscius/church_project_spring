@@ -39,6 +39,8 @@ public interface ParoisseInscriptionRepository extends JpaRepository<ParoisseIns
     @EntityGraph(attributePaths = {"membres"})
     List<ParoisseInscription> findByStatutAndStatusDelFalseOrderByCreatedAtDesc(StatutInscription statut);
 
+    long countByCreatedAtAfter(java.time.LocalDateTime since);
+
     boolean existsByAdminUsernameIgnoreCaseAndStatusDelFalse(String adminUsername);
 
     /**

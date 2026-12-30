@@ -1,5 +1,7 @@
 package com.eyram.dev.church_project_spring.business.service.billing;
 
+import java.time.Duration;
+import com.eyram.dev.church_project_spring.notifications.MailRequestLimits;
 import com.eyram.dev.church_project_spring.business.DTO.response.InscriptionOtpVerifyResponse;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseInscriptionRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
@@ -35,12 +37,15 @@ public class InscriptionOtpService {
     private static final int OTP_TTL_SECONDS = 600;
     private static final int PROOF_TTL_SECONDS = 1800;
     private static final int MAX_ATTEMPTS = 5;
+    /** L'envoi gratuit est limité chaque jour : le reste doit aller aux mots de passe et aux demandes. */
+    private static final int MAX_CODES_PER_DAY = 80;
 
     private final AppMailService mailService;
     private final SlugService slugService;
     private final EmailAddressService emailAddressService;
     private final UserRepository userRepository;
     private final ParoisseInscriptionRepository inscriptionRepository;
+    private final MailRequestLimits mailLimits;
     private final SecureRandom random = new SecureRandom();
 
     private final ConcurrentHashMap<String, OtpEntry> otps = new ConcurrentHashMap<>();
@@ -48,6 +53,13 @@ public class InscriptionOtpService {
 
     public Map<String, Object> sendOtp(String emailRaw) {
         String email = emailAddressService.requireReachable(normalizeEmail(emailRaw));
+        if (!mailLimits.allow("inscription-code", email, Duration.ofSeconds(45), 5)) {
+            throw new BusinessRuleException(
+                    "Un code vient déjà de partir à cette adresse. Regardez aussi les indésirables, puis réessayez plus tard.");
+        }
+        if (!mailLimits.allowToday("inscription-codes", MAX_CODES_PER_DAY)) {
+            throw new BusinessRuleException("Trop d'inscriptions aujourd'hui. Réessayez demain.");
+        }
         String code = String.format("%06d", random.nextInt(1_000_000));
         otps.put(email, new OtpEntry(code, Instant.now().plusSeconds(OTP_TTL_SECONDS), 0));
 
@@ -86,20 +98,23 @@ public class InscriptionOtpService {
     ) {
         String email = normalizeEmail(emailRaw);
         String code = codeRaw == null ? "" : codeRaw.strip();
-        OtpEntry entry = otps.get(email);
+        // L'essai est compté avant d'être comparé : des envois simultanés ne donnent pas d'essais en plus.
+        OtpEntry entry = otps.computeIfPresent(email,
+                (key, known) -> new OtpEntry(known.code(), known.expiresAt(), known.attempts() + 1));
         if (entry == null || entry.expiresAt().isBefore(Instant.now())) {
             otps.remove(email);
             throw new BusinessRuleException("Code expiré ou inexistant. Demandez un nouveau code.");
         }
-        if (entry.attempts() >= MAX_ATTEMPTS) {
+        if (entry.attempts() > MAX_ATTEMPTS) {
             otps.remove(email);
             throw new BusinessRuleException("Trop de tentatives. Demandez un nouveau code.");
         }
         if (!entry.code().equals(code)) {
-            otps.put(email, new OtpEntry(entry.code(), entry.expiresAt(), entry.attempts() + 1));
             throw new BusinessRuleException("Code incorrect.");
         }
-        otps.remove(email);
+        if (otps.remove(email) == null) {
+            throw new BusinessRuleException("Ce code a déjà servi. Demandez un nouveau code.");
+        }
         // Dit seulement à qui a prouvé que l'adresse est la sienne.
         if (emailAddressService.isTaken(email, null)) {
             throw new BusinessRuleException(

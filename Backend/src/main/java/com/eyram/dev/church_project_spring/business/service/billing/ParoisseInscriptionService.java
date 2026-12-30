@@ -70,6 +70,9 @@ public class ParoisseInscriptionService {
     private final TransactionTemplate transactionTemplate;
     private final AdministrativeAuditService administrativeAuditService;
 
+    /** Chaque dossier garde deux documents en base : au-delà, ce ne sont plus des paroisses qui s'inscrivent. */
+    private static final int MAX_DOSSIERS_PER_DAY = 25;
+
     @Value("${app.demande.public-base-url:http://localhost:5173}")
     private String publicBaseUrl;
 
@@ -81,6 +84,10 @@ public class ParoisseInscriptionService {
     ) {
         doyenneRepository.findByPublicIdAndStatusDelFalse(request.doyennePublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doyenné introuvable"));
+
+        if (inscriptionRepository.countByCreatedAtAfter(LocalDateTime.now().minusDays(1)) >= MAX_DOSSIERS_PER_DAY) {
+            throw new BusinessRuleException("Beaucoup de paroisses s'inscrivent aujourd'hui. Réessayez demain.");
+        }
 
         // Avant la preuve à usage unique : une adresse à corriger ne doit pas obliger à redemander un code.
         String parishEmail = emailAddressService.requireReachable(request.email());

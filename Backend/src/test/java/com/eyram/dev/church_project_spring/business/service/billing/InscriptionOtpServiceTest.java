@@ -51,7 +51,8 @@ class InscriptionOtpServiceTest {
                 slugService,
                 emailAddressService,
                 userRepository,
-                inscriptionRepository
+                inscriptionRepository,
+                new com.eyram.dev.church_project_spring.notifications.MailRequestLimits(java.time.Clock.systemUTC())
         );
     }
 

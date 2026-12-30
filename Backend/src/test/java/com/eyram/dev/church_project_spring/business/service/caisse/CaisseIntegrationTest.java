@@ -17,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
+import com.eyram.dev.church_project_spring.business.utils.exception.InvalidCredentialsException;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,4 +147,12 @@ class CaisseIntegrationTest {
         as(admin);users.updateUser(esi,intern(username,UserRole.SECRETAIRE,TODAY.plusMonths(1),""),admin);reload();assertThat(stamps.currentVersion(esi)).isNotNegative();
         assertThat(users.updateUser(esi,intern(username,UserRole.SECRETAIRE,null,""),admin).stageFin()).isNull();
     }
+    /** Sans le bon mot de passe, un compte désactivé répond comme un compte qui n'existe pas. */
+    @Test void aDisabledAccountIsNotRevealedToAStranger(){
+        String username=jdbc.queryForObject("SELECT username FROM users WHERE public_id=?",String.class,afi);
+        jdbc.update("UPDATE users SET password=?,is_active=false WHERE public_id=?",encoder.encode("motdepasse"),afi);entities.clear();stamps.invalidate(username);
+        assertThatThrownBy(()->logins.loginMultiTenant(new LoginRequest(username,"mauvais-mot"))).isInstanceOf(InvalidCredentialsException.class);
+        assertThatThrownBy(()->logins.loginMultiTenant(new LoginRequest(username,"motdepasse"))).isInstanceOf(AccountDisabledException.class);
+    }
+
 }

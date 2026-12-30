@@ -520,7 +520,7 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
 .document-field:has([aria-invalid="true"]) { border-color: var(--danger); }
 .register-actions { display: grid; gap: 8px; }
 .register-actions .link-button { justify-self: center; }
-.register-next { margin-top: 32px; }
+.site .page > .register-next { margin-top: 32px; }
 .plain-steps { display: grid; gap: 14px; margin: 16px 0 28px; padding-left: 1.4em; }
 
 @media (min-width: 640px) {

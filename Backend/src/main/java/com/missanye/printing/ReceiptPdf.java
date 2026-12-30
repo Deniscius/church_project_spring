@@ -28,10 +28,14 @@ import java.util.Locale;
 public final class ReceiptPdf {
     public record Parish(String name, String address, String phone, String email, byte[] logo) {}
 
-    /** fees : frais ajoutés à la demande lors d'un paiement en ligne, 0 sinon. */
+    /**
+     * recordedBy : compte du secrétariat qui a enregistré la demande ; collectedBy : compte qui a reçu les espèces.
+     * fees : frais ajoutés à la demande lors d'un paiement en ligne, 0 sinon.
+     */
     public record Receipt(
             Parish parish, String code, String number, boolean paid, String status, long amount, long fees, String mode, boolean cash,
-            String intention, String type, List<LocalDate> dates, LocalTime time, String faithful, String phone, LocalDateTime recordedAt) {}
+            String intention, String type, List<LocalDate> dates, LocalTime time, String faithful, String phone, LocalDateTime recordedAt,
+            String recordedBy, String collectedBy) {}
 
     private static final float SIDE = 42;
     private static final float WIDTH = PageSize.A4.getWidth() - 2 * SIDE;
@@ -128,6 +132,7 @@ public final class ReceiptPdf {
         fact(facts, receipt.dates().size() > 1 ? "Messes" : "Messe", when(receipt));
         fact(facts, "Demande", receipt.type());
         fact(facts, "Fidèle", join("  ·  ", receipt.faithful(), blank(receipt.phone()) ? null : receipt.phone().replace(' ', '\u00a0')));
+        if (!staff(receipt).isEmpty()) fact(facts, "Secrétariat", staff(receipt));
         left.addCell(plain(new PdfPCell(facts)));
         table.addCell(plain(new PdfPCell(left)));
         table.addCell(style.cell("", 9, false, INK));
@@ -193,6 +198,14 @@ public final class ReceiptPdf {
     private void fact(PdfPTable table, String label, String value) {
         table.addCell(padded(style.cell(label, 9.5f, false, MUTED), 0, 7));
         table.addCell(padded(style.cell(shorten(text(value), 130), 10.5f, false, INK), 0, 7));
+    }
+
+    /** Qui a servi le fidèle au guichet ; vide pour une demande faite et payée en ligne. */
+    private static String staff(Receipt receipt) {
+        String recorded = blank(receipt.recordedBy()) ? null : shorten(receipt.recordedBy().trim(), 55);
+        String collected = !receipt.paid() || blank(receipt.collectedBy()) ? null : shorten(receipt.collectedBy().trim(), 55);
+        if (recorded != null && recorded.equals(collected)) return "Enregistré et encaissé par " + recorded;
+        return join("  ·  ", recorded == null ? null : "Enregistré par " + recorded, collected == null ? null : "Encaissé par " + collected);
     }
 
     /** Une date, trois au plus en toutes lettres, sinon le nombre de messes et la période. */

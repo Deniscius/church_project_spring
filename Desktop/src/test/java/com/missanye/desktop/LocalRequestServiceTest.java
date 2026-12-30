@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LocalRequestServiceTest {
  @TempDir Path temp;static final ObjectMapper JSON=new ObjectMapper();static final String PASSWORD="Local test password!",REMOTE="a31c7ab4-2fae-4d78-a17b-0ff7653f4501";
- static ObjectNode session(String... permissions){var node=JSON.createObjectNode();var user=node.putObject("user").put("id","owner").put("username","alice");var list=user.putArray("permissions");for(var p:permissions)list.add(p);node.putArray("paroisses").addObject().put("id",TestRequests.PARISH).put("nom","Saint Paul");return node;}
+ static ObjectNode session(String... permissions){var node=JSON.createObjectNode();var user=node.putObject("user").put("id","owner").put("username","alice").put("prenom","Afi").put("nom","Lawson");var list=user.putArray("permissions");for(var p:permissions)list.add(p);node.putArray("paroisses").addObject().put("id",TestRequests.PARISH).put("nom","Saint Paul");return node;}
  static final String[] RIGHTS={"demand:read","demand:edit","demand:validate","payment:manage","invoice:read"};
  static LocalStore open(Path path)throws Exception{return LocalStore.unlock(path,"http://localhost:8081/","alice",PASSWORD.toCharArray(),"owner");}
  static void seed(LocalStore store,boolean special)throws Exception{

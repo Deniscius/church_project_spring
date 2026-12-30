@@ -56,12 +56,22 @@ public class User extends BaseEntity {
     @Column(name = "email_verified_at")
     private java.time.LocalDateTime emailVerifiedAt;
 
+    /** Dernier jour d'accès d'un stagiaire du secrétariat ; vide pour un compte sans limite. */
+    @Column(name = "stage_fin")
+    private java.time.LocalDate stageFin;
+
     @Column(name = "telephone", length = 50)
     private String telephone;
 
     @JsonIgnore
     @Column(name = "password", nullable = false)
     private String password;
+
+    @Transient
+    @JsonIgnore
+    public boolean isStageTermine() {
+        return stageFin != null && stageFin.isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Lome")));
+    }
 
     @Column(name = "is_global", nullable = false)
     private Boolean isGlobal = false;

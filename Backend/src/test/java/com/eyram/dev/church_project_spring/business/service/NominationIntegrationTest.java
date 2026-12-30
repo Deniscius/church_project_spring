@@ -55,7 +55,7 @@ class NominationIntegrationTest {
         users.revokeParoisseAccess(priest,from,admin);reload();
         assertThatThrownBy(()->stamps.currentVersion(priest)).isInstanceOf(CredentialsExpiredException.class);
         assertThat(users.getUserByPublicId(priest,platform).isActive()).isFalse();
-        var update=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null);
+        var update=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null,null);
         assertThatThrownBy(()->users.updateUser(priest,update,platform)).isInstanceOf(BusinessRuleException.class).hasMessageContaining("plus de paroisse");
         users.nominate(priest,new NominationRequest(to,UserRole.CURE),platform);reload();
         assertThat(stamps.currentVersion(priest)).isPositive();

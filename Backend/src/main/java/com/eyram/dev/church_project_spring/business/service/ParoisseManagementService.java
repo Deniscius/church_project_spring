@@ -50,7 +50,8 @@ public class ParoisseManagementService {
                 false,
                 true,
                 UserRole.ADMIN,
-                List.of(assignment)
+                List.of(assignment),
+                null
         );
 
         UserResponse createdUser = userService.createUser(adminRequest, assignedBy);

@@ -52,13 +52,34 @@ const demande = {
 };
 const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
+// Droits réels du secrétariat et de la comptabilité, pour les écrans « …-secretaire » et « …-comptable ».
+const NOT_CLERK = ['treasury:manage', 'payout:manage', 'demand:validate', 'user:manage', 'payment:delete'];
+const NOT_ACCOUNTANT = ['payment:manage', 'demand:edit', 'demand:validate', 'user:manage', 'payment:delete'];
+const personas = {
+  secretaire: { ...user, id: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', permissions: PERMS.filter((item) => !NOT_CLERK.includes(item)) },
+  comptable: { ...user, id: 'u4', username: 'yao.mensah', prenom: 'Yao', nom: 'Mensah', role: 'COMPTABLE_LOCAL', permissions: PERMS.filter((item) => !NOT_ACCOUNTANT.includes(item)) },
+  administrateur: { ...user, permissions: [...PERMS.filter((item) => !['demand:edit', 'demand:validate', 'payment:manage', 'treasury:manage'].includes(item)), 'demand:delete', 'payment:delete'] },
+};
+personas.stagiaire = { ...personas.secretaire, id: 'u5', prenom: 'Esi', nom: 'Amegan', stageFin: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) };
+const personaOf = (name) => personas[name.split('-').pop()];
 // Écrans « plateforme-… » : compte global, sans paroisse ouverte.
 const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
 
 const members = [
   { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
   { publicId: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', isActive: true, email: 'akouvi@paroisse.test' },
+  { publicId: 'u5', username: 'esi.amegan', prenom: 'Esi', nom: 'Amegan', role: 'SECRETAIRE', isActive: true, stageFin: '2031-03-31' },
+  { publicId: 'u6', username: 'kodjo.adjei', prenom: 'Kodjo', nom: 'Adjei', role: 'SECRETAIRE', isActive: true, stageFin: '2026-08-31' },
 ];
+const closing = (publicId, statut, values) => ({ publicId, statut, secretaireId: 'u5', secretaire: 'Esi Amegan', cloturePar: 'Esi Amegan', clotureLe: '2030-01-04T17:05:00', premier: '2030-01-03T08:10:00', dernier: '2030-01-04T16:40:00', nombre: 9, attendu: 21000, compte: 21000, ecart: 0, ...values });
+const caisses = (me) => ({
+  ouvertes: [
+    { secretaireId: 'u2', nom: 'Akouvi Lawson', nombre: 12, attendu: 27500, premier: '2030-01-04T08:00:00', dernier: '2030-01-05T10:12:00', aMoi: me?.id === 'u2', partie: false, aCloturer: me?.id === 'u2' },
+    { secretaireId: 'u6', nom: 'Kodjo Adjei', nombre: 2, attendu: 4000, premier: '2029-12-28T08:00:00', dernier: '2029-12-28T11:00:00', aMoi: false, partie: true, aCloturer: true },
+  ],
+  aRecevoir: [closing('g1', 'REMISE'), closing('g2', 'REMISE', { secretaire: 'Akouvi Lawson', cloturePar: 'Akouvi Lawson', nombre: 15, attendu: 34000, compte: 33500, ecart: -500, motifEcart: 'Une pièce de 500 manque' })],
+  historique: [closing('g3', 'RECUE', { traitePar: 'Yao Mensah', traiteLe: '2030-01-03T09:00:00' })], totalHistorique: 1, page: 0, size: 20,
+});
 const card = (id, values) => ({ id, version: 1, values });
 const pastoral = {
   years: [card('y1', { name: '2029-2030', startsOn: '2020-09-01', endsOn: '2040-08-31', zone: 'Africa/Lome' })],
@@ -115,10 +136,10 @@ const quetes = [
 ].map(([code, label, moment, active = true]) => ({ code, label, moment, active }));
 const passage = (publicId, paroisseNom, roleParoisse, du, au = null) => ({ publicId, prenom: 'Yao', nom: 'Agbeko', paroissePublicId: 'p1', paroisseNom, roleParoisse, du, au });
 
-function mock(path, authed, platform) {
+function mock(path, authed, platform, persona) {
   const own = platform ? platformMock(path) : undefined;
   if (own !== undefined) return own;
-  if (path.includes('/auth/me')) return authed ? { user, paroisses: [parish], selectedParoisse: parish } : null;
+  if (path.includes('/auth/me')) return authed ? { user: persona || user, paroisses: [parish], selectedParoisse: parish } : null;
   if (path.includes('/plans-saas/public')) return formules;
   if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
@@ -142,6 +163,7 @@ function mock(path, authed, platform) {
   }
   if (path.includes('/comptabilite/comptes/')) return { soldeDisponible: 184500, soldeEnAttente: 50000 };
   if (path.includes('/reversements/paroisse/')) return [{ publicId: 'v1', montant: 50000, statut: 'EN_ATTENTE', createdAt: '2030-01-05T10:00:00', demandeParNom: 'Kodjo Mensah' }];
+  if (path.includes('/caisse/paroisse/') && !path.includes('/details-paiement/')) return caisses(persona);
   if (path.includes('/caisse')) return { total: 12000, totalDuJour: 2000, totalDuMois: 12000, nombre: 1, encaissements: { page: 0, size: 20, totalElements: 1, content: [{ publicId: 'k1', fidele: 'Afi Akossiwa', montant: 2000, dateEncaissement: '2030-01-05T10:12:00', encaisseurNom: 'Akouvi Lawson', codeSuivie: 'MS-UX-1' }] } };
   if (/\/facture\/(paroisse\/[^/]+\/liste|[^/]+$)/.test(path)) {
     const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
@@ -173,6 +195,7 @@ function mock(path, authed, platform) {
   const price = (mode, fee) => ({ mode, montantFacture: 2000, montantFraisPlateforme: 150, montantFraisAgregeateur: fee || 0, montantFrais: 150 + (fee || 0), montantCharge: 2150 + (fee || 0), providerFeesPending: !fee });
   if (path.includes('/paiements/quote')) return price('TMONEY', 54);
   if (path.includes('/paiements/frais')) return [price('TMONEY', 54), price('FLOOZ', 43), price('CARTE')];
+  if (path.includes('/demandes/payee')) return { ...demande, publicId: 'payee', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', modePaiement: 'ESPECES', typePaiementLibelle: 'Espèces', dateDetailsPaiement: '2029-12-21T09:00:00', enregistreParNom: 'Esi Amegan', encaisseurNom: 'Akouvi Lawson' };
   if (/\/demandes\/(code|d1)/.test(path)) return demande;
   if (/\/demandes\/paroisse\/[^/]+\/liste/.test(path)) return { content: [demande, { ...demande, publicId: 'd2', statutDemande: 'VALIDEE' }, { ...demande, publicId: 'd3', statutDemande: 'VALIDEE', statutPaiement: 'PAYE', dateDetailsPaiement: '2029-12-21T09:00:00' }], totalElements: 43, totalPages: 3, page: 0, size: 20 };
   if (/\/demandes(\?|\/paroisse\/[^/]+(\?|$))/.test(path)) return path.includes('page=') ? { content: [demande], totalElements: 1, totalPages: 1, number: 0, size: 20 } : [demande];
@@ -221,6 +244,12 @@ const SCREENS = [
   ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
   ['admin-tresorerie', '/admin/tresorerie', true],
   ['admin-caisse', '/admin/tresorerie?vue=especes', true],
+  ['admin-caisse-secretaire', '/admin/tresorerie', true],
+  ['admin-caisse-cloture-secretaire', '/admin/tresorerie', true, null, async (page) => { await page.getByRole('button', { name: 'Clôturer ma caisse' }).click(); await page.getByLabel('Argent compté, en F CFA').fill('27000'); }],
+  ['admin-caisse-comptable', '/admin/tresorerie?vue=especes', true],
+  ['admin-tableau-stagiaire', '/admin/dashboard', true],
+  ['admin-demande-payee-administrateur', '/admin/demandes/payee', true],
+  ['admin-equipe-stagiaire-ajout', '/admin/equipe/nouveau', true, null, async (page) => { await page.getByLabel(/^Stagiaire/).check(); }],
   ['admin-quetes', '/admin/quetes?mois=2030-01', true],
   ['admin-quete', '/admin/quetes/2030-01/q2', true],
   ['admin-quetes-noms', '/admin/quetes/noms', true],
@@ -408,7 +437,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
       localStorage.setItem('church_auth_user', JSON.stringify(user));
       localStorage.setItem('paroisses', JSON.stringify(parishes));
     }
-  }, { code: CODE, draft, authed, user: platform ? platformUser : user, parishes: platform ? [] : [parish] });
+  }, { code: CODE, draft, authed, user: platform ? platformUser : (personaOf(name) || user), parishes: platform ? [] : [parish] });
   const page = await ctx.newPage();
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -416,7 +445,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     if (!api) return route.continue();
     if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
-    const body = mock(url.pathname + url.search, authed, platform);
+    const body = mock(url.pathname + url.search, authed, platform, personaOf(name));
     return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
   });
   const row = { screen: name, view: view.id };

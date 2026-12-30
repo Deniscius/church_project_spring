@@ -90,6 +90,9 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .row-item small { display: block; color: var(--muted); font-size: 1rem; }
 .row-item .due { color: var(--warning); }
 .row-item .text-action { flex: none; }
+.drawer { flex-wrap: wrap; }
+.dialog-body .form-field + .form-field { margin-top: 14px; }
+.drawer-actions { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .check-line { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 12px; cursor: pointer; }
 .check-line input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
 

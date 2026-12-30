@@ -65,6 +65,10 @@ public class MultiTenantLoginResponse implements Serializable {
 
         @JsonProperty("isGlobal")
         private Boolean isGlobal;
+
+        /** Dernier jour d'accès d'un stagiaire. */
+        @JsonProperty("stageFin")
+        private java.time.LocalDate stageFin;
     }
 
     /** Accès à une paroisse. */

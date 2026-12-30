@@ -92,7 +92,8 @@ public class DemandeReceiptService {
         return ReceiptPdf.render(new ReceiptPdf.Receipt(
                 parish(paroisse), "MS-EXEMPLE", "Exemple", true, "Payée", 5000, 0, "Espèces", true,
                 "Action de grâce pour la famille Mensah.", "Messe ordinaire",
-                List.of(LocalDate.now().plusDays(3)), LocalTime.of(7, 0), "Jean Mensah", "+228 90 00 00 00", LocalDateTime.now()));
+                List.of(LocalDate.now().plusDays(3)), LocalTime.of(7, 0), "Jean Mensah", "+228 90 00 00 00", LocalDateTime.now(),
+                "Afi Lawson", "Afi Lawson"));
     }
 
     private ReceiptPdf.Receipt receipt(Demande demande, List<DemandeDate> dates, Facture facture, DetailsPaiement payment, String code) {
@@ -119,7 +120,9 @@ public class DemandeReceiptService {
                 time,
                 FideleNameUtils.format(demande.getPrenomFidele(), demande.getNomFidele()),
                 demande.getTelFidele(),
-                demande.getCreatedAt());
+                demande.getCreatedAt(),
+                demande.getEnregistreParNom(),
+                paid && payment != null ? payment.getEncaisseurNom() : null);
     }
 
     private ReceiptPdf.Parish parish(Paroisse paroisse) {

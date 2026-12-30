@@ -3,6 +3,7 @@ package com.eyram.dev.church_project_spring.business.service.impl;
 import com.eyram.dev.church_project_spring.business.DTO.response.CelebrationSlotResponse;
 import com.eyram.dev.church_project_spring.business.DTO.response.DemandeResponse;
 import com.eyram.dev.church_project_spring.business.entities.*;
+import com.eyram.dev.church_project_spring.business.enums.StatutPaiementEnum;
 import com.eyram.dev.church_project_spring.business.mappers.DemandeMapper;
 import com.eyram.dev.church_project_spring.business.repositories.*;
 import com.eyram.dev.church_project_spring.business.service.DemandePaymentEligibilityService;
@@ -80,6 +81,7 @@ class DemandeResponseAssembler {
                     LocalDateTime dateDetailsPaiement = null;
                     String idTransaction = null;
                     String numero = null;
+                    String encaisseurNom = null;
 
                     if (facture != null) {
                         facturePublicId = facture.getPublicId();
@@ -89,6 +91,7 @@ class DemandeResponseAssembler {
                             dateDetailsPaiement = details.getDateDetailsPaiement();
                             idTransaction = details.getIdTransaction();
                             numero = details.getNumero();
+                            encaisseurNom = details.getStatutPaiement() == StatutPaiementEnum.PAYE ? details.getEncaisseurNom() : null;
                         }
                     }
 
@@ -154,7 +157,9 @@ class DemandeResponseAssembler {
                             refFacture,
                             dateDetailsPaiement,
                             idTransaction,
-                            numero
+                            numero,
+                            base.enregistreParNom(),
+                            encaisseurNom
                     );
                 })
                 .toList();

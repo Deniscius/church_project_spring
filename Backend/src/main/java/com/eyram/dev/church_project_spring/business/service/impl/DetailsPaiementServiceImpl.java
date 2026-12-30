@@ -30,6 +30,8 @@ import com.eyram.dev.church_project_spring.business.utils.exception.AlreadyExist
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.shared.PageResponse;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
+import com.eyram.dev.church_project_spring.business.service.caisse.AuteurGuichet;
+import com.eyram.dev.church_project_spring.business.service.caisse.AuteursGuichet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +59,7 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
     private final CashPaymentSupport cashPaymentSupport;
     private final ParishLedgerService parishLedgerService;
     private final DemandePaymentEligibilityService demandePaymentEligibilityService;
+    private final AuteursGuichet auteursGuichet;
 
     @Override
     public DetailsPaiementResponse create(DetailsPaiementRequest request) {
@@ -108,6 +111,7 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
                 existingDetails.setIdTransaction(request.idTransaction());
             }
 
+            recuPar(existingDetails, auteursGuichet.courant());
             cashPaymentSupport.applyFeeSnapshot(existingDetails, typePaiement.getMode(), request.montant());
             DetailsPaiement reactivatedDetails = detailsPaiementRepository.save(existingDetails);
             syncPaymentStatus(facture, effectiveStatus, request.dateDetailsPaiement());
@@ -124,6 +128,7 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
             detailsPaiement.setIdTransaction(generateTransactionId(facture));
         }
 
+        recuPar(detailsPaiement, auteursGuichet.courant());
         cashPaymentSupport.applyFeeSnapshot(detailsPaiement, typePaiement.getMode(), request.montant());
         DetailsPaiement savedDetailsPaiement = detailsPaiementRepository.save(detailsPaiement);
         syncPaymentStatus(facture, effectiveStatus, request.dateDetailsPaiement());
@@ -221,6 +226,11 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
 
     @Override
     public DetailsPaiementResponse encaisserCaisse(UUID demandePublicId) {
+        return encaisserCaisse(demandePublicId, null);
+    }
+
+    @Override
+    public DetailsPaiementResponse encaisserCaisse(UUID demandePublicId, AuteurGuichet transmis) {
         Demande demande = demandeRepository.findForCashByPublicId(demandePublicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Demande introuvable"));
         tenantAccessService.checkParoisseAccess(demande.getParoisse());
@@ -261,11 +271,7 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
         details.setFacture(facture);
         details.setNumero(demande.getCodeSuivie() != null ? demande.getCodeSuivie() : "CAISSE");
         details.setProvider(CashPaymentSupport.PROVIDER_CAISSE_LOCALE);
-        var encaisseur = tenantAccessService.getCurrentUser();
-        details.setEncaisseurNom(encaisseur.getFullName() != null && !encaisseur.getFullName().isBlank()
-                ? encaisseur.getFullName()
-                : encaisseur.getUsername());
-        details.setEncaisseurUserPublicId(encaisseur.getPublicId());
+        recuPar(details, transmis != null ? transmis : auteursGuichet.courant());
         if (details.getIdTransaction() == null || details.getIdTransaction().isBlank()
                 || priorOnline) {
             details.setIdTransaction(generateTransactionId(facture));
@@ -307,6 +313,13 @@ public class DetailsPaiementServiceImpl implements DetailsPaiementService {
         return new CaissePageResponse(totaux.total(), totaux.jour(), totaux.mois(), totaux.nombre(),
                 PageResponse.of(caisseRepository.lignes(paroisse.getId(), recherche, taille, (long) numero * taille),
                         numero, taille, totaux.trouves()));
+    }
+
+    /** Les espèces entrent dans la caisse de la personne qui les a reçues, jusqu'à sa clôture. */
+    private static void recuPar(DetailsPaiement details, AuteurGuichet auteur) {
+        details.setEncaisseurNom(auteur.nom());
+        details.setEncaisseurUserPublicId(auteur.publicId());
+        details.setCaisseSuivie(true);
     }
 
     private void creditParishIfPaid(DetailsPaiement details, Facture facture, StatutPaiementEnum statut) {

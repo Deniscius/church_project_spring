@@ -15,7 +15,8 @@ public class AuthenticationStampService {
     private final JdbcTemplate jdbc;
     private final CacheManager caches;
     public long currentVersion(UUID user) {
-        var versions=jdbc.query("SELECT token_version FROM users WHERE public_id=? AND is_active=true AND status_del=false",
+        var versions=jdbc.query("SELECT token_version FROM users WHERE public_id=? AND is_active=true AND status_del=false"
+                + " AND (stage_fin IS NULL OR stage_fin >= (now() AT TIME ZONE 'Africa/Lome')::date)",
                 (row,n)->row.getLong(1),user);
         if(versions.size()!=1) throw new CredentialsExpiredException("Session révoquée");
         return versions.get(0);

@@ -58,6 +58,7 @@ public final class SyncService {
             var claimed=store.claimAttempt(entry,payload);if(claimed==null)continue;entry=claimed;payload=(ObjectNode)entry.path("preparedPayload");
             if(!active.getAsBoolean())throw new InterruptedException("Transmission interrompue");
             var command=json.createObjectNode().put("operationId",entry.path("id").asText()).put("kind",entry.path("kind").asText());command.set("payload",payload);
+            String author=LocalStore.recordedBy(entry);if(!domainKind(entry)&&!author.isBlank())command.put("recordedBy",author);
             try {
                 var result=api.post("desktop/operations",command);
                 if(!active.getAsBoolean())throw new InterruptedException("Transmission interrompue");
@@ -74,6 +75,7 @@ public final class SyncService {
         if(sent+rejected+blocked==0)return "Aucune opération en attente de transmission.";
         return "Transmission terminée : "+sent+" confirmée(s), "+rejected+" à corriger, "+blocked+" bloquée(s).";
     }
+    private static boolean domainKind(ObjectNode entry){return Set.of("PASTORAL","COLLECTION_DRAFT","LITURGY_ASSIGNMENTS").contains(entry.path("kind").asText());}
     private IllegalArgumentException sharedProtocolRequired(){return new IllegalArgumentException("Le service doit être mis à jour avant la transmission de l'espace paroissial partagé. Votre travail est conservé.");}
     private void validateConfirmation(ObjectNode entry,JsonNode result)throws IOException{
         String kind=entry.path("kind").asText();var payload=entry.path("payload");

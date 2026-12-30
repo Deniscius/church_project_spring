@@ -43,7 +43,7 @@ class PastoralIntegrationTest {
         var user=new com.eyram.dev.church_project_spring.business.entities.User();user.setPublicId(actor);when(access.getCurrentUser()).thenReturn(user);
         var c=command(EntityKind.STRUCTURE,UUID.randomUUID(),0,new Structure("Commission",StructureKind.COMMISSION,null,true));
         var payload=json.createObjectNode().put("paroissePublicId",parish.toString()).put("entityId",c.entityId().toString()).put("version",0);payload.set("values",json.valueToTree(c));
-        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(c.operationId(),"PASTORAL",payload);
+        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(c.operationId(),"PASTORAL",payload,null);
         var first=desktop.execute(op);assertThat(desktop.execute(op).toString()).isEqualTo(first.toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pastoral_structure WHERE public_id=?",Long.class,c.entityId())).isEqualTo(1);
         user("pastoral:read");assertThatThrownBy(()->desktop.execute(op)).isInstanceOf(AccessDeniedException.class);
@@ -71,20 +71,20 @@ class PastoralIntegrationTest {
         UUID operation=UUID.randomUUID();var draft=json.createObjectNode().put("operationId",operation.toString()).put("version",0).put("collectedOn",from.toString()).put("title","Comptage fictif").put("declaredTotal",100);
         draft.putArray("lines").addObject().put("categoryCode","FIRST").put("amount",100).put("place","Église");
         var payload=json.createObjectNode().put("paroissePublicId",parish.toString()).put("version",0);payload.set("values",draft);
-        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(operation,"COLLECTION_DRAFT",payload);
+        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(operation,"COLLECTION_DRAFT",payload,null);
         var result=desktop.execute(op);assertThat(desktop.execute(op).toString()).isEqualTo(result.toString());UUID id=UUID.fromString(result.path("publicId").asText());
         collections.submit(parish,id,new com.eyram.dev.church_project_spring.business.service.collections.CollectionModels.Decision(0L,"Contrôle"));
         UUID next=UUID.randomUUID();draft.put("operationId",next.toString()).put("version",1);payload.put("entityId",id.toString()).put("version",1);
-        assertThatThrownBy(()->desktop.execute(new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(next,"COLLECTION_DRAFT",payload))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(()->desktop.execute(new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(next,"COLLECTION_DRAFT",payload,null))).isInstanceOf(BusinessRuleException.class);
     }
     @Test void desktopTeamEditsRequireAnUnpublishedActiveEvent()throws Exception{
         var account=new com.eyram.dev.church_project_spring.business.entities.User();account.setPublicId(actor);when(access.getCurrentUser()).thenReturn(account);user("schedule:read","schedule:manage");
         var priest=liturgy.participant(parish,new com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.ParticipantInput("Prêtre fictif",com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.ParticipantKind.PRIEST,null));
         var event=liturgy.create(parish,new com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.EventInput("Adoration",com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.Kind.ADORATION,from.atTime(18,0),from.atTime(19,0),"Église",0L));
         var payload=json.createObjectNode().put("paroissePublicId",parish.toString()).put("entityId",event.toString()).put("version",0);var team=payload.putObject("values").put("version",0).put("reason","Équipe initiale");team.putArray("assignments").addObject().put("participantId",priest.toString()).put("roleCode","CELEBRANT");
-        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(UUID.randomUUID(),"LITURGY_ASSIGNMENTS",payload);desktop.execute(op);
+        var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(UUID.randomUUID(),"LITURGY_ASSIGNMENTS",payload,null);desktop.execute(op);
         liturgy.transition(parish,event,new com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.Transition(1L,com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.Status.PUBLISHED));
-        payload.put("version",2);team.put("version",2);assertThatThrownBy(()->desktop.execute(new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(UUID.randomUUID(),"LITURGY_ASSIGNMENTS",payload))).hasMessageContaining("brouillon");
+        payload.put("version",2);team.put("version",2);assertThatThrownBy(()->desktop.execute(new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(UUID.randomUUID(),"LITURGY_ASSIGNMENTS",payload,null))).hasMessageContaining("brouillon");
     }
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
     long parish(UUID id){return jdbc.queryForObject("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active) SELECT ?,?,'Fictif',id,'ACTIVE',true FROM doyenne ORDER BY id LIMIT 1 RETURNING id",Long.class,id,"Pastorale "+id);}

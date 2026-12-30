@@ -36,6 +36,7 @@ public final class ParishLoginService{
     api.clear();if(failure instanceof ApiClient.ApiException refused&&(refused.status()==401||refused.status()==403)){try{credentials.verify(deployment.apiUrl(),username,password);credentials.revoke(deployment.apiUrl(),username);}catch(Exception ignored){/* A wrong password must not invalidate another user's prepared identity. */}}
     if(!DeviceCredentials.unavailable(failure)||credentials.read(deployment.apiUrl(),username)==null)throw failure;
     var ticket=credentials.verify(deployment.apiUrl(),username,password);store=LocalStore.unlock(file,deployment.apiUrl(),username,ticket.key().toCharArray(),ticket.owner());
+    if(internshipOver(store.get("session")))throw new IllegalArgumentException("Votre période de stage est terminée. Adressez-vous à l’administrateur de la paroisse.");
     if(!store.workspaceReady(deployment.parishId()))throw new IllegalArgumentException("Une première connexion au service est nécessaire sur ce poste.");
     store.attachParishJournal(deployment.parishId(),credentials.parishKey(deployment.apiUrl(),deployment.parishId()),false);
     return new Result(null,store,store.get("session"),onlyParish(store.get("parishes"),deployment.parishId()),deployment.parishId());
@@ -67,6 +68,11 @@ public final class ParishLoginService{
    store.attachParishJournal(deployment.parishId(),credentials.parishKey(deployment.apiUrl(),deployment.parishId()),true);
    return new Result(api,store,prepared.session(),allowed,deployment.parishId());
   }catch(Exception failure){api.clear();if(store!=null)store.close();throw failure;}finally{Arrays.fill(password,'\0');}
+ }
+ /** Sans connexion, la date gardée sur le poste arrête aussi l’accès du stagiaire. */
+ public static boolean internshipOver(JsonNode session){
+  String end=session.path("user").path("stageFin").asText("");
+  try{return !end.isBlank()&&java.time.LocalDate.now(java.time.ZoneId.of("Africa/Lome")).isAfter(java.time.LocalDate.parse(end));}catch(java.time.DateTimeException unreadable){return false;}
  }
  public record Reconnected(ApiClient api,JsonNode session,JsonNode parishes,DeviceCredentials.Ticket ticket){}
  public static Reconnected authenticateReconnect(String owner,ParishDeployment deployment,DeviceCredentials credentials,String username,char[] password)throws Exception{

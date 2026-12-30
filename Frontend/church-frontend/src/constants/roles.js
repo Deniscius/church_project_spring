@@ -24,7 +24,7 @@ export const ROLE_DESCRIPTIONS = {
   CURE: 'Curé - Consultation et validation des demandes',
   SECRETAIRE: 'Secrétaire - Demandes et encaissements en caisse',
   ADMIN: 'Administrateur - Gestion complète de sa paroisse et de son équipe',
-  COMPTABLE_LOCAL: 'Comptable paroissial - Trésorerie locale et demandes de virement',
+  COMPTABLE_LOCAL: 'Comptable paroissial - Réception des espèces, trésorerie locale et demandes de virement',
   COMPTABLE: 'Comptable plateforme - Abonnements, reversements et catalogue par défaut',
   SUPER_ADMIN: 'Super Administrateur - Administration de la plateforme et assistance aux paroisses',
 };

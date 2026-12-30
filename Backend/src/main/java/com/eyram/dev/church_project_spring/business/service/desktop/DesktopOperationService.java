@@ -24,7 +24,7 @@ import java.util.*;
 
 @Service
 public class DesktopOperationService {
-    public record Operation(@NotNull UUID operationId, @NotBlank String kind, @NotNull JsonNode payload) {}
+    public record Operation(@NotNull UUID operationId, @NotBlank String kind, @NotNull JsonNode payload, UUID recordedBy) {}
     public record Cash(@NotNull UUID demandePublicId, @NotNull @Positive Integer expectedMontant) {}
     public record Mutation(@NotNull UUID demandePublicId, @NotNull LocalDateTime expectedUpdatedAt, String intention, StatutValidationEnum statut) {}
     private final com.eyram.dev.church_project_spring.business.service.pastoral.PastoralService pastoral;
@@ -40,12 +40,15 @@ public class DesktopOperationService {
     private final DemandeRepository demandeRepository;
     private final TenantAccessService access;
     private final ParishStorageDirectory storage;
+    private final com.eyram.dev.church_project_spring.business.service.caisse.AuteursGuichet authors;
     public DesktopOperationService(JdbcTemplate jdbc, ObjectMapper json, Validator validator,
             DemandeService demandes, DetailsPaiementService paiements, ParoisseRepository parishes,
             DemandeRepository demandeRepository, TenantAccessService access, EntityManager entities, ParishStorageDirectory storage,
             com.eyram.dev.church_project_spring.business.service.pastoral.PastoralService pastoral,
             com.eyram.dev.church_project_spring.business.service.collections.CollectionService collections,
-            com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyService liturgy) {
+            com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyService liturgy,
+            com.eyram.dev.church_project_spring.business.service.caisse.AuteursGuichet authors) {
+        this.authors=authors;
         this.pastoral=pastoral;this.collections=collections;this.liturgy=liturgy;
         this.jdbc=jdbc; this.json=json; this.validator=validator; this.demandes=demandes;
         this.paiements=paiements; this.parishes=parishes; this.demandeRepository=demandeRepository; this.access=access; this.entities=entities; this.storage=storage;
@@ -109,7 +112,7 @@ public class DesktopOperationService {
         if (request!=null) {
             var modes=jdbc.queryForList("SELECT mode FROM type_paiement WHERE public_id=? AND status_del=false",String.class,request.typePaiementPublicId());
             if(modes.size()!=1||!"ESPECES".equals(modes.get(0)))throw new BusinessRuleException("Sur le desktop, seul le paiement en espèces est disponible.");
-            result=demandes.create(request);
+            result=demandes.create(request,authors.transmis(input.recordedBy(),parishes.findByPublicIdAndStatusDelFalse(parish).orElseThrow()));
         }
         else {
             // Refresh after the row lock: another device may have changed it since authorization.
@@ -120,7 +123,7 @@ public class DesktopOperationService {
             if(cash!=null) {
                 if(target.getMontant().intValueExact()!=cash.expectedMontant())
                     throw new BusinessRuleException("Montant modifié : actualisez avant de confirmer l'encaissement");
-                paiements.encaisserCaisse(id);
+                paiements.encaisserCaisse(id,authors.transmis(input.recordedBy(),target.getParoisse()));
             } else {
                 if(!Objects.equals(target.getUpdatedAt(),mutation.expectedUpdatedAt()))
                     throw new BusinessRuleException("Cette demande a été modifiée sur le serveur. Actualisez et rapprochez les changements.");

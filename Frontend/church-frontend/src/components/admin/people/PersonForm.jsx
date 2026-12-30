@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ROLES } from '../../../constants/roles';
 import { ROUTES } from '../../../constants/routes';
 import { usePlatformSave } from '../../../hooks/queries/usePlatform';
 import { userService } from '../../../services/user.service';
@@ -9,6 +10,7 @@ import AppButton from '../../ui/AppButton';
 import AppDialog from '../../ui/AppDialog';
 import CheckLine from '../../ui/CheckLine';
 import ChoiceList from '../../ui/ChoiceList';
+import InternFields from './InternFields';
 
 /**
  * Rôle et accès d’une personne ; le reste lui appartient.
@@ -19,10 +21,13 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removal, read
   const navigate = useNavigate();
   const [role, setRole] = useState(person.role);
   const [active, setActive] = useState(person.isActive !== false);
+  const [stageFin, setStageFin] = useState(person.stageFin || null);
+  const [problem, setProblem] = useState('');
   const [removing, setRemoving] = useState(false);
   const save = usePlatformSave();
   const run = (action, info) => save.mutate(action, () => navigate(backTo, { state: { info } }));
   const name = personName(person);
+  const canBeIntern = role === ROLES.SECRETAIRE;
   const choices = jobs.some((job) => job.value === person.role) ? jobs : [{ value: person.role, label: formatRole(person.role) }, ...jobs];
 
   return (
@@ -30,6 +35,8 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removal, read
       className="page-form"
       onSubmit={(event) => {
         event.preventDefault();
+        if (canBeIntern && stageFin === '') { setProblem('Choisissez le dernier jour du stage.'); return; }
+        setProblem('');
         run(() => userService.update(person.publicId, {
           nom: person.nom || '',
           prenom: person.prenom || '',
@@ -40,6 +47,7 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removal, read
           role,
           isActive: isSelf || active,
           isGlobal: Boolean(person.isGlobal),
+          stageFin: canBeIntern ? stageFin : null,
         }), `${name} : modification enregistrée.`);
       }}
     >
@@ -51,8 +59,9 @@ export default function PersonForm({ person, jobs, isSelf, backTo, removal, read
       </dl>
       {isSelf ? <p>Votre nom, votre téléphone, votre e-mail et votre mot de passe se changent dans <Link className="linkish" to={ROUTES.PROFILE}>votre profil</Link>.</p> : null}
       {readOnly ? null : <ChoiceList legend="Rôle" options={choices} value={role} onChange={setRole} />}
+      {canBeIntern && !isSelf && !readOnly ? <InternFields value={stageFin} onChange={(value) => { setProblem(''); setStageFin(value); }} /> : null}
       {isSelf || readOnly ? null : <CheckLine label="Peut se connecter" checked={active} onChange={setActive} />}
-      {save.error && !removing ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
+      {problem || (save.error && !removing) ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
       <div className="button-row">
         {readOnly ? null : <AppButton type="submit" loading={save.isPending}>Enregistrer</AppButton>}
         {isSelf ? null : <button type="button" className="text-action danger" onClick={() => { save.reset(); setRemoving(true); }}>{removal.label}</button>}

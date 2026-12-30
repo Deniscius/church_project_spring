@@ -32,6 +32,8 @@ import com.eyram.dev.church_project_spring.business.utils.IntentionTextUtils;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
 import com.eyram.dev.church_project_spring.business.utils.exception.TrackingIdNotFoundException;
+import com.eyram.dev.church_project_spring.business.service.caisse.AuteurGuichet;
+import com.eyram.dev.church_project_spring.business.service.caisse.AuteursGuichet;
 import lombok.RequiredArgsConstructor;
 import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
 import lombok.extern.slf4j.Slf4j;
@@ -103,16 +105,23 @@ public class DemandeServiceImpl implements DemandeService {
     private final DemandeResponseAssembler assembler;
     private final DemandeDatesPlanner planner;
     private final DemandeEmails emails;
+    private final AuteursGuichet auteursGuichet;
 
     @Override
     @com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope
     public DemandeResponse create(DemandeRequest request) {
+        return create(request, null);
+    }
+
+    @Override
+    @com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope
+    public DemandeResponse create(DemandeRequest request, AuteurGuichet auteur) {
         try (LecturesDepot lectures = LecturesDepot.ouvrir()) {
-            return deposer(request);
+            return deposer(request, auteur);
         }
     }
 
-    private DemandeResponse deposer(DemandeRequest request) {
+    private DemandeResponse deposer(DemandeRequest request, AuteurGuichet transmis) {
 
         Paroisse paroisse = paroisseRepository.findByPublicIdAndStatusDelFalse(request.paroissePublicId())
                 .orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
@@ -184,6 +193,11 @@ public class DemandeServiceImpl implements DemandeService {
         demande.setForfaitTarif(forfaitTarif);
         demande.setHoraire(horaire);
         demande.setUser(user);
+        AuteurGuichet auteur = transmis != null ? transmis : auteursGuichet.auGuichet(paroisse).orElse(null);
+        if (auteur != null) {
+            demande.setEnregistreParPublicId(auteur.publicId());
+            demande.setEnregistreParNom(auteur.nom());
+        }
         demande.setTypePaiement(typePaiement);
         demande.setMontant(forfaitTarif.getMontantForfait());
         demande.setCodeSuivie(generateTrackingCode(paroisse));

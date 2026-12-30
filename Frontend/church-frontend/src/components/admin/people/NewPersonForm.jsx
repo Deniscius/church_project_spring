@@ -1,21 +1,24 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePlatformSave } from '../../../hooks/queries/usePlatform';
+import { ROLES } from '../../../constants/roles';
 import { userService } from '../../../services/user.service';
 import { emailError } from '../../../utils/email';
+import { formatDate } from '../../../utils/formatDate';
 import { PARISH_JOBS, isPlatformRole, randomPassword, usualUsername } from '../../../utils/teamRoles';
 import AppButton from '../../ui/AppButton';
 import AppInput from '../../ui/AppInput';
 import EmailInput from '../../ui/EmailInput';
 import AppSelect from '../../ui/AppSelect';
 import ChoiceList from '../../ui/ChoiceList';
+import InternFields from './InternFields';
 
 /**
  * Ouvre un compte, puis affiche une seule fois ce qu’il faut remettre à la personne.
  * parishes : paroisses au choix ; sans cette liste, la paroisse est celle de parishId.
  */
 export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', parishes = null, backTo, submitLabel }) {
-  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', email: '', username: '', password: '', role: jobs[0].value, parishId });
+  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', email: '', username: '', password: '', role: jobs[0].value, parishId, stageFin: null });
   const [problem, setProblem] = useState('');
   const [created, setCreated] = useState(null);
   const save = usePlatformSave();
@@ -23,6 +26,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
   const change = (name) => (event) => set({ [name]: event.target.value });
   const username = form.username.trim() || usualUsername(form);
   const isGlobal = isPlatformRole(form.role);
+  const canBeIntern = form.role === ROLES.SECRETAIRE;
 
   const submit = (event) => {
     event.preventDefault();
@@ -30,6 +34,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
       [form.prenom.trim().length < 2, 'Écrivez le prénom.'],
       [form.nom.trim().length < 2, 'Écrivez le nom.'],
       [!isGlobal && !form.parishId, 'Choisissez la paroisse.'],
+      [canBeIntern && form.stageFin === '', 'Choisissez le dernier jour du stage.'],
       [!/^[A-Za-z0-9._-]{3,100}$/.test(username), 'L’identifiant contient au moins 3 lettres ou chiffres, sans espace ni accent.'],
       [emailError(form.email), emailError(form.email)],
       [form.password.length < 8, 'Le mot de passe contient au moins 8 caractères.'],
@@ -46,6 +51,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
       role: form.role,
       isActive: true,
       isGlobal,
+      stageFin: canBeIntern ? form.stageFin : null,
       paroisses: isGlobal ? [] : [{ paroisseId: form.parishId, roleParoisse: PARISH_JOBS.find((job) => job.value === form.role).title }],
     }), (user) => setCreated({ ...user, password: form.password }));
   };
@@ -58,6 +64,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
         <dl className="facts">
           <div><dt>Identifiant</dt><dd>{created.username || username}</dd></div>
           <div><dt>Mot de passe</dt><dd>{created.password}</dd></div>
+          {created.stageFin ? <div><dt>Accès</dt><dd>Jusqu’au {formatDate(created.stageFin)}</dd></div> : null}
           {created.email ? <div><dt>E-mail</dt><dd>{created.email}</dd></div> : null}
         </dl>
         <p>{created.email ? 'À sa première connexion, Missanye lui demandera de confirmer cette adresse avec un code.' : 'À sa première connexion, Missanye lui proposera d’ajouter son adresse e-mail.'}</p>
@@ -72,6 +79,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
         <div className="form-field"><label htmlFor="team-last">Nom</label><AppInput id="team-last" maxLength={100} autoComplete="off" value={form.nom} onChange={change('nom')} /></div>
       </div>
       <ChoiceList legend="Son rôle" options={jobs} value={form.role} onChange={(role) => set({ role })} />
+      {canBeIntern ? <InternFields value={form.stageFin} onChange={(stageFin) => set({ stageFin })} /> : null}
       {parishes && !isGlobal ? (
         <div className="form-field">
           <label htmlFor="team-parish">Sa paroisse</label>

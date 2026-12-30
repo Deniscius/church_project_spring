@@ -106,12 +106,26 @@ public final class LocalStore implements AutoCloseable {
     }
     private boolean sharedName(String name){return parishJournal!=null&&(name.startsWith("entry:")||name.startsWith("local-receipt:")||name.equals("catalogue:"+journalParish)||name.equals("catalogue-revision:"+journalParish)||name.equals("demand-cursor:"+journalParish)||name.equals("demands:"+journalParish));}
     private String entryParish(JsonNode entry){return entry.path("parish").asText(entry.path("payload").path("paroissePublicId").asText(entry.path("localSnapshot").path("paroissePublicId").asText()));}
+    public static String fullName(JsonNode user){
+        String name=(user.path("prenom").asText("").trim()+" "+user.path("nom").asText("").trim()).trim();return name.isEmpty()?user.path("username").asText(""):name;
+    }
+    /** Personne qui a servi le fidèle, même si un collègue transmet plus tard. */
+    public static String recordedBy(JsonNode entry){return entry.path("finalizedBy").asText(entry.path("createdBy").asText(""));}
+    public static String recordedByName(JsonNode entry){return entry.path("finalizedByFullName").asText(entry.path("createdByFullName").asText(""));}
+    /**
+     * Encaissement transmis, puis annulé par l'administrateur : la copie du service, plus récente que le paiement,
+     * indique de nouveau « non payée ». Une copie plus ancienne ne prouve rien.
+     */
+    public static boolean cashCancelled(JsonNode cash,JsonNode row){
+        if(!"SENT".equals(cash.path("state").asText())||!"NON_PAYE".equals(row.path("statutPaiement").asText()))return false;
+        try{return java.time.LocalDateTime.parse(row.path("updatedAt").asText()).isAfter(java.time.LocalDateTime.parse(cash.path("result").path("dateDetailsPaiement").asText()));}catch(java.time.DateTimeException unknown){return false;}
+    }
     private ObjectNode auditEntry(ObjectNode entry,JsonNode previous)throws Exception{
         var value=entry.deepCopy();var user=get("session").path("user");
         if(previous.isObject()&&previous.has("createdBy")){
-            for(String field:List.of("createdBy","createdByName","createdByRole"))value.set(field,previous.path(field));
-        }else{value.put("createdBy",owner).put("createdByName",user.path("username").asText()).put("createdByRole",user.path("role").asText());}
-        if("DRAFT".equals(previous.path("state").asText())&&"PENDING".equals(value.path("state").asText()))value.put("finalizedBy",owner);
+            for(String field:List.of("createdBy","createdByName","createdByRole","createdByFullName"))if(previous.has(field))value.set(field,previous.path(field));
+        }else{value.put("createdBy",owner).put("createdByName",user.path("username").asText()).put("createdByRole",user.path("role").asText()).put("createdByFullName",fullName(user));}
+        if("DRAFT".equals(previous.path("state").asText())&&"PENDING".equals(value.path("state").asText()))value.put("finalizedBy",owner).put("finalizedByFullName",fullName(user));
         value.put("updatedBy",owner).put("localUpdatedAt",Instant.now().toString());return value;
     }
     /** Called only after account identity and parish membership are checked. Old account copies remain as backups. */
@@ -262,7 +276,7 @@ public final class LocalStore implements AutoCloseable {
     }
     public synchronized ObjectNode queueCash(JsonNode demand) throws Exception {
         String target=demand.path("publicId").asText();if(target.isBlank())throw new IllegalArgumentException("Demande serveur obligatoire");
-        for(var e:entries())if("CASH_PAYMENT".equals(e.path("kind").asText()) && !Set.of("REJECTED","SUPERSEDED","ARCHIVED").contains(e.path("state").asText()) && target.equals(e.path("payload").path("demandePublicId").asText()))
+        for(var e:entries())if("CASH_PAYMENT".equals(e.path("kind").asText()) && !Set.of("REJECTED","SUPERSEDED","ARCHIVED").contains(e.path("state").asText()) && target.equals(e.path("payload").path("demandePublicId").asText())&&!cashCancelled(e,demand))
             throw new IllegalArgumentException("Un encaissement existe déjà dans la file pour cette demande.");
         if("PAYE".equals(demand.path("statutPaiement").asText()))throw new IllegalArgumentException("Cette demande est déjà payée.");
         if(demand.has("paiementDisponible")&&!demand.path("paiementDisponible").asBoolean())throw new IllegalArgumentException("Cette demande n'autorise pas encore l'encaissement.");
@@ -276,7 +290,7 @@ public final class LocalStore implements AutoCloseable {
         var payload=JSON.createObjectNode().put("demandePublicId",target).put("expectedMontant",amount);
         var entry=JSON.createObjectNode().put("id",UUID.randomUUID().toString()).put("kind","CASH_PAYMENT").put("state","PENDING").put("createdAt",Instant.now().toString());
         if(dependency!=null)entry.put("dependsOn",dependency);
-        entry.set("payload",payload);entry.put("parish",demand.path("paroissePublicId").asText());entry.put("codeSuivie",demand.path("codeSuivie").asText());put("entry:"+entry.path("id").asText(),entry);return entry;
+        entry.set("payload",payload);entry.put("parish",demand.path("paroissePublicId").asText());entry.put("codeSuivie",demand.path("codeSuivie").asText()).put("createdByFullName",fullName(get("session").path("user")));put("entry:"+entry.path("id").asText(),entry);return entry;
     }
     public synchronized void returnToDraft(String id)throws Exception{
         var entry=(ObjectNode)get("entry:"+id);

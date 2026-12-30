@@ -581,13 +581,20 @@ class ApplicationStartupSmokeTest {
         String setCookie = login.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
         assertThat(setCookie).isNotBlank();
 
-        HttpHeaders cashHeaders = new HttpHeaders();
-        cashHeaders.set(HttpHeaders.COOKIE, setCookie.split(";", 2)[0]);
-        cashHeaders.setOrigin("http://localhost:5173");
-        cashHeaders.set("X-Requested-With", "XMLHttpRequest");
-        cashHeaders.setContentType(MediaType.APPLICATION_JSON);
+        HttpHeaders adminHeaders = new HttpHeaders();
+        adminHeaders.set(HttpHeaders.COOKIE, setCookie.split(";", 2)[0]);
+        adminHeaders.setOrigin("http://localhost:5173");
+        adminHeaders.set("X-Requested-With", "XMLHttpRequest");
+        adminHeaders.setContentType(MediaType.APPLICATION_JSON);
         String demandPublicId = created.path("publicId").asText();
-        assertTenantObjectIsolation(parish, demandPublicId,cashHeaders);
+        assertTenantObjectIsolation(parish, demandPublicId,adminHeaders);
+
+        // Même l'administrateur de la plateforme ne traite pas une demande : c'est le travail du secrétariat.
+        assertThat(restTemplate.postForEntity("/demandes", new HttpEntity<>(cashPayload, adminHeaders), String.class)
+                .getStatusCode().is4xxClientError()).isTrue();
+        assertThat(restTemplate.exchange("/details-paiement/caisse/" + demandPublicId, HttpMethod.POST,
+                new HttpEntity<>(adminHeaders), String.class).getStatusCode().value()).isEqualTo(403);
+        HttpHeaders cashHeaders = parishSession("ci-counter-secretary", UserRole.SECRETAIRE, parish);
 
         ResponseEntity<String> counterCreation = restTemplate.postForEntity(
                 "/demandes",
@@ -595,6 +602,8 @@ class ApplicationStartupSmokeTest {
                 String.class
         );
         assertThat(counterCreation.getStatusCode().value()).isEqualTo(201);
+        assertThat(objectMapper.readTree(counterCreation.getBody()).path("enregistreParNom").asText()).isEqualTo("CI Local");
+        assertThat(created.has("enregistreParNom")).isFalse();
 
         assertThat(created.path("natureForfait").asText()).isEqualTo("NORMALE");
         assertThat(created.path("validationRequise").asBoolean()).isFalse();
@@ -766,23 +775,7 @@ class ApplicationStartupSmokeTest {
                         String.class);
         assertThat(replay.getStatusCode().value()).isEqualTo(200);
         assertThat(objectMapper.readTree(replay.getBody())).isEqualTo(desktopDemand);
-        User colleague=new User();
-        colleague.setNom("Collègue");
-        colleague.setPrenom("CI");
-        colleague.setUsername("ci-colleague");
-        colleague.setEmail("ci-colleague@example.test");
-        colleague.setPassword(passwordEncoder.encode(PASSWORD));colleague.setRole(UserRole.SUPER_ADMIN);colleague.setIsGlobal(true);colleague.setIsActive(true);colleague.setStatusDel(false);userRepository.save(colleague);
-        var colleagueLogin =
-                restTemplate.postForEntity(
-                        "/auth/login",
-                        new HttpEntity<>(
-                                Map.of("username", "ci-colleague", "password", PASSWORD),
-                                loginHeaders),
-                        String.class);
-        HttpHeaders colleagueHeaders=new HttpHeaders();colleagueHeaders.putAll(cashHeaders);
-        colleagueHeaders.set(
-                HttpHeaders.COOKIE,
-                colleagueLogin.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";", 2)[0]);
+        HttpHeaders colleagueHeaders = parishSession("ci-colleague", UserRole.SECRETAIRE, parish);
         var colleagueReplay =
                 restTemplate.postForEntity(
                         "/desktop/operations",
@@ -896,12 +889,13 @@ class ApplicationStartupSmokeTest {
                             new com.lowagie.text.pdf.parser.PdfTextExtractor(pdf)
                                     .getTextFromPage(1)
                                     .replaceAll("\\s+", ""))
-                    .contains(localReference);
+                    .contains(localReference)
+                    .contains("EnregistréetencaisséparCILocal");
         }
         var localInvoice =
                 restTemplate.getForEntity("/facture/code-suivie/" + localReference, String.class);
         assertThat(localInvoice.getStatusCode().value()).isEqualTo(200);
-        assertSasPayHostedCheckout(payload,headers,cashHeaders,parish);
+        assertSasPayHostedCheckout(payload,headers,adminHeaders,cashHeaders,parish);
     }
 
     @Autowired private com.eyram.dev.church_project_spring.business.config.SasPayProperties sasPayProperties;
@@ -918,6 +912,7 @@ class ApplicationStartupSmokeTest {
             Map<String, Object> original,
             HttpHeaders publicHeaders,
             HttpHeaders adminHeaders,
+            HttpHeaders cashHeaders,
             Paroisse parish)
             throws Exception {
         var posted = new java.util.concurrent.ConcurrentHashMap<String, JsonNode>();
@@ -1105,7 +1100,7 @@ class ApplicationStartupSmokeTest {
                                     .postForEntity(
                                             "/details-paiement/caisse/"
                                                     + demand.path("publicId").asText(),
-                                            new HttpEntity<>(Map.of(), adminHeaders),
+                                            new HttpEntity<>(Map.of(), cashHeaders),
                                             String.class)
                                     .getStatusCode()
                                     .value())
@@ -1246,7 +1241,7 @@ class ApplicationStartupSmokeTest {
                                     .postForEntity(
                                             "/comptabilite/abonnements/checkout/"
                                                     + parish.getPublicId(),
-                                            new HttpEntity<>(Map.of(), adminHeaders),
+                                            new HttpEntity<>(Map.of(), cashHeaders),
                                             String.class)
                                     .getStatusCode()
                                     .value())

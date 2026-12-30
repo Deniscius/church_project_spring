@@ -43,6 +43,8 @@ public interface ParoisseAccessRepository extends JpaRepository<ParoisseAccess, 
     @Query("SELECT a FROM ParoisseAccess a WHERE a.paroisse = :paroisse ORDER BY a.id DESC")
     List<ParoisseAccess> findHistoryByParoisse(@Param("paroisse") Paroisse paroisse);
 
+    boolean existsByUserAndParoisse(User user, Paroisse paroisse);
+
     boolean existsByUserAndParoisseAndStatusDelFalse(User user, Paroisse paroisse);
 
     boolean existsByUserAndParoisseAndActiveTrueAndStatusDelFalse(User user, Paroisse paroisse);

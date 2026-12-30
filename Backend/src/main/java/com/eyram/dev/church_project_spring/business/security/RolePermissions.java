@@ -54,13 +54,7 @@ public final class RolePermissions {
                 Permission.SAAS_PLAN_MANAGE,
                 Permission.SUBSCRIPTION_READ,
                 Permission.SUBSCRIPTION_ACTIVATE,
-                Permission.DEMAND_EDIT,
-                Permission.DEMAND_DELETE,
-                Permission.DEMAND_VALIDATE,
                 Permission.DEMAND_AUDIT,
-                Permission.DEMAND_DATE_MANAGE,
-                Permission.PAYMENT_MANAGE,
-                Permission.PAYMENT_DELETE,
                 Permission.TREASURY_READ,
                 Permission.RECEIPT_MANAGE,
                 Permission.INVOICE_MANAGE,
@@ -101,13 +95,11 @@ public final class RolePermissions {
         platformAccountant.add(Permission.COLLECTION_READ);
         matrix.put(UserRole.COMPTABLE, immutable(platformAccountant));
 
+        // Traiter une demande et tenir la caisse reviennent au secrétariat ; accepter une messe spéciale, au curé.
+        // L'administrateur garde les corrections : annuler un encaissement ou une demande non payée.
         EnumSet<Permission> admin = EnumSet.of(
-                Permission.DEMAND_EDIT,
                 Permission.DEMAND_DELETE,
-                Permission.DEMAND_VALIDATE,
                 Permission.DEMAND_AUDIT,
-                Permission.DEMAND_DATE_MANAGE,
-                Permission.PAYMENT_MANAGE,
                 Permission.PAYMENT_DELETE,
                 Permission.TREASURY_READ,
                 Permission.SUBSCRIPTION_CHECKOUT,
@@ -140,6 +132,7 @@ public final class RolePermissions {
 
         EnumSet<Permission> secretary = EnumSet.copyOf(parishRead);
         secretary.add(Permission.DEMAND_EDIT);
+        secretary.add(Permission.DEMAND_DATE_MANAGE);
         secretary.add(Permission.PAYMENT_MANAGE);
         secretary.add(Permission.TREASURY_READ);
         secretary.add(Permission.CELEBRATION_MANAGE);

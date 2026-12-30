@@ -106,7 +106,7 @@ class RolePermissionsTest {
                 .collect(Collectors.toSet());
 
         assertTrue(authorities.contains("ROLE_ADMIN"));
-        assertTrue(authorities.contains(Permission.DEMAND_EDIT.authority()));
+        assertFalse(authorities.contains(Permission.DEMAND_EDIT.authority()));
         assertTrue(authorities.contains(Permission.USER_MANAGE.authority()));
         assertTrue(authorities.contains(Permission.PARISH_READ.authority()));
         assertTrue(authorities.contains(Permission.TREASURY_READ.authority()));
@@ -122,5 +122,17 @@ class RolePermissionsTest {
         assertTrue(RolePermissions.hasPermission(UserRole.CURE, Permission.COLLECTION_CLOSE));
         assertFalse(RolePermissions.hasPermission(UserRole.SUPER_ADMIN, Permission.COLLECTION_VALIDATE));
         assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE, Permission.COLLECTION_WRITE));
+    }
+
+    @Test
+    void onlyTheSecretaryHandlesRequestsAndCash() {
+        for (UserRole role : UserRole.values()) {
+            for (Permission permission : new Permission[]{Permission.DEMAND_EDIT, Permission.DEMAND_DATE_MANAGE, Permission.PAYMENT_MANAGE}) {
+                org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.SECRETAIRE, RolePermissions.hasPermission(role, permission), role + " " + permission);
+            }
+            org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.CURE, RolePermissions.hasPermission(role, Permission.DEMAND_VALIDATE), role.name());
+            org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.COMPTABLE_LOCAL, RolePermissions.hasPermission(role, Permission.TREASURY_MANAGE), role.name());
+            org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.ADMIN, RolePermissions.hasPermission(role, Permission.PAYMENT_DELETE), role.name());
+        }
     }
 }

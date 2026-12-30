@@ -81,6 +81,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Le nom de cette image contient aussi la version de Java, qui doit rester à 17.
+      - dependency-name: "maven"
     groups:
       backend-container:
         patterns:

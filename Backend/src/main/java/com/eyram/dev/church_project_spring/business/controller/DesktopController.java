@@ -1,7 +1,7 @@
 package com.eyram.dev.church_project_spring.business.controller;
 
 import com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

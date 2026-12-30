@@ -14,10 +14,10 @@ public final class CollectionModels {
     public record Categories(@NotNull @Size(min=1,max=60) List<@NotNull @Valid Category> categories) {}
     /** Messes où une quête se fait d'habitude : le comptage la propose alors tout seul. OTHER_DAYS : toutes sauf le premier dimanche du mois. */
     public enum Moment { EVERY_MASS, OTHER_DAYS, SUNDAYS, FIRST_SUNDAY, ON_DEMAND }
-    public record Line(@NotBlank @Size(max=40) String categoryCode,@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=WholeFrancAmountDeserializer.class) @PositiveOrZero @Max(1000000000000L) Long amount,
+    public record Line(@NotBlank @Size(max=40) String categoryCode,@tools.jackson.databind.annotation.JsonDeserialize(using=WholeFrancAmountDeserializer.class) @PositiveOrZero @Max(1000000000000L) Long amount,
         UUID eventId,LocalTime celebrationTime,@NotBlank @Size(max=150) String place) {}
     public record Draft(@NotNull UUID operationId,@NotNull LocalDate collectedOn,@NotBlank @Size(max=150) String title,
-        @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=WholeFrancAmountDeserializer.class) @PositiveOrZero @Max(1000000000000L) Long declaredTotal,@NotNull @PositiveOrZero Long version,
+        @tools.jackson.databind.annotation.JsonDeserialize(using=WholeFrancAmountDeserializer.class) @PositiveOrZero @Max(1000000000000L) Long declaredTotal,@NotNull @PositiveOrZero Long version,
         @NotNull @Size(max=100) List<@NotNull @Valid Line> lines) {}
     public record Decision(@NotNull @PositiveOrZero Long version,@NotBlank @Size(max=250) String reason) {}
     public record Reversal(@NotNull UUID operationId,@NotNull LocalDate postedOn,@NotBlank @Size(max=250) String reason) {}

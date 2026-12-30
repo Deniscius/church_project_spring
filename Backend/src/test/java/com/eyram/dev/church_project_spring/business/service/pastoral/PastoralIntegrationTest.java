@@ -30,7 +30,7 @@ class PastoralIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired com.eyram.dev.church_project_spring.business.service.collections.CollectionService collections;
     @Autowired com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyService liturgy;
-    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+    @Autowired tools.jackson.databind.ObjectMapper json;
     @MockitoBean TenantAccessService access;
     UUID parish,other,actor;long pid,otherPid;
     final LocalDate from=LocalDate.of(2026,12,1),to=LocalDate.of(2027,1,31);
@@ -72,7 +72,7 @@ class PastoralIntegrationTest {
         draft.putArray("lines").addObject().put("categoryCode","FIRST").put("amount",100).put("place","Église");
         var payload=json.createObjectNode().put("paroissePublicId",parish.toString()).put("version",0);payload.set("values",draft);
         var op=new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(operation,"COLLECTION_DRAFT",payload,null);
-        var result=desktop.execute(op);assertThat(desktop.execute(op).toString()).isEqualTo(result.toString());UUID id=UUID.fromString(result.path("publicId").asText());
+        var result=desktop.execute(op);assertThat(desktop.execute(op).toString()).isEqualTo(result.toString());UUID id=UUID.fromString(result.path("publicId").asString(""));
         collections.submit(parish,id,new com.eyram.dev.church_project_spring.business.service.collections.CollectionModels.Decision(0L,"Contrôle"));
         UUID next=UUID.randomUUID();draft.put("operationId",next.toString()).put("version",1);payload.put("entityId",id.toString()).put("version",1);
         assertThatThrownBy(()->desktop.execute(new com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService.Operation(next,"COLLECTION_DRAFT",payload,null))).isInstanceOf(BusinessRuleException.class);

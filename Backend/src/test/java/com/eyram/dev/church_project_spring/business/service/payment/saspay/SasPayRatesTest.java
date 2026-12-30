@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.eyram.dev.church_project_spring.business.config.SasPayProperties;
 import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

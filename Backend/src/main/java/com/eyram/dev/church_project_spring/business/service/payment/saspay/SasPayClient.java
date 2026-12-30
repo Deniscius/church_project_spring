@@ -2,7 +2,7 @@ package com.eyram.dev.church_project_spring.business.service.payment.saspay;
 
 import com.eyram.dev.church_project_spring.business.config.SasPayProperties;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -237,7 +237,7 @@ public class SasPayClient {
 
   public static String checkoutUrl(JsonNode data) {
     try {
-      var uri = URI.create(data.path("checkout_url").asText());
+      var uri = URI.create(data.path("checkout_url").asString(""));
       if (!"https".equals(uri.getScheme())
           || !java.util.Set.of("pay.saspay.me", "sandbox-checkout.saspay.me")
               .contains(uri.getHost())

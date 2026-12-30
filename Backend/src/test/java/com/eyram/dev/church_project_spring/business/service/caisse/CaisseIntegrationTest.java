@@ -12,7 +12,7 @@ import com.eyram.dev.church_project_spring.business.service.*;
 import com.eyram.dev.church_project_spring.business.service.desktop.DesktopOperationService;
 import com.eyram.dev.church_project_spring.business.utils.exception.AccountDisabledException;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.ZoneId;

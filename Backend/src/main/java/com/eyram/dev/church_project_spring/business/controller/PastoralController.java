@@ -22,7 +22,7 @@ public class PastoralController {
     }
     @PostMapping("/operations") public Saved command(@PathVariable UUID parishId,@Valid @RequestBody Command command){
         // Vérifiée à la saisie en ligne ; une reprise hors connexion ne passe pas par ici.
-        if(command.values()!=null)emails.requireReachable(command.values().path("email").asText(null));
+        if(command.values()!=null)emails.requireReachable(command.values().path("email").asString(null));
         return service.command(parishId,command);
     }
     @PostMapping(value="/import/apercu",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)

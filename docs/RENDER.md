@@ -5,7 +5,7 @@ Architecture cible :
 | Service | Type Render | Rôle |
 |---------|-------------|------|
 | `missanye-db` | PostgreSQL | Base Flyway / JPA |
-| `missanye-api` | Web (Docker) | Spring Boot 3 / Java 17 |
+| `missanye-api` | Web (Docker) | Spring Boot 4 / Java 17 |
 | `missanye-web` | Static Site | React (Vite) |
 
 Région : **Frankfurt (EU Central)** — plus proche du Togo que Oregon.  

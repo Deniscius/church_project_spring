@@ -6,7 +6,7 @@ import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +45,7 @@ class SasPayPaymentServiceTest {
 
   @Test
   void pendingDoesNotDeliver() throws Exception {
-    var data = (com.fasterxml.jackson.databind.node.ObjectNode) payment();
+    var data = (tools.jackson.databind.node.ObjectNode) payment();
     data.put("status", "PENDING");
     service.confirm(session, data);
     verifyNoInteractions(store, ledger, transactions);
@@ -64,7 +64,7 @@ class SasPayPaymentServiceTest {
         .executeWithoutResult(any());
     for (String field :
         java.util.List.of("requested_amount", "net_amount", "debited_amount", "fee_charge_mode")) {
-      var data = (com.fasterxml.jackson.databind.node.ObjectNode) payment();
+      var data = (tools.jackson.databind.node.ObjectNode) payment();
       data.put(field, field.equals("fee_charge_mode") ? "DEDUCTED" : "2499.00");
       service.confirm(session, data);
     }
@@ -75,7 +75,7 @@ class SasPayPaymentServiceTest {
   @Test
   void foreignCurrencyAndOutboundFundsCannotPayAnInvoice() throws Exception {
     for (String field : java.util.List.of("currency", "flow_direction", "transaction_type")) {
-      var data = (com.fasterxml.jackson.databind.node.ObjectNode) payment();
+      var data = (tools.jackson.databind.node.ObjectNode) payment();
       data.put(field, "WRONG");
       assertThatThrownBy(() -> service.confirm(session, data))
           .isInstanceOf(
@@ -103,7 +103,7 @@ class SasPayPaymentServiceTest {
   @Test
   void failedCancelledOrPendingStatusNeverDeliver() throws Exception {
     for (String state : java.util.List.of("FAILED", "CANCELLED", "PENDING")) {
-      var data = (com.fasterxml.jackson.databind.node.ObjectNode) payment();
+      var data = (tools.jackson.databind.node.ObjectNode) payment();
       data.put("status", state);
       service.confirm(session, data);
     }

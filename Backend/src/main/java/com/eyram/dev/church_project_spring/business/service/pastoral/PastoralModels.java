@@ -25,7 +25,7 @@ public final class PastoralModels {
         @NotNull Frequency frequency,DayOfWeek weekday,UUID afterCelebrationId,
         @NotBlank @Size(max=150) String place,@NotNull State state) {}
     public record Command(@NotNull UUID operationId,@NotNull UUID entityId,@NotNull EntityKind kind,
-        @NotNull @PositiveOrZero Long version,@NotNull com.fasterxml.jackson.databind.JsonNode values) {}
+        @NotNull @PositiveOrZero Long version,@NotNull tools.jackson.databind.JsonNode values) {}
     public record Saved(UUID id,long version,boolean replayed) {}
     public record Occurrence(UUID activityId,String title,LocalDate date,LocalDateTime startsAt,LocalDateTime endsAt,
         String place,State state,UUID structureId,String timing) {}

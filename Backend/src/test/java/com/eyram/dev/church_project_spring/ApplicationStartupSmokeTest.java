@@ -29,14 +29,14 @@ import com.eyram.dev.church_project_spring.business.repositories.TypeDemandeRepo
 import com.eyram.dev.church_project_spring.business.repositories.TypePaiementRepository;
 import com.eyram.dev.church_project_spring.business.repositories.UserRepository;
 import com.eyram.dev.church_project_spring.business.service.tenant.TenantCatalogBootstrapService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -44,6 +44,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+@org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -284,8 +285,8 @@ class ApplicationStartupSmokeTest {
         var changes=restTemplate.exchange(base+"/sync/changes?after=0",HttpMethod.GET,new HttpEntity<>(headers),String.class);
         assertThat(changes.getStatusCode().value()).isEqualTo(200);
         var feed=objectMapper.readTree(changes.getBody());
-        assertThat(feed.path("upserts").findValuesAsText("publicId")).contains(demandId);
-        assertThat(feed.path("upserts").findValuesAsText("statutPaiement")).contains("PAYE");
+        assertThat(feed.path("upserts").findValuesAsString("publicId")).contains(demandId);
+        assertThat(feed.path("upserts").findValuesAsString("statutPaiement")).contains("PAYE");
         var synthetic=new java.util.ArrayList<java.util.UUID>();
         try{
             new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status->{
@@ -534,9 +535,9 @@ class ApplicationStartupSmokeTest {
 
         assertThat(creation.getStatusCode().value()).isEqualTo(201);
         JsonNode created = objectMapper.readTree(creation.getBody());
-        String trackingCode = created.path("codeSuivie").asText();
+        String trackingCode = created.path("codeSuivie").asString("");
         assertThat(trackingCode).matches("^MS-[A-Z0-9]+-[A-Z0-9]{10}$");
-        assertThat(created.path("facturePublicId").asText()).isNotBlank();
+        assertThat(created.path("facturePublicId").asString("")).isNotBlank();
 
         ResponseEntity<String> tracking =
                 restTemplate.getForEntity("/demandes/code/" + trackingCode, String.class);
@@ -586,7 +587,7 @@ class ApplicationStartupSmokeTest {
         adminHeaders.setOrigin("http://localhost:5173");
         adminHeaders.set("X-Requested-With", "XMLHttpRequest");
         adminHeaders.setContentType(MediaType.APPLICATION_JSON);
-        String demandPublicId = created.path("publicId").asText();
+        String demandPublicId = created.path("publicId").asString("");
         assertTenantObjectIsolation(parish, demandPublicId,adminHeaders);
 
         // Même l'administrateur de la plateforme ne traite pas une demande : c'est le travail du secrétariat.
@@ -602,13 +603,13 @@ class ApplicationStartupSmokeTest {
                 String.class
         );
         assertThat(counterCreation.getStatusCode().value()).isEqualTo(201);
-        assertThat(objectMapper.readTree(counterCreation.getBody()).path("enregistreParNom").asText()).isEqualTo("CI Local");
+        assertThat(objectMapper.readTree(counterCreation.getBody()).path("enregistreParNom").asString("")).isEqualTo("CI Local");
         assertThat(created.has("enregistreParNom")).isFalse();
 
-        assertThat(created.path("natureForfait").asText()).isEqualTo("NORMALE");
+        assertThat(created.path("natureForfait").asString("")).isEqualTo("NORMALE");
         assertThat(created.path("validationRequise").asBoolean()).isFalse();
-        assertThat(created.path("statutValidation").asText()).isEqualTo("VALIDEE");
-        assertThat(created.path("statutDemande").asText()).isEqualTo("VALIDEE");
+        assertThat(created.path("statutValidation").asString("")).isEqualTo("VALIDEE");
+        assertThat(created.path("statutDemande").asString("")).isEqualTo("VALIDEE");
         assertThat(created.path("paiementDisponible").asBoolean()).isTrue();
 
         ResponseEntity<String> cashPayment = restTemplate.exchange(
@@ -621,11 +622,11 @@ class ApplicationStartupSmokeTest {
         assertThat(cashPayment.getStatusCode().is2xxSuccessful()).isTrue();
         assertIncrementalSync(parish,demandPublicId,cashHeaders);
         JsonNode paid = objectMapper.readTree(cashPayment.getBody());
-        assertThat(paid.path("statutPaiement").asText()).isEqualTo("PAYE");
-        assertThat(paid.path("modePaiement").asText()).isEqualTo("ESPECES");
-        assertThat(paid.path("provider").asText()).isEqualTo("CAISSE_LOCALE");
-        assertThat(paid.path("facturePublicId").asText())
-                .isEqualTo(created.path("facturePublicId").asText());
+        assertThat(paid.path("statutPaiement").asString("")).isEqualTo("PAYE");
+        assertThat(paid.path("modePaiement").asString("")).isEqualTo("ESPECES");
+        assertThat(paid.path("provider").asString("")).isEqualTo("CAISSE_LOCALE");
+        assertThat(paid.path("facturePublicId").asString(""))
+                .isEqualTo(created.path("facturePublicId").asString(""));
 
         ResponseEntity<String> duplicateCashPayment = restTemplate.exchange(
                 "/details-paiement/caisse/" + demandPublicId,
@@ -729,13 +730,13 @@ class ApplicationStartupSmokeTest {
                         new HttpEntity<>(cashHeaders),
                         String.class);
         assertThat(branding.getStatusCode().value()).isEqualTo(200);
-        assertThat(objectMapper.readTree(branding.getBody()).path("nom").asText())
+        assertThat(objectMapper.readTree(branding.getBody()).path("nom").asString(""))
                 .isEqualTo(parish.getNom());
         assertThat(branding.getBody()).doesNotContain("ibanOrRib", "nomBanque");
         String revisionUrl="/desktop/paroisses/"+parish.getPublicId()+"/revision";
         var revision=restTemplate.exchange(revisionUrl,HttpMethod.GET,new HttpEntity<>(cashHeaders),String.class);
         assertThat(revision.getStatusCode().value()).isEqualTo(200);
-        String revisionValue = objectMapper.readTree(revision.getBody()).path("revision").asText();
+        String revisionValue = objectMapper.readTree(revision.getBody()).path("revision").asString("");
         assertThat(revisionValue).matches("[a-f0-9]{64}");
         var conditional=new HttpHeaders();conditional.putAll(cashHeaders);conditional.setIfNoneMatch(revision.getHeaders().getETag());
         assertThat(restTemplate.exchange(revisionUrl,HttpMethod.GET,new HttpEntity<>(conditional),String.class).getStatusCode().value()).isEqualTo(304);
@@ -744,7 +745,7 @@ class ApplicationStartupSmokeTest {
                 parish.getId());
         var revised=restTemplate.exchange(revisionUrl,HttpMethod.GET,new HttpEntity<>(conditional),String.class);
         assertThat(revised.getStatusCode().value()).isEqualTo(200);
-        assertThat(objectMapper.readTree(revised.getBody()).path("revision").asText())
+        assertThat(objectMapper.readTree(revised.getBody()).path("revision").asString(""))
                 .isNotEqualTo(revisionValue);
         var anonymousBranding =
                 restTemplate.getForEntity(
@@ -752,17 +753,17 @@ class ApplicationStartupSmokeTest {
                         String.class);
         assertThat(anonymousBranding.getStatusCode().is4xxClientError()).isTrue();
         String localReference="MSL-"+operationId.toUpperCase(java.util.Locale.ROOT);
-        assertThat(desktopDemand.path("localReference").asText()).isEqualTo(localReference);
+        assertThat(desktopDemand.path("localReference").asString("")).isEqualTo(localReference);
         var localTracking =
                 restTemplate.getForEntity(
                         "/demandes/code/" + localReference.toLowerCase(java.util.Locale.ROOT),
                         String.class);
         assertThat(localTracking.getStatusCode().value()).isEqualTo(200);
-        assertThat(objectMapper.readTree(localTracking.getBody()).path("codeSuivie").asText())
-                .isEqualTo(desktopDemand.path("codeSuivie").asText());
+        assertThat(objectMapper.readTree(localTracking.getBody()).path("codeSuivie").asString(""))
+                .isEqualTo(desktopDemand.path("codeSuivie").asString(""));
         // Simulate a V31 response: upgrade/replay backfills its reference without recreating the demand.
         jdbc.update("DELETE FROM desktop_tracking_reference WHERE reference=?",localReference);
-        var legacy=(com.fasterxml.jackson.databind.node.ObjectNode)desktopDemand.deepCopy();
+        var legacy=(tools.jackson.databind.node.ObjectNode)desktopDemand.deepCopy();
         legacy.remove("localReference");
         jdbc.update(
                 "UPDATE desktop_operation SET response=? WHERE operation_id=?",
@@ -821,7 +822,7 @@ class ApplicationStartupSmokeTest {
                         "payload",
                         Map.of(
                                 "demandePublicId",
-                                desktopDemand.path("publicId").asText(),
+                                desktopDemand.path("publicId").asString(""),
                                 "expectedMontant",
                                 desktopDemand.path("montant").asInt() + 1));
         var wrongAmount =
@@ -839,7 +840,7 @@ class ApplicationStartupSmokeTest {
                         "payload",
                         Map.of(
                                 "demandePublicId",
-                                desktopDemand.path("publicId").asText(),
+                                desktopDemand.path("publicId").asString(""),
                                 "expectedMontant",
                                 desktopDemand.path("montant").asInt()));
         // The rejected transaction was rolled back: the same ID can now be claimed successfully.
@@ -861,7 +862,7 @@ class ApplicationStartupSmokeTest {
         var secondPaid=second.get(30,java.util.concurrent.TimeUnit.SECONDS);
         assertThat(firstPaid.getStatusCode().value()).isEqualTo(200);
         assertThat(secondPaid.getStatusCode().value()).isEqualTo(200);
-        assertThat(objectMapper.readTree(firstPaid.getBody()).path("statutPaiement").asText())
+        assertThat(objectMapper.readTree(firstPaid.getBody()).path("statutPaiement").asString(""))
                 .isEqualTo("PAYE");
         assertThat(objectMapper.readTree(secondPaid.getBody())).isEqualTo(objectMapper.readTree(firstPaid.getBody()));
         var colleagueCashReplay =
@@ -948,8 +949,8 @@ class ApplicationStartupSmokeTest {
                         String id = java.util.UUID.randomUUID().toString();
                         var request = objectMapper.readTree(exchange.getRequestBody());
                         assertThat(request.path("amount").isTextual()).isTrue();
-                        assertThat(request.path("fee_charge_mode").asText()).isEqualTo("ADD_ON");
-                        assertThat(request.path("metadata").path("missanye_reference").asText())
+                        assertThat(request.path("fee_charge_mode").asString("")).isEqualTo("ADD_ON");
+                        assertThat(request.path("metadata").path("missanye_reference").asString(""))
                                 .isNotBlank();
                         posted.put(id, request);
                         creations.incrementAndGet();
@@ -982,7 +983,7 @@ class ApplicationStartupSmokeTest {
                     } else if (path.contains("payments/") && path.endsWith("/verify/")) {
                         String id = path.split("/")[4];
                         var request = posted.get(transactionSessions.get(id));
-                        var amount = new java.math.BigDecimal(request.path("amount").asText());
+                        var amount = new java.math.BigDecimal(request.path("amount").asString(""));
                         response.put("id", id)
                                 .put("status", "SUCCESS")
                                 .put("transaction_type", "PAIEMENT")
@@ -1029,7 +1030,7 @@ class ApplicationStartupSmokeTest {
                             "/demandes", new HttpEntity<>(payload, publicHeaders), String.class);
             assertThat(created.getStatusCode().value()).isEqualTo(201);
             var demand = objectMapper.readTree(created.getBody());
-            String code = demand.path("codeSuivie").asText();
+            String code = demand.path("codeSuivie").asString("");
             String endpoint = "/paiements/checkout/" + code;
             var quote = restTemplate.getForEntity("/paiements/quote/" + code, String.class);
             // Frais SasPay compris dans le total annoncé, jamais dans le montant envoyé à SasPay.
@@ -1046,7 +1047,7 @@ class ApplicationStartupSmokeTest {
             assertThat(announced.path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
             var estimate = objectMapper.readTree(
                     restTemplate.getForEntity("/paiements/frais?montant=" + facture, String.class).getBody());
-            assertThat(estimate.get(1).path("mode").asText()).isEqualTo("FLOOZ");
+            assertThat(estimate.get(1).path("mode").asString("")).isEqualTo("FLOOZ");
             assertThat(estimate.get(1).path("montantCharge").asInt()).isEqualTo(sousTotal + frais);
             assertThat(estimate.get(2).path("providerFeesPending").asBoolean()).isTrue();
             assertThat(restTemplate.getForEntity("/paiements/frais?montant=0", String.class)
@@ -1087,7 +1088,7 @@ class ApplicationStartupSmokeTest {
                     .isEqualTo(200);
             assertThat(opened.getStatusCode().value()).isEqualTo(200);
             var checkout = objectMapper.readTree(opened.getBody());
-            assertThat(checkout.path("paymentUrl").asText())
+            assertThat(checkout.path("paymentUrl").asString(""))
                     .startsWith("https://pay.saspay.me/checkout/");
             assertThat(opened.getBody()).doesNotContain("sk_test", "integration-signing-secret");
             var reused =
@@ -1099,7 +1100,7 @@ class ApplicationStartupSmokeTest {
                             restTemplate
                                     .postForEntity(
                                             "/details-paiement/caisse/"
-                                                    + demand.path("publicId").asText(),
+                                                    + demand.path("publicId").asString(""),
                                             new HttpEntity<>(Map.of(), cashHeaders),
                                             String.class)
                                     .getStatusCode()
@@ -1146,7 +1147,7 @@ class ApplicationStartupSmokeTest {
                                     .value())
                     .isEqualTo(200);
             assertThat(confirmed.getStatusCode().value()).isEqualTo(200);
-            assertThat(objectMapper.readTree(confirmed.getBody()).path("statutPaiement").asText())
+            assertThat(objectMapper.readTree(confirmed.getBody()).path("statutPaiement").asString(""))
                     .isEqualTo("PAYE");
             String tx = transactionSessions.keySet().iterator().next();
             var event =
@@ -1192,7 +1193,7 @@ class ApplicationStartupSmokeTest {
                 assertThat(gains.path(period).path("nombre").asInt()).isEqualTo(1);
             }
             assertThat(gains.path("jours").size()).isEqualTo(1);
-            assertThat(gains.path("paroisses").get(0).path("paroissePublicId").asText())
+            assertThat(gains.path("paroisses").get(0).path("paroissePublicId").asString(""))
                     .isEqualTo(parish.getPublicId().toString());
             assertThat(objectMapper.readTree(restTemplate.exchange("/comptabilite/gains?mois=2020-01", HttpMethod.GET,
                     new HttpEntity<>(adminHeaders), String.class).getBody()).path("duMois").path("montant").asInt()).isZero();
@@ -1284,7 +1285,7 @@ class ApplicationStartupSmokeTest {
                             String.class);
             assertThat(sub.getStatusCode().value()).as(sub.getBody()).isEqualTo(200);
             var subscription = objectMapper.readTree(sub.getBody());
-            assertThat(subscription.path("providerTransactionId").asText()).startsWith("SASPAY:");
+            assertThat(subscription.path("providerTransactionId").asString("")).startsWith("SASPAY:");
             var repeat =
                     restTemplate.postForEntity(
                             "/comptabilite/abonnements/checkout/" + parish.getPublicId(),
@@ -1296,7 +1297,7 @@ class ApplicationStartupSmokeTest {
                     sasPayStore.latest(
                             "ABONNEMENT",
                             java.util.UUID.fromString(
-                                    subscription.path("abonnementPublicId").asText()));
+                                    subscription.path("abonnementPublicId").asString("")));
             paid.set(true);
             sasPayPayments.refresh(local);
             var expiry =
@@ -1432,14 +1433,14 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.POST, parish, "/chorales", Map.of("nom", "Chorale CI"), admin)).isEqualTo(201);
         assertThat(write(HttpMethod.POST, parish, "/chorales", Map.of("nom", "Chorale CI seule"), admin)).isEqualTo(201);
         String url = "/paroisses/" + parish.getPublicId() + "/chorales";
-        java.util.function.Supplier<com.fasterxml.jackson.databind.JsonNode> list = () ->
-                restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), com.fasterxml.jackson.databind.JsonNode.class).getBody();
-        String id = list.get().get(0).path("publicId").asText();
+        java.util.function.Supplier<tools.jackson.databind.JsonNode> list = () ->
+                restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), tools.jackson.databind.JsonNode.class).getBody();
+        String id = list.get().get(0).path("publicId").asString("");
         assertThat(list.get().get(0).path("linkedAt").isNull()).isTrue();
 
         var invitation = restTemplate.exchange("/chorales/" + id + "/invitations", HttpMethod.POST,
-                new HttpEntity<>(admin), com.fasterxml.jackson.databind.JsonNode.class).getBody();
-        var token = Map.of("token", invitation.path("token").asText());
+                new HttpEntity<>(admin), tools.jackson.databind.JsonNode.class).getBody();
+        var token = Map.of("token", invitation.path("token").asString(""));
         String api = "/integrations/chorale-management/invitations/";
         assertThat(restTemplate.postForEntity(api + "resolve", token, String.class).getStatusCode().value()).isEqualTo(200);
         assertThat(list.get().get(0).path("linkedAt").isNull()).isTrue();
@@ -1538,9 +1539,9 @@ class ApplicationStartupSmokeTest {
             jdbc.update("UPDATE sms_message SET available_at=CURRENT_TIMESTAMP");
             deliverSms("SENT");
             var sent = objectMapper.readTree(bodies.get(1));
-            assertThat(sent.at("/messages/0/recipients/0").asText()).isEqualTo("+22890123456");
-            assertThat(sent.at("/messages/0/content").asText()).isEqualTo("Missanye: essai à 6h30");
-            assertThat(sent.at("/message_globals/originator").asText()).isEqualTo("Missanye");
+            assertThat(sent.at("/messages/0/recipients/0").asString("")).isEqualTo("+22890123456");
+            assertThat(sent.at("/messages/0/content").asString("")).isEqualTo("Missanye: essai à 6h30");
+            assertThat(sent.at("/message_globals/originator").asString("")).isEqualTo("Missanye");
 
             // Réponse douteuse : peut-être envoyé, donc jamais recommencé.
             smsService.send("sms-2", "90123456", "Deuxième");

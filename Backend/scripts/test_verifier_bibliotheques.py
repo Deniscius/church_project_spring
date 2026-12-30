@@ -35,7 +35,7 @@ class VerifierBibliothequesTest(unittest.TestCase):
         self.assertEqual(0, self.lancer({"id": "GHSA-c", "database_specific": {"severity": "MODERATE"}}))
 
     def test_une_faille_examinee_est_acceptee(self):
-        self.assertEqual(0, self.lancer({"id": "GHSA-d", "aliases": ["CVE-2026-47889"], "database_specific": {"severity": "HIGH"}}))
+        self.assertEqual(0, self.lancer({"id": "GHSA-d", "aliases": ["CVE-2026-142242"], "database_specific": {"severity": "HIGH"}}))
 
 
 if __name__ == "__main__":

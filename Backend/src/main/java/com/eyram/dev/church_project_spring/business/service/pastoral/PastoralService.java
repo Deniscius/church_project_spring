@@ -6,7 +6,7 @@ import com.eyram.dev.church_project_spring.business.repositories.ParoisseReposit
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.utils.SecurityUtils;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import jakarta.validation.Validator;
 import java.time.*;
 import java.util.*;
@@ -36,10 +36,10 @@ public class PastoralService {
     private <T> T decode(JsonNode node,Class<T> type){
         if(node==null||!node.isObject())throw new BusinessRuleException("Données invalides.");
         try{T value=json.treeToValue(node,type);if(!validator.validate(value).isEmpty())throw new BusinessRuleException("Complétez les champs requis avec des valeurs valides.");return value;}
-        catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw new BusinessRuleException("Format des données invalide.");}
+        catch(tools.jackson.core.JacksonException ex){throw new BusinessRuleException("Format des données invalide.");}
     }
     private JsonNode canonical(JsonNode node){
-        if(node.isObject()){var result=json.createObjectNode();var keys=new TreeSet<String>();node.fieldNames().forEachRemaining(keys::add);keys.forEach(k->result.set(k,canonical(node.get(k))));return result;}
+        if(node.isObject()){var result=json.createObjectNode();var keys=new TreeSet<String>(node.propertyNames());keys.forEach(k->result.set(k,canonical(node.get(k))));return result;}
         if(node.isArray()){var result=json.createArrayNode();node.forEach(v->result.add(canonical(v)));return result;}return node;
     }
     private String hash(Command c){try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(canonical(json.valueToTree(c)))));}catch(Exception ex){throw new IllegalStateException(ex);}}

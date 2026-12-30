@@ -10,7 +10,7 @@ import com.eyram.dev.church_project_spring.business.repositories.DashboardUnpaid
 import com.eyram.dev.church_project_spring.business.repositories.DemandeListeRepository;
 import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
 import com.eyram.dev.church_project_spring.business.service.DemandeService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;

@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # 1) Build Maven (cache ~/.m2 entre les builds)
 # ---------------------------------------------------------------------------
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /workspace
 
 COPY pom.xml .

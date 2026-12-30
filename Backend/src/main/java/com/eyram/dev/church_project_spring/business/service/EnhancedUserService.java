@@ -299,6 +299,7 @@ public class EnhancedUserService {
         return switch (role) {
             case ADMIN -> RoleParoisse.ADMIN;
             case CURE -> RoleParoisse.GESTIONNAIRE;
+            case VICAIRE -> RoleParoisse.VICAIRE;
             case SECRETAIRE -> RoleParoisse.SECRETAIRE;
             case COMPTABLE_LOCAL -> RoleParoisse.CONSULTATION;
             default -> throw new BusinessRuleException("Choisissez un rôle de paroisse");
@@ -721,7 +722,8 @@ public class EnhancedUserService {
         ParoisseAccess access = new ParoisseAccess();
         access.setUser(user);
         access.setParoisse(paroisse);
-        access.setRoleParoisse(parseRoleParoisse(assignment.getRoleParoisse()));
+        // Le titre suit toujours le rôle du compte : les deux ne peuvent pas se contredire.
+        access.setRoleParoisse(parishTitle(user.getRole()));
         access.setActive(true);
         access.setStatusDel(false);
 
@@ -734,18 +736,6 @@ public class EnhancedUserService {
                 paroisse.getId(),
                 access.getRoleParoisse()
         );
-    }
-
-    private RoleParoisse parseRoleParoisse(String value) {
-        if (value == null || value.isBlank()) {
-            throw new BusinessRuleException("Le rôle dans la paroisse est obligatoire");
-        }
-
-        try {
-            return RoleParoisse.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            throw new BusinessRuleException("Le rôle dans la paroisse est invalide");
-        }
     }
 
     private UserRequest normalize(UserRequest request) {

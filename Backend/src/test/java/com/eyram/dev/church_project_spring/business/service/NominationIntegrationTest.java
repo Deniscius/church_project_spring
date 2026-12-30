@@ -51,6 +51,14 @@ class NominationIntegrationTest {
         member("ADMIN","ADMIN",to);users.nominate(priest,new NominationRequest(from,UserRole.CURE),platform);reload();
         assertThat(users.getFormerMembers(from,admin)).isEmpty();
     }
+    @Test void aVicarKeepsHisOwnTitleAndCanBecomeParishPriest(){
+        users.nominate(priest,new NominationRequest(to,UserRole.VICAIRE),platform);reload();
+        assertThat(users.getAffectations(priest,platform)).first().extracting(AffectationResponse::roleParoisse).isEqualTo(RoleParoisse.VICAIRE);
+        var promoted=new UserRequest("Test","Jean",users.getUserByPublicId(priest,platform).username(),null,null,"",false,true,UserRole.CURE,null,null);
+        users.updateUser(priest,promoted,platform);reload();
+        assertThat(users.getUserByPublicId(priest,platform).role()).isEqualTo("CURE");
+        assertThat(users.getAffectations(priest,platform)).first().extracting(AffectationResponse::roleParoisse).isEqualTo(RoleParoisse.GESTIONNAIRE);
+    }
     @Test void leavingKeepsTheAccountButEndsEverySessionUntilTheNextNomination(){
         users.revokeParoisseAccess(priest,from,admin);reload();
         assertThatThrownBy(()->stamps.currentVersion(priest)).isInstanceOf(CredentialsExpiredException.class);

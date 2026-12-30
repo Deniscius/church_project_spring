@@ -125,12 +125,17 @@ class RolePermissionsTest {
     }
 
     @Test
+    void theVicarHasTheSameRightsAsTheParishPriest() {
+        org.junit.jupiter.api.Assertions.assertEquals(RolePermissions.permissionsFor(UserRole.CURE), RolePermissions.permissionsFor(UserRole.VICAIRE));
+    }
+
+    @Test
     void onlyTheSecretaryHandlesRequestsAndCash() {
         for (UserRole role : UserRole.values()) {
             for (Permission permission : new Permission[]{Permission.DEMAND_EDIT, Permission.DEMAND_DATE_MANAGE, Permission.PAYMENT_MANAGE}) {
                 org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.SECRETAIRE, RolePermissions.hasPermission(role, permission), role + " " + permission);
             }
-            org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.CURE, RolePermissions.hasPermission(role, Permission.DEMAND_VALIDATE), role.name());
+            org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.CURE || role == UserRole.VICAIRE, RolePermissions.hasPermission(role, Permission.DEMAND_VALIDATE), role.name());
             org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.COMPTABLE_LOCAL, RolePermissions.hasPermission(role, Permission.TREASURY_MANAGE), role.name());
             org.junit.jupiter.api.Assertions.assertEquals(role == UserRole.ADMIN, RolePermissions.hasPermission(role, Permission.PAYMENT_DELETE), role.name());
         }

@@ -15,6 +15,7 @@ package com.eyram.dev.church_project_spring.business.enums;
  *   <li>ADMIN — administrateur local de paroisse</li>
  *   <li>SECRETAIRE — demandes et encaissements</li>
  *   <li>CURE — consultation / validation</li>
+ *   <li>VICAIRE — collaborateur direct du curé, mêmes droits</li>
  * </ul>
  *
  * Les fidèles n'ont pas de compte (parcours public anonyme).
@@ -22,6 +23,7 @@ package com.eyram.dev.church_project_spring.business.enums;
 public enum UserRole {
     SECRETAIRE,
     CURE,
+    VICAIRE,
     ADMIN,
     COMPTABLE_LOCAL,
     COMPTABLE,

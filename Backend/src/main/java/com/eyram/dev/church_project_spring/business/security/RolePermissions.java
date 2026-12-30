@@ -146,12 +146,14 @@ public final class RolePermissions {
         priest.add(Permission.CELEBRATION_MANAGE);
         priest.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.CURE, immutable(priest));
+        // Le vicaire remplace le curé au quotidien : mêmes droits, tracés à son propre nom.
+        matrix.put(UserRole.VICAIRE, immutable(priest));
 
         // Pastoral responsibilities never alter this explicit application permission matrix.
-        for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.COMPTABLE_LOCAL}) {
+        for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.VICAIRE,UserRole.COMPTABLE_LOCAL}) {
             var permissions=EnumSet.copyOf(matrix.get(role));permissions.add(Permission.PASTORAL_READ);
             if(role!=UserRole.COMPTABLE_LOCAL)permissions.addAll(EnumSet.of(Permission.PASTORAL_MANAGE,Permission.PASTORAL_CONTACTS));
-            if(role==UserRole.ADMIN||role==UserRole.CURE)permissions.add(Permission.PASTORAL_PUBLISH);
+            if(role==UserRole.ADMIN||role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.PASTORAL_PUBLISH);
             matrix.put(role,immutable(permissions));
         }
         ROLE_PERMISSIONS = Collections.unmodifiableMap(matrix);
@@ -221,7 +223,8 @@ public final class RolePermissions {
                 UserRole.ADMIN,
                 UserRole.COMPTABLE_LOCAL,
                 UserRole.SECRETAIRE,
-                UserRole.CURE
+                UserRole.CURE,
+                UserRole.VICAIRE
         };
     }
 

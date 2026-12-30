@@ -3,20 +3,22 @@ package com.eyram.dev.church_project_spring.business.config;
 import java.nio.charset.StandardCharsets;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * BCrypt n'utilise au maximum que 72 octets du mot de passe.
  * Cette variante refuse explicitement les encodages trop longs afin d'éviter
  * une troncature ambiguë ou une erreur interne selon l'opération appelée.
  */
-public final class SafeBCryptPasswordEncoder extends BCryptPasswordEncoder {
+public final class SafeBCryptPasswordEncoder implements PasswordEncoder {
 
     static final int MAX_PASSWORD_BYTES = 72;
+    private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
 
     @Override
     public String encode(CharSequence rawPassword) {
         requireSupportedLength(rawPassword);
-        return super.encode(rawPassword);
+        return bcrypt.encode(rawPassword);
     }
 
     @Override
@@ -24,7 +26,12 @@ public final class SafeBCryptPasswordEncoder extends BCryptPasswordEncoder {
         if (isTooLong(rawPassword)) {
             return false;
         }
-        return super.matches(rawPassword, encodedPassword);
+        return bcrypt.matches(rawPassword, encodedPassword);
+    }
+
+    @Override
+    public boolean upgradeEncoding(String encodedPassword) {
+        return bcrypt.upgradeEncoding(encodedPassword);
     }
 
     private static void requireSupportedLength(CharSequence rawPassword) {

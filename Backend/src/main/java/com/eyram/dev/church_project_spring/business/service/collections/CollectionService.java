@@ -8,7 +8,7 @@ import com.eyram.dev.church_project_spring.business.security.TenantAccessService
 import com.eyram.dev.church_project_spring.business.utils.SecurityUtils;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.security.MessageDigest;
 import java.sql.*;
 import java.time.*;

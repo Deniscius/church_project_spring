@@ -1,7 +1,7 @@
 package com.eyram.dev.church_project_spring.business.config;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.actuate.health.*;
+import org.springframework.boot.health.contributor.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 

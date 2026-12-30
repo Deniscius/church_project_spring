@@ -7,14 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.eyram.dev.church_project_spring.business.security.UserDetailsImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -65,7 +65,7 @@ class MonitoringIntegrationTest {
     @Test void theReferenceShownToThePersonFindsTheError() throws Exception {
         String body = mvc.perform(get("/essai-panne/MS-SECRET-42").with(user(true, "system:admin")))
                 .andExpect(status().isInternalServerError()).andReturn().getResponse().getContentAsString();
-        String reference = json.readTree(body).get("traceId").asText();
+        String reference = json.readTree(body).get("traceId").asString("");
         recorder.flush();
         mvc.perform(get("/monitoring/incidents").param("reference", reference).with(user(true, "system:admin")))
                 .andExpect(jsonPath("$.length()").value(1))

@@ -3,7 +3,7 @@ package com.eyram.dev.church_project_spring.business.service.payment.saspay;
 import com.eyram.dev.church_project_spring.shared.PlatformDatabaseScope;
 
 import com.eyram.dev.church_project_spring.business.DTO.response.PaymentToCheckResponse;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -97,7 +97,7 @@ public class SasPayCheckoutStore {
         body.put("metadata", Map.of("missanye_reference", id.toString()));
         try {
             JsonNode result = client.createCheckout(body);
-            String remote = UUID.fromString(result.path("id").asText()).toString();
+            String remote = UUID.fromString(result.path("id").asString("")).toString();
             jdbc.update(
                     "UPDATE saspay_checkout SET remote_id=? WHERE id=?",
                     UUID.fromString(remote),

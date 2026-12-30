@@ -10,7 +10,7 @@ import com.eyram.dev.church_project_spring.business.security.*;
 import com.eyram.dev.church_project_spring.business.service.*;
 import com.eyram.dev.church_project_spring.business.service.tenant.ParishStorageDirectory;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import jakarta.validation.*;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,7 +93,7 @@ public class DesktopOperationService {
         storage.requireSharedStorage(parish);
         // Normalize object keys so equivalent JSON produces the same digest.
         Object normalized=json.convertValue(input.payload(), Object.class);
-        String canonical=json.copy().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,true).writeValueAsString(normalized);
+        String canonical=json.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsString(normalized);
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
         jdbc.update("INSERT INTO desktop_operation(owner_id,operation_id,kind,payload_hash,parish_id) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
                 owner,input.operationId(),input.kind(),hash,parish);
@@ -148,7 +148,7 @@ public class DesktopOperationService {
         permission(required);var d=validate(json.treeToValue(input.payload(),Domain.class));
         var p=parishes.findByPublicIdAndStatusDelFalse(d.paroissePublicId()).orElseThrow(()->new IllegalArgumentException("Paroisse introuvable"));
         access.checkParoisseAccess(p);storage.requireSharedStorage(d.paroissePublicId());
-        String canonical=json.copy().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,true).writeValueAsString(json.convertValue(input.payload(),Object.class));
+        String canonical=json.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsString(json.convertValue(input.payload(),Object.class));
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
         jdbc.update("INSERT INTO desktop_operation(owner_id,operation_id,kind,payload_hash,parish_id) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",owner,input.operationId(),input.kind(),hash,d.paroissePublicId());
         var receipt=jdbc.queryForMap("SELECT owner_id,kind,payload_hash,response FROM desktop_operation WHERE parish_id=? AND operation_id=? FOR UPDATE",d.paroissePublicId(),input.operationId());
@@ -177,10 +177,10 @@ public class DesktopOperationService {
         jdbc.update("UPDATE desktop_operation SET response=? WHERE parish_id=? AND operation_id=?",json.writeValueAsString(response),d.paroissePublicId(),input.operationId());return response;
     }
     private void attachTrackingReference(Operation input,UUID owner,JsonNode response){
-            String reference="MSL-"+input.operationId().toString().toUpperCase(Locale.ROOT);UUID demandId=UUID.fromString(response.path("publicId").asText());
+            String reference="MSL-"+input.operationId().toString().toUpperCase(Locale.ROOT);UUID demandId=UUID.fromString(response.path("publicId").asString(""));
             int inserted=jdbc.update("INSERT INTO desktop_tracking_reference(reference,demande_public_id,owner_id,operation_id) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",reference,demandId,owner,input.operationId());
             if(inserted==0&&!demandId.equals(jdbc.queryForObject("SELECT demande_public_id FROM desktop_tracking_reference WHERE reference=?",UUID.class,reference)))throw new BusinessRuleException("La référence locale est déjà utilisée par une autre demande");
-            ((com.fasterxml.jackson.databind.node.ObjectNode)response).put("localReference",reference);
+            ((tools.jackson.databind.node.ObjectNode)response).put("localReference",reference);
     }
 
 }

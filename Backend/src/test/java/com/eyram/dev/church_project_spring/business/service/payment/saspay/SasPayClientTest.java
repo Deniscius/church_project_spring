@@ -3,7 +3,7 @@ package com.eyram.dev.church_project_spring.business.service.payment.saspay;
 import static org.assertj.core.api.Assertions.*;
 
 import com.eyram.dev.church_project_spring.business.config.SasPayProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.util.*;
@@ -63,7 +63,7 @@ class SasPayClientTest {
           e.close();
         });
     var data = client.createCheckout(Map.of("amount", "2500.00", "currency", "XOF"));
-    assertThat(data.path("id").asText()).isNotBlank();
+    assertThat(data.path("id").asString("")).isNotBlank();
     assertThat(new ObjectMapper().readTree(body.get()).path("amount").isTextual()).isTrue();
     assertThat(SasPayClient.checkoutUrl(data))
         .isEqualTo("https://sandbox-checkout.saspay.me/checkout/test");

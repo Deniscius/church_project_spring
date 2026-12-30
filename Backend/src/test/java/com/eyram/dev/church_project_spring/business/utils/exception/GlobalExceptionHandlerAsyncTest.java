@@ -72,7 +72,7 @@ class GlobalExceptionHandlerAsyncTest {
 
         @GetMapping("/unknown")
         void unknown() throws Exception {
-            throw new org.springframework.web.servlet.resource.NoResourceFoundException(org.springframework.http.HttpMethod.GET, "unknown");
+            throw new org.springframework.web.servlet.resource.NoResourceFoundException(org.springframework.http.HttpMethod.GET, "unknown", "unknown");
         }
 
         @GetMapping("/needs-day")

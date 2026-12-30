@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LiturgyService {
     private final JdbcTemplate jdbc;
     private final LiturgyProgrammeSync programme;
-    private final com.fasterxml.jackson.databind.ObjectMapper json;
+    private final tools.jackson.databind.ObjectMapper json;
     private final ParoisseRepository parishes;
     private final TenantAccessService access;
     private final AdministrativeAuditService audit;
@@ -194,7 +194,7 @@ public class LiturgyService {
         jdbc.update("UPDATE liturgy_event SET version=version+1 WHERE public_id=? AND paroisse_id=?",id,p.getId());
         try {
             jdbc.update("INSERT INTO liturgy_revision(public_id,paroisse_id,event_id,event_version,before_assignments,after_assignments,reason,actor_id) VALUES (?,?,?,?,?::jsonb,?::jsonb,?,nullif(current_setting('app.actor_id',true),'')::uuid)",UUID.randomUUID(),p.getId(),id,e.version()+1,json.writeValueAsString(before),json.writeValueAsString(input.assignments()),input.reason().trim());
-        } catch(com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException(ex); }
+        } catch(tools.jackson.core.JacksonException ex) { throw new IllegalStateException(ex); }
         changed(p,"ASSIGNMENTS_CHANGED",id,"Affectations révisées ; version "+(e.version()+1));
     }
     @PreAuthorize("hasAuthority('schedule:manage')")
@@ -221,7 +221,7 @@ public class LiturgyService {
         if(jdbc.queryForObject("SELECT count(*) FROM liturgy_event WHERE paroisse_id=? AND public_id=?",Long.class,p.getId(),eventId)!=1) throw new ResourceNotFoundException("Célébration introuvable");
         return jdbc.query("SELECT * FROM liturgy_revision WHERE paroisse_id=? AND event_id=? ORDER BY event_version DESC LIMIT 100",(r,n)->{
             var row=new LinkedHashMap<String,Object>();row.put("version",r.getLong("event_version"));row.put("reason",r.getString("reason"));row.put("createdAt",r.getTimestamp("created_at").toInstant());
-            try {row.put("before",json.readTree(r.getString("before_assignments")));row.put("after",json.readTree(r.getString("after_assignments")));} catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw new IllegalStateException(ex);}return row;
+            try {row.put("before",json.readTree(r.getString("before_assignments")));row.put("after",json.readTree(r.getString("after_assignments")));} catch(tools.jackson.core.JacksonException ex){throw new IllegalStateException(ex);}return row;
         },p.getId(),eventId);
     }
     @PreAuthorize("hasAuthority('schedule:manage')")

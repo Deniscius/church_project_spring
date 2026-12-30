@@ -1,6 +1,6 @@
 # Architecture Spring Modulith
 
-Le backend utilise Spring Modulith 1.4.14, compatible avec Spring Boot 3.5.3 et Java 17. Il reste un seul processus et un seul déploiement. Cette première étape isole les services transversaux ; les domaines métier ne sont pas encore séparés entre eux.
+Le backend utilise Spring Modulith 2.2.0, compatible avec Spring Boot 4.2 et Java 17. Il reste un seul processus et un seul déploiement. Cette première étape isole les services transversaux ; les domaines métier ne sont pas encore séparés entre eux.
 
 ## Modules et dépendances autorisées
 

@@ -2,8 +2,8 @@ package com.eyram.dev.church_project_spring.business.config;
 
 import com.eyram.dev.church_project_spring.shared.DatabaseRest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 

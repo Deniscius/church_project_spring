@@ -2,7 +2,7 @@ package com.eyram.dev.church_project_spring.business.service.payment.saspay;
 
 import com.eyram.dev.church_project_spring.business.config.SasPayProperties;
 import com.eyram.dev.church_project_spring.business.enums.ModePaiement;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -41,12 +41,12 @@ public class SasPayRates {
     var requested = BigDecimal.valueOf(amount);
     try {
       for (JsonNode rate : rates) {
-        if (!network.equals(rate.path("network_code").asText())
-            || !properties.getCountry().equalsIgnoreCase(rate.path("country_code").asText())
+        if (!network.equals(rate.path("network_code").asString(""))
+            || !properties.getCountry().equalsIgnoreCase(rate.path("country_code").asString(""))
             || !rate.path("payin").path("available").asBoolean()) continue;
         for (JsonNode tier : rate.path("payin").path("tiers")) {
           BigDecimal min = number(tier, "min_amount"), max = number(tier, "max_amount");
-          if (!"XOF".equals(tier.path("currency").asText())
+          if (!"XOF".equals(tier.path("currency").asString(""))
               || min != null && requested.compareTo(min) < 0
               || max != null && requested.compareTo(max) > 0) continue;
           BigDecimal percent = number(tier, "percent"), fixed = number(tier, "fixed");
@@ -72,9 +72,9 @@ public class SasPayRates {
 
   private static BigDecimal number(JsonNode tier, String field) {
     JsonNode value = tier.path(field);
-    return value.isMissingNode() || value.isNull() || value.asText().isBlank()
+    return value.isMissingNode() || value.isNull() || value.asString("").isBlank()
         ? null
-        : new BigDecimal(value.asText());
+        : new BigDecimal(value.asString(""));
   }
 
   private JsonNode rates() {

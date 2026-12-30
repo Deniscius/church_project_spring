@@ -32,7 +32,7 @@ Missanye permet aux fidèles de demander une messe en ligne, et aux paroisses de
 
 | Dossier | Contenu |
 | --- | --- |
-| `Backend/` | Serveur : Java 17, Spring Boot 3.5, PostgreSQL, Flyway |
+| `Backend/` | Serveur : Java 17, Spring Boot 4.2, PostgreSQL, Flyway |
 | `Frontend/church-frontend/` | Site : React 19, Vite |
 | `Desktop/` | Application Windows : JavaFX 17, utilisable sans Internet |
 | `docs/` | Documentation |

@@ -3,7 +3,7 @@ package com.eyram.dev.church_project_spring.business.controller;
 import com.eyram.dev.church_project_spring.shared.PlatformDatabaseContext;
 
 import com.eyram.dev.church_project_spring.business.service.payment.saspay.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,7 +31,7 @@ public class SasPayWebhookController {
             throws Exception {
         verifier.verify(body, signature, timestamp);
         var payload = json.readTree(body);
-        String event = payload.path("event").asText();
+        String event = payload.path("event").asString("");
         if (!event.equals(header))
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Événement SasPay incohérent");
@@ -43,7 +43,7 @@ public class SasPayWebhookController {
                 .contains(event)) {
             final String id;
             try {
-                id = UUID.fromString(payload.path("data").path("id").asText()).toString();
+                id = UUID.fromString(payload.path("data").path("id").asString("")).toString();
             } catch (Exception e) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Référence SasPay manquante");
@@ -69,7 +69,7 @@ public class SasPayWebhookController {
     }
 
     @org.springframework.web.bind.annotation.ExceptionHandler(
-            com.fasterxml.jackson.core.JsonProcessingException.class)
+            tools.jackson.core.JacksonException.class)
     public org.springframework.http.ResponseEntity<Map<String, String>> malformed() {
         return org.springframework.http.ResponseEntity.badRequest()
                 .body(Map.of("message", "Notification SasPay invalide"));

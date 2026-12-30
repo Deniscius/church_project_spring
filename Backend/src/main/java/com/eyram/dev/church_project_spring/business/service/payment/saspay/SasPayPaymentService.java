@@ -15,7 +15,7 @@ import com.eyram.dev.church_project_spring.business.service.billing.Subscription
 import com.eyram.dev.church_project_spring.business.service.payment.PaymentReturnTokenService;
 import com.eyram.dev.church_project_spring.business.utils.BusinessCodeGenerator;
 import com.eyram.dev.church_project_spring.business.utils.exception.*;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -286,19 +286,19 @@ public class SasPayPaymentService {
     public void refresh(SasPayCheckoutStore.Checkout checkout) {
         store.touch(checkout.id());
         var status = client.status(checkout.remoteId());
-        if (!checkout.remoteId().equals(status.path("id").asText()))
+        if (!checkout.remoteId().equals(status.path("id").asString("")))
             throw new BusinessRuleException(
                     "La session SasPay ne correspond pas au paiement attendu.");
-        String state = status.path("status").asText();
-        String transaction = status.path("transaction_id").asText("");
-        if ("PAID".equals(state) || "SUCCESS".equals(status.path("transaction_status").asText())) {
+        String state = status.path("status").asString("");
+        String transaction = status.path("transaction_id").asString("");
+        if ("PAID".equals(state) || "SUCCESS".equals(status.path("transaction_status").asString(""))) {
             UUID.fromString(transaction);
             var verified = client.verify(transaction);
-            if (!transaction.equals(verified.path("id").asText()))
+            if (!transaction.equals(verified.path("id").asString("")))
                 throw new BusinessRuleException("Référence SasPay incohérente.");
             confirm(checkout, verified);
         } else if (Set.of("EXPIRED", "CANCELLED").contains(state)
-                || "FAILED".equals(status.path("transaction_status").asText())) {
+                || "FAILED".equals(status.path("transaction_status").asString(""))) {
             fail(checkout);
         }
     }
@@ -332,11 +332,11 @@ public class SasPayPaymentService {
     }
 
     public void confirm(SasPayCheckoutStore.Checkout expected, JsonNode payment) {
-        if (!"SUCCESS".equals(payment.path("status").asText())) return;
-        String id = UUID.fromString(payment.path("id").asText()).toString();
-        if (!"XOF".equals(payment.path("currency").asText())
-                || !"PAIEMENT".equals(payment.path("transaction_type").asText())
-                || !"INBOUND".equals(payment.path("flow_direction").asText()))
+        if (!"SUCCESS".equals(payment.path("status").asString(""))) return;
+        String id = UUID.fromString(payment.path("id").asString("")).toString();
+        if (!"XOF".equals(payment.path("currency").asString(""))
+                || !"PAIEMENT".equals(payment.path("transaction_type").asString(""))
+                || !"INBOUND".equals(payment.path("flow_direction").asString("")))
             throw new BusinessRuleException("Paiement SasPay de nature ou devise incorrecte.");
         var amount = decimal(payment, "requested_amount");
         var charged = decimal(payment, "debited_amount");
@@ -345,7 +345,7 @@ public class SasPayPaymentService {
         if (amount.compareTo(BigDecimal.valueOf(expected.amount())) != 0
                 || net.compareTo(amount) != 0
                 || charged.compareTo(amount.add(providerFee)) != 0
-                || !"ADD_ON".equals(payment.path("fee_charge_mode").asText())) {
+                || !"ADD_ON".equals(payment.path("fee_charge_mode").asString(""))) {
             review(expected, id, charged, net, providerFee);
             return;
         }
@@ -454,7 +454,7 @@ public class SasPayPaymentService {
 
     private static BigDecimal decimal(JsonNode node, String key) {
         try {
-            var value = new BigDecimal(node.path(key).asText());
+            var value = new BigDecimal(node.path(key).asString(""));
             if (value.signum() < 0
                     || value.scale() > 2
                     || value.compareTo(new BigDecimal("99999999.99")) > 0)

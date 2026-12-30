@@ -71,7 +71,7 @@ public class MultiTenantAuthService {
             MultiTenantLoginResponse.ParoisseAccessDto selectedParoisse =
                     paroissesDtos.isEmpty() ? null : paroissesDtos.get(0);
 
-            attempts.clear(username);
+            attempts.succeeded(username);
             String token = jwtUtils.generateToken(principal);
 
             return MultiTenantLoginResponse.builder()

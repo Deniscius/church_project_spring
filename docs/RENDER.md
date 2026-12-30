@@ -183,7 +183,7 @@ docker run --rm -p 8081:8081 \
   -e PORT=8081 \
   -e SPRING_PROFILES_ACTIVE=prod \
   -e DATABASE_URL="postgres://user:pass@host:5432/missanye" \
-  -e JWT_SECRET="MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" \
+  -e JWT_SECRET="$(openssl rand -base64 32)" \
   -e APP_CORS_ALLOWED_ORIGINS="http://localhost:5173" \
   -e APP_URL="http://localhost:5173" \
   missanye-api

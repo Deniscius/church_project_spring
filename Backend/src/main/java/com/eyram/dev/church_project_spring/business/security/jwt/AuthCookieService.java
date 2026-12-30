@@ -55,6 +55,14 @@ public class AuthCookieService {
         if (partitioned()) response.addHeader(HttpHeaders.SET_COOKIE, buildCookie("", Duration.ZERO, false).toString());
     }
 
+    /** Reconnaît un appareil déjà utilisé ; envoyé seulement aux pages de connexion. */
+    public void writeDeviceCookie(HttpServletResponse response, String name, String value) {
+        String sameSite = properties.cookieSameSite() == null ? "Lax" : properties.cookieSameSite().trim();
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(name, value).httpOnly(true)
+                .secure(properties.cookieSecure()).path("/auth").maxAge(Duration.ofDays(180))
+                .sameSite(sameSite).partitioned(partitioned()).build().toString());
+    }
+
     public Optional<String> readAccessToken(HttpServletRequest request) {
         if (request.getCookies() == null) {
             return Optional.empty();

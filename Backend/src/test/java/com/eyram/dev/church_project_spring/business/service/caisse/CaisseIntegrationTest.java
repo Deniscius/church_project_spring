@@ -147,6 +147,15 @@ class CaisseIntegrationTest {
         as(admin);users.updateUser(esi,intern(username,UserRole.SECRETAIRE,TODAY.plusMonths(1),""),admin);reload();assertThat(stamps.currentVersion(esi)).isNotNegative();
         assertThat(users.updateUser(esi,intern(username,UserRole.SECRETAIRE,null,""),admin).stageFin()).isNull();
     }
+    @Test void aClosedSessionStopsAloneAndForGood(){
+        UUID closed=UUID.randomUUID(),other=UUID.randomUUID();var soon=java.time.Instant.now().plusSeconds(60);
+        stamps.close(closed,soon);stamps.close(closed,soon);
+        assertThatThrownBy(()->stamps.currentVersion(afi,closed)).isInstanceOf(CredentialsExpiredException.class);
+        assertThat(stamps.currentVersion(afi,other)).isNotNegative();
+        stamps.close(other,java.time.Instant.now().minusSeconds(5));stamps.close(UUID.randomUUID(),soon);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM session_fermee WHERE id=?",Integer.class,other)).isZero();
+    }
+
     /** Sans le bon mot de passe, un compte désactivé répond comme un compte qui n'existe pas. */
     @Test void aDisabledAccountIsNotRevealedToAStranger(){
         String username=jdbc.queryForObject("SELECT username FROM users WHERE public_id=?",String.class,afi);

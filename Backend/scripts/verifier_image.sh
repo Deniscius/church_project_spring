@@ -23,7 +23,7 @@ docker run -d --name "$conteneur" --network host --memory 512m --memory-swap 512
   -e PORT=18081 -e SPRING_DATASOURCE_URL="jdbc:postgresql://$hote:5432/$base" \
   -e SPRING_DATASOURCE_USERNAME=missanye_verification -e SPRING_DATASOURCE_PASSWORD=verification-locale \
   -e FLYWAY_USER="$proprietaire" -e FLYWAY_PASSWORD="$secret" \
-  -e JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= \
+  -e JWT_SECRET="$(openssl rand -base64 32)" \
   -e APP_CORS_ALLOWED_ORIGINS=https://www.example.com -e APP_URL=https://www.example.com \
   -e SPRING_MAIL_HOST=127.0.0.1 -e SASPAY_ENABLED=false "$image" > /dev/null
 

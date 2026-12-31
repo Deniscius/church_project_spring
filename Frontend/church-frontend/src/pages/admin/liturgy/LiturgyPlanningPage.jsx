@@ -11,15 +11,18 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import { useTenant } from '../../../hooks/useTenant';
 import { formatJour, majuscule } from '../../../utils/formatDate';
 import { formatHeure } from '../../../utils/formatTime';
-import { eventState, KINDS, sortRoles } from '../../../utils/liturgy';
+import { addDays } from '../../../utils/celebrationSlots';
+import { begun, eventState, KINDS, pointsOf, sortRoles } from '../../../utils/liturgy';
 import { isMonth, lastDay } from '../../../utils/months';
 import { parishTodayIso } from '../../../utils/parishCalendar';
 import PeopleTab from './PeopleTab';
 import ServicesTab from './ServicesTab';
+import TeamRows from './TeamRows';
 import './liturgy.css';
 
 const TABS = [
-  { value: 'messes', label: 'Messes et offices' },
+  { value: 'a-regler', label: 'À régler' },
+  { value: 'messes', label: 'Toutes les messes' },
   { value: 'personnes', label: 'Personnes' },
   { value: 'services', label: 'Services' },
 ];
@@ -62,10 +65,10 @@ function Month({ month, today, data, busy, onChange }) {
       <div className="liturgy-days" aria-busy={busy}>
         {[...days].map(([iso, events]) => (
           <section key={iso} aria-labelledby={`jour-${iso}`}>
-            <h3 id={`jour-${iso}`}>{majuscule(formatJour(iso))}</h3>
+            <h2 id={`jour-${iso}`}>{majuscule(formatJour(iso))}</h2>
             <ul className="rows">
               {events.map((event) => {
-                const state = eventState(event);
+                const state = eventState(event, data);
                 return (
                   <li key={event.id}>
                     <Link className="row-link" to={`/admin/liturgie/${iso}/${event.id}`}>
@@ -90,37 +93,82 @@ function Month({ month, today, data, busy, onChange }) {
   );
 }
 
+/** Les points à régler, puis les équipes qui n’attendent plus que la validation, puis les messes passées à noter. */
+function ToSettle({ today, data, upcoming }) {
+  const past = data.events.filter((event) => event.kind === 'MASS' && begun(event) && event.assignments.length && !event.attendanceAt
+    && event.status !== 'CANCELLED' && event.sourceState !== 'REMOVED' && event.startsAt.slice(0, 10) <= today);
+  const empty = !data.participants.some((person) => person.active);
+  if (empty) {
+    return (
+      <p role="status">
+        Commencez par ajouter les <Link className="linkish" to="/admin/liturgie?vue=personnes">personnes et les groupes</Link> qui servent dans la paroisse. Vous formerez ensuite l’équipe de chaque messe.
+      </p>
+    );
+  }
+  return (
+    <>
+      {upcoming.length ? <TeamRows events={upcoming} data={data} /> : <p role="status">Tout est réglé pour les deux prochaines semaines.</p>}
+      {past.length ? (
+        <section aria-labelledby="a-noter">
+          <h2 id="a-noter">Qui a servi ?</h2>
+          <p className="muted">Ces messes ont eu lieu. Notez les absents pour garder un suivi juste.</p>
+          <ul className="rows">
+            {past.map((event) => (
+              <li key={event.id}>
+                <Link className="row-link" to={`/admin/liturgie/${event.startsAt.slice(0, 10)}/${event.id}`}>
+                  <span><strong>{majuscule(formatJour(event.startsAt))}, {formatHeure(event.startsAt.slice(11, 16))}</strong></span>
+                  <Chevron />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
 export default function LiturgyPlanningPage() {
   const { activeParish } = useTenant();
   const { has } = usePermissions();
   const { state: arrival } = useLocation();
   const [params, setParams] = useSearchParams();
-  const editable = has(PERMISSIONS.SCHEDULE_MANAGE);
+  const editable = has(PERMISSIONS.LITURGY_MANAGE);
+  const validates = has(PERMISSIONS.LITURGY_VALIDATE);
   const today = parishTodayIso();
   const month = isMonth(params.get('mois')) ? params.get('mois') : today.slice(0, 7);
-  const tab = TABS.some((item) => item.value === params.get('vue')) ? params.get('vue') : 'messes';
-  const query = useLiturgy(
-    activeParish?.id,
-    tab === 'messes' ? `${month}-01` : today,
-    tab === 'messes' ? lastDay(month) : today,
-  );
+  const asked = params.get('vue');
+  const tab = TABS.some((item) => item.value === asked) ? asked : (params.get('mois') ? 'messes' : 'a-regler');
+  // Une semaine en arrière pour les présences, cinq devant pour voir venir une indisponibilité.
+  const near = useLiturgy(activeParish?.id, addDays(today, -7), addDays(today, 35));
+  const ofMonth = useLiturgy(tab === 'messes' ? activeParish?.id : null, `${month}-01`, lastDay(month));
+  const query = tab === 'messes' ? ofMonth : near;
+  const upcoming = near.data?.participants.some((person) => person.active) ? near.data.events.filter((event) => !begun(event) && (pointsOf(event, near.data) > 0
+    || (validates && event.status === 'DRAFT' && event.sourceState !== 'REMOVED' && event.kind === 'MASS' && event.assignments.length > 0
+      && event.startsAt.slice(0, 10) <= addDays(today, 14)))) : [];
 
   return (
     <div className="stack">
       <PageHeader
         title="Équipes liturgiques"
-        subtitle="Qui sert à chaque messe"
+        subtitle="Qui sert, et qui a confirmé"
         actions={editable && tab === 'messes' ? <Link className="btn btn-primary" to="/admin/liturgie/nouvel-office">Ajouter un office</Link> : null}
       />
       {arrival?.info ? <p className="alert-success" role="status">{arrival.info}</p> : null}
-      <ViewTabs label="Rubrique" options={TABS} value={tab} onChange={(vue) => setParams(vue === 'messes' ? {} : { vue }, { replace: true })} />
+      <ViewTabs
+        label="Rubrique"
+        options={TABS.map((item) => (item.value === 'a-regler' ? { ...item, count: upcoming.length } : item))}
+        value={tab}
+        onChange={(vue) => setParams(vue === 'a-regler' ? {} : { vue }, { replace: true })}
+      />
       {query.error ? <LoadError onRetry={query.refetch}>Impossible d’afficher les équipes.</LoadError> : null}
       {query.isLoading ? <p className="muted">Chargement…</p> : null}
+      {query.data && tab === 'a-regler' ? <ToSettle today={today} data={query.data} upcoming={upcoming} /> : null}
       {query.data && tab === 'messes' ? (
         <Month key={month} month={month} today={today} data={query.data} busy={query.isPlaceholderData} onChange={(mois) => setParams({ mois }, { replace: true })} />
       ) : null}
       {query.data && tab === 'personnes' ? <PeopleTab parishId={activeParish.id} data={query.data} editable={editable} canReadChoirs={has(PERMISSIONS.CHOIR_READ)} /> : null}
-      {query.data && tab === 'services' ? <ServicesTab parishId={activeParish.id} roles={sortRoles(query.data.roles)} editable={editable} /> : null}
+      {query.data && tab === 'services' ? <ServicesTab parishId={activeParish.id} roles={sortRoles(query.data.roles)} editable={has(PERMISSIONS.SCHEDULE_MANAGE)} /> : null}
     </div>
   );
 }

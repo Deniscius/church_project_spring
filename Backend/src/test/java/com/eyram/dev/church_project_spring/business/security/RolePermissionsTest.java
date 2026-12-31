@@ -31,6 +31,20 @@ class RolePermissionsTest {
     }
 
     @Test
+    void secretaryPreparesTeamsAndTheClergyValidatesThem() {
+        assertTrue(RolePermissions.hasPermission(UserRole.SECRETAIRE, Permission.LITURGY_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.SECRETAIRE, Permission.LITURGY_VALIDATE));
+        assertTrue(RolePermissions.hasPermission(UserRole.ADMIN, Permission.LITURGY_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.ADMIN, Permission.LITURGY_VALIDATE));
+        for (UserRole role : new UserRole[]{UserRole.CURE, UserRole.VICAIRE}) {
+            assertTrue(RolePermissions.hasPermission(role, Permission.LITURGY_MANAGE));
+            assertTrue(RolePermissions.hasPermission(role, Permission.LITURGY_VALIDATE));
+        }
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.LITURGY_MANAGE));
+        assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE, Permission.LITURGY_MANAGE));
+    }
+
+    @Test
     void localAccountantRequestsPayoutsWithoutHandlingCashOrBankAccount() {
         assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.DEMAND_AUDIT));
         assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.TREASURY_READ));

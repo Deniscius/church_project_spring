@@ -1474,13 +1474,14 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, category, label, secretary)).isEqualTo(200);
         // Fiche inexistante : la requête atteint le service, qui répond autre chose qu'un refus d'accès.
         assertThat(write(HttpMethod.DELETE, own, absence, null, admin)).isEqualTo(404);
+        assertThat(write(HttpMethod.DELETE, own, absence, null, secretary)).isEqualTo(404);
         assertThat(write(HttpMethod.PUT, own, activity, transition, admin)).isIn(400, 404, 409, 422);
         assertThat(write(HttpMethod.PUT, own, activity, transition, priest)).isIn(400, 404, 409, 422);
 
         // Les droits de chaque rôle restent ceux de RolePermissions.
         assertThat(write(HttpMethod.PUT, own, role, label, secretary)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, role, label, priest)).isEqualTo(403);
-        assertThat(write(HttpMethod.DELETE, own, absence, null, secretary)).isEqualTo(403);
+        assertThat(write(HttpMethod.DELETE, own, absence, null, accountant)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, activity, transition, secretary)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, category, label, priest)).isEqualTo(403);
         for (String path : java.util.List.of(role, category, activity)) {

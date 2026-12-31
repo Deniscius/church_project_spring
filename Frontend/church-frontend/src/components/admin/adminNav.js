@@ -27,6 +27,7 @@ const PARISH = {
     {
       label: 'Vie de la paroisse',
       items: [
+        { to: '/admin/clerge', label: 'Clergé', permission: P.SCHEDULE_READ, parishOnly: true },
         { to: '/admin/liturgie', label: 'Équipes liturgiques', permission: P.SCHEDULE_READ },
         { to: '/admin/pastorale', label: 'Vie pastorale', permission: P.PASTORAL_READ },
         { to: ROUTES.CHOIRS, label: 'Chorales', permission: P.CHOIR_READ },

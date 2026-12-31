@@ -124,10 +124,15 @@ public class LiturgyProgrammeSync {
             String status=e.status().equals("CANCELLED")?"CANCELLED":moved||conflict||e.state().equals("REMOVED")?"DRAFT":e.status();
             if(moved||!e.title().equals(title(plan.slot()))||!e.source().equals(plan.source())||!e.state().equals(state)||!e.status().equals(status)){
                 jdbc.update("UPDATE liturgy_event SET source_horaire_id=?,source_date=?,source_specific=?,source_origin_id=?,source_state=?,starts_at=?,ends_at=?,title=?,status=?,version=version+1 WHERE public_id=? AND paroisse_id=?",plan.source(),plan.date(),plan.slot().dateSpecifique(),!plan.slot().dateSpecifique()?plan.source():e.origin()==null?e.source():e.origin(),state,plan.start(),plan.end(),title(plan.slot()),status,e.id(),pid);
+                if(!e.start().equals(plan.start()))askAgain(jdbc,pid,e.id());
                 occurrenceOwners.remove(e.source()+"@"+e.date());occurrenceOwners.put(plan.source()+"@"+plan.date(),e.id());
                 audit.record("LITURGY_PROGRAMME_SYNC","LITURGY",e.id(),parishId,"Créneau actualisé ; équipe conservée ; état="+state);
             }
         }
+    }
+    /** Un oui donné pour une autre heure ne vaut plus. */
+    static void askAgain(JdbcTemplate jdbc,long pid,UUID event){
+        jdbc.update("UPDATE liturgy_assignment SET answer='PENDING',answered_at=NULL,answered_by=NULL WHERE event_id=? AND paroisse_id=? AND answer<>'PENDING'",event,pid);
     }
     private void removed(long pid,UUID parishId,Bound e){
         if(e.state().equals("REMOVED"))return;

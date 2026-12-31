@@ -59,6 +59,8 @@ public final class RolePermissions {
                 Permission.RECEIPT_MANAGE,
                 Permission.INVOICE_MANAGE,
                 Permission.SCHEDULE_MANAGE,
+                Permission.LITURGY_MANAGE,
+                Permission.LITURGY_VALIDATE,
                 Permission.CELEBRATION_MANAGE,
                 Permission.CELEBRATION_SCHEDULE_MANAGE,
                 Permission.REQUEST_TYPE_MANAGE,
@@ -153,7 +155,11 @@ public final class RolePermissions {
         for(var role : new UserRole[]{UserRole.ADMIN,UserRole.SECRETAIRE,UserRole.CURE,UserRole.VICAIRE,UserRole.COMPTABLE_LOCAL}) {
             var permissions=EnumSet.copyOf(matrix.get(role));permissions.add(Permission.PASTORAL_READ);
             if(role!=UserRole.COMPTABLE_LOCAL)permissions.addAll(EnumSet.of(Permission.PASTORAL_MANAGE,Permission.PASTORAL_CONTACTS));
+            // Le secrétariat prépare les équipes et note les réponses ; le clergé et l'administrateur les valident.
+            if(role!=UserRole.COMPTABLE_LOCAL)permissions.add(Permission.LITURGY_MANAGE);
             if(role==UserRole.ADMIN||role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.PASTORAL_PUBLISH);
+            // L'équipe d'une messe est validée par le curé ou un vicaire, jamais par l'administration.
+            if(role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.LITURGY_VALIDATE);
             matrix.put(role,immutable(permissions));
         }
         ROLE_PERMISSIONS = Collections.unmodifiableMap(matrix);

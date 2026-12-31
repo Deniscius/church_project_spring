@@ -144,7 +144,7 @@ public class DesktopOperationService {
     }
     public record Domain(@NotNull UUID paroissePublicId,UUID entityId,@NotNull @PositiveOrZero Long version,@NotNull JsonNode values) {}
     private JsonNode domain(Operation input,UUID owner)throws Exception {
-        String required=switch(input.kind()){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";default->"schedule:manage";};
+        String required=switch(input.kind()){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";default->"liturgy:manage";};
         permission(required);var d=validate(json.treeToValue(input.payload(),Domain.class));
         var p=parishes.findByPublicIdAndStatusDelFalse(d.paroissePublicId()).orElseThrow(()->new IllegalArgumentException("Paroisse introuvable"));
         access.checkParoisseAccess(p);storage.requireSharedStorage(d.paroissePublicId());

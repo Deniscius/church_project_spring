@@ -141,7 +141,7 @@ public class SecurityConfig {
 
                         // Catalogue public
                         .requestMatchers(HttpMethod.GET, "/paroisses/public", "/paroisses/annuaire",
-                                "/paroisses/annuaire/**").permitAll()
+                                "/paroisses/annuaire/**", "/paroisses/public/*/clerge").permitAll()
                         .requestMatchers(HttpMethod.GET, "/doyennes", "/doyennes/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/type-demandes/paroisse/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/forfait-tarifs/type-demande/*/actifs").permitAll()
@@ -188,9 +188,13 @@ public class SecurityConfig {
                         // Écrans de la paroisse sous /paroisses/{id} : à déclarer avant la règle globale
                         // /paroisses/**. Le service vérifie ensuite l'appartenance à la paroisse.
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/liturgie/**")
-                        .hasAuthority(Permission.SCHEDULE_MANAGE.authority())
+                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
                         .requestMatchers(HttpMethod.DELETE, "/paroisses/*/liturgie/indisponibilites/*")
-                        .hasAuthority(Permission.SCHEDULE_MANAGE.authority())
+                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/clerge/**")
+                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
+                        .requestMatchers(HttpMethod.DELETE, "/paroisses/*/clerge/*")
+                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/quetes/**")
                         .hasAuthority(Permission.COLLECTION_WRITE.authority())
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/pastorale/activites/*/statut")

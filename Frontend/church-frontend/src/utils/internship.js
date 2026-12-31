@@ -10,15 +10,22 @@ export function internshipDaysLeft(person) {
   return Math.round((Date.parse(person.stageFin) - Date.parse(parishTodayIso())) / 86_400_000);
 }
 
-export const internshipText = (person) => (person?.stageFin
-  ? `${internshipOver(person) ? 'Stage terminé le' : 'Stagiaire jusqu’au'} ${formatDate(person.stageFin)}` : '');
+const PRIESTS = [ROLES.CURE, ROLES.VICAIRE];
+
+/** Un prêtre nommé ailleurs garde aussi un dernier jour : ce n’est pas un stage. */
+export function internshipText(person) {
+  if (!person?.stageFin) return '';
+  const over = internshipOver(person);
+  const label = PRIESTS.includes(person.role) ? (over ? 'A quitté la paroisse le' : 'Dans la paroisse jusqu’au') : (over ? 'Stage terminé le' : 'Stagiaire jusqu’au');
+  return `${label} ${formatDate(person.stageFin)}`;
+}
 
 /** Peut vraiment se connecter aujourd’hui. */
 export const isWorking = (person) => person.isActive !== false && !internshipOver(person);
 
 const NEEDED = [
   [[ROLES.SECRETAIRE], 'Sans secrétaire, personne ne peut enregistrer une demande au guichet ni encaisser des espèces.'],
-  [[ROLES.CURE, ROLES.VICAIRE], 'Sans curé ni vicaire, personne ne peut accepter les messes spéciales.'],
+  [PRIESTS, 'Sans curé ni vicaire, personne ne peut accepter les messes spéciales.'],
   [[ROLES.COMPTABLE_LOCAL], 'Sans comptable, personne ne peut confirmer l’argent remis par le secrétariat ni demander un virement.'],
 ];
 

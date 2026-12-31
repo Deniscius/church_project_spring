@@ -46,6 +46,8 @@ public enum Permission {
 
     SCHEDULE_READ("schedule:read"),
     SCHEDULE_MANAGE("schedule:manage"),
+    LITURGY_MANAGE("liturgy:manage"),
+    LITURGY_VALIDATE("liturgy:validate"),
     CELEBRATION_MANAGE("celebration:manage"),
     CELEBRATION_SCHEDULE_MANAGE("celebration-schedule:manage"),
 

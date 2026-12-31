@@ -16,6 +16,7 @@ const PaymentReturnPage = lazy(() => import('../../pages/public/PaymentReturnPag
 const OffersPage = lazy(() => import('../../pages/public/OffersPage'));
 const ParishRegistrationPage = lazy(() => import('../../pages/public/ParishRegistrationPage'));
 const PublicSchedulesPage = lazy(() => import('../../pages/public/PublicSchedulesPage'));
+const PublicParishPage = lazy(() => import('../../pages/public/PublicParishPage'));
 const DesktopDownloadPage = lazy(() => import('../../pages/public/DesktopDownloadPage'));
 const SiteMapPage = lazy(() => import('../../pages/public/SiteMapPage'));
 
@@ -41,6 +42,7 @@ export function PublicRoutes() {
         <Route path="/suivi" element={<TrackingPage />} />
         <Route path="/suivi/resultat" element={<TrackingResultPage />} />
         <Route path="/horaires" element={<PublicSchedulesPage />} />
+        <Route path="/paroisse/:parishId" element={<PublicParishPage />} />
         <Route path="/facture" element={<PublicInvoicePage />} />
         <Route path="/facture/:codeSuivie" element={<PublicInvoicePage />} />
         <Route path="/paiement" element={<PublicPaymentPage />} />

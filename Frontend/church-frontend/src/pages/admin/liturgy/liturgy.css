@@ -18,3 +18,70 @@
   .team-role > span { padding-top: 0; }
   .person { display: grid; gap: 0; }
 }
+.liturgy-days h2 { margin: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; font-size: 1.125rem; }
+
+/* Une messe par ligne, un service par colonne ; sur téléphone, seulement ce qui est à régler. */
+.answer-mark { flex: none; margin-top: 3px; }
+.masses { display: grid; gap: 26px; }
+.masses ul { list-style: none; margin: 0; padding: 0; }
+.masses h2 { font-size: 1.25rem; }
+.mass-head { display: none; }
+.mass { position: relative; display: grid; gap: 12px; border-bottom: 1px solid var(--border); padding: 14px 32px 14px 0; color: var(--text); }
+.mass > .chevron { position: absolute; top: 18px; right: 4px; color: var(--primary); }
+.mass-time { font-size: 1.25rem; font-weight: 800; }
+.mass-time small { display: block; color: var(--muted); font-size: 0.9375rem; font-weight: 500; }
+.mass-cell { display: flex; gap: 10px; min-width: 0; }
+.mass-cell > span { min-width: 0; }
+.mass-cell strong, .mass-cell small { display: block; overflow-wrap: break-word; }
+.mass-cell strong { font-weight: 600; line-height: 1.35; }
+.mass-cell small { color: var(--muted); font-size: 0.9375rem; }
+.mass-cell.due, .mass-cell.due small { color: var(--warning); }
+.mass-cell.due strong { font-weight: 700; }
+.mass-role { display: block; color: var(--muted); font-size: 0.9375rem; font-weight: 500; }
+.mass-cell:not(.due) { display: none; }
+.mass-rest:empty { display: none; }
+.mass-rest { color: var(--muted); }
+.masses .mass-key { display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--muted); font-size: 0.9375rem; }
+.mass-key li { display: flex; gap: 8px; }
+.mass-key .answer-mark { margin-top: 1px; }
+
+@media (min-width: 1100px) {
+  .mass-head, .mass { display: grid; grid-template-columns: 74px repeat(var(--columns), minmax(0, 1fr)) 20px; gap: 14px; }
+  .mass-head { border-bottom: 1px solid var(--border); padding: 0 12px 8px; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
+  .mass { margin-bottom: 6px; border: 0; border-radius: 10px; padding: 14px 12px; }
+  .mass:hover { background: var(--tint); }
+  .mass--due { background: var(--surface-alt); }
+  .mass > .chevron { position: static; margin-top: 2px; grid-column: -2; grid-row: 1; }
+  .mass-cell, .mass-cell:not(.due) { display: flex; }
+  .mass-role, .mass-rest { display: none; }
+}
+
+.team-line > .team-line-role { width: 190px; flex: none; font-weight: 600; }
+.team-line > div:nth-child(2) { display: flex; min-width: 0; flex: 1; gap: 12px; }
+.team-line p { font-weight: 600; }
+.team-line .due p { font-weight: 700; }
+.team-line-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
+.team-line .check-line { min-width: 0; flex: 1; }
+.attendance-replacement { display: flex; align-items: center; gap: 14px; }
+.attendance-replacement .select { width: 240px; }
+.attendance + .button-row, .attendance ~ .button-row { margin-top: 20px; }
+.attendance-name { display: block; }
+.team-others { margin-bottom: 20px; }
+.team-notice { display: grid !important; justify-items: start; gap: 8px !important; }
+.choice-off { opacity: 0.75; cursor: default; }
+
+@media (max-width: 640px) {
+  .team-line { display: grid; gap: 4px; }
+  .team-line > .team-line-role { width: auto; color: var(--muted); font-weight: 500; }
+  .team-line-actions { justify-content: flex-start; }
+  .team-line .answer-mark ~ div { min-width: 0; }
+  .team-line:has(.answer-mark) .team-line-actions { padding-left: 32px; }
+  .attendance-replacement { display: grid; gap: 6px; }
+  .attendance-replacement .select { width: 100%; }
+}
+
+.clergy-actions { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.clergy-actions .alert-success { width: 100%; }
+.clergy-departure { max-width: 820px; }
+.clergy-departure .facts > div { grid-template-columns: 240px minmax(0, 1fr); }
+@media (max-width: 640px) { .clergy-departure .facts > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

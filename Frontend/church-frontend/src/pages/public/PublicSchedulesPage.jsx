@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import AppButton from '../../components/ui/AppButton';
 import AppInput from '../../components/ui/AppInput';
+import DaySlots from '../../components/public/DaySlots';
 import LoadState from '../../components/public/LoadState';
 import { useHorairesPublicActivesQuery } from '../../hooks/queries/usePublicReferentiel';
-import { formatHeure, formatTime, getUserTimeZone, PARISH_TIME_ZONE } from '../../utils/formatTime';
+import { getUserTimeZone, PARISH_TIME_ZONE } from '../../utils/formatTime';
 import { formatJour } from '../../utils/formatDate';
 import { WEEK_DAY_LABELS } from '../../constants/enums';
-import { seedDemandeDraftFromSchedule } from '../../utils/demandePrefill';
-import { respectsDelay } from '../../utils/celebrationSlots';
 import { parishUpcomingWeek } from '../../utils/parishCalendar';
 import { parishSlots } from '../../utils/parishSlots';
 
@@ -16,7 +15,6 @@ const PAGE = 12;
 const plain = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export default function PublicSchedulesPage() {
-  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useHorairesPublicActivesQuery();
   const week = useMemo(() => parishUpcomingWeek(), []);
   const [iso, setIso] = useState(week[0].iso);
@@ -35,20 +33,6 @@ export default function PublicSchedulesPage() {
       .filter((parish) => parish.slots.length)
       .sort((a, b) => String(a.paroisseNom).localeCompare(String(b.paroisseNom), 'fr'));
   }, [data, query, day]);
-
-  const ask = (parish, slot) => {
-    seedDemandeDraftFromSchedule({
-      paroissePublicId: parish.paroissePublicId,
-      paroisseNom: parish.paroisseNom,
-      horairePublicId: slot?.publicId,
-      horaireLibelle: slot?.libelle || '',
-      heureCelebration: slot ? formatTime(slot.heureCelebration) : '',
-      jourSemaine: slot ? slot.jourSemaine || day.day : '',
-      dateIso: slot ? iso : '',
-      natureHonoraire: slot?.natureHonoraire || '',
-    });
-    navigate('/demande');
-  };
 
   return (
     <div className="site-width page">
@@ -94,41 +78,15 @@ export default function PublicSchedulesPage() {
             {getUserTimeZone() !== PARISH_TIME_ZONE ? '. Heures de Lomé.' : ''}
           </p>
           <ul className="parish-list">
-            {parishes.slice(0, count).map((parish) => {
-              const tooLate = parish.slots.some((slot) => !respectsDelay(iso, slot.heureCelebration, 24));
-              return (
+            {parishes.slice(0, count).map((parish) => (
                 <li key={parish.paroissePublicId}>
                   <div>
-                    <h2>{parish.paroisseNom}</h2>
+                    <h2><Link className="linkish" to={`/paroisse/${parish.paroissePublicId}`}>{parish.paroisseNom}</Link></h2>
                     {parish.doyenneNom ? <p className="muted">{parish.doyenneNom}</p> : null}
                   </div>
-                  <div className="day-slots">
-                    {parish.slots.map((slot) => {
-                      const label = formatHeure(slot.heureCelebration);
-                      return respectsDelay(iso, slot.heureCelebration, 24) ? (
-                        <button
-                          key={slot.publicId}
-                          type="button"
-                          className="slot"
-                          title={slot.libelle || undefined}
-                          aria-label={`Demander la messe de ${label}, ${parish.paroisseNom}`}
-                          onClick={() => ask(parish, slot)}
-                        >
-                          {label}
-                        </button>
-                      ) : (
-                        <span key={slot.publicId} className="slot slot--past" title={slot.libelle || undefined}>{label}</span>
-                      );
-                    })}
-                    {tooLate ? (
-                      <button type="button" className="text-button" onClick={() => ask(parish)}>
-                        Demander un autre jour
-                      </button>
-                    ) : null}
-                  </div>
+                  <DaySlots parish={parish} day={day} />
                 </li>
-              );
-            })}
+            ))}
           </ul>
           {parishes.length > count ? (
             <AppButton variant="secondary" onClick={() => setCount((n) => n + PAGE)}>

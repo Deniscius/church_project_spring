@@ -99,7 +99,7 @@ public final class LocalStore implements AutoCloseable {
         cipher.updateAAD((scope+":"+name).getBytes(StandardCharsets.UTF_8));return cipher.doFinal(bytes,12,bytes.length-12);
     }
     public boolean hasSharedJournal(){return parishJournal!=null;}
-    public static String mutationPermission(String kind){return switch(kind){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";case "LITURGY_ASSIGNMENTS"->"schedule:manage";case "CREATE_DEMANDE","UPDATE_INTENTION"->"demand:edit";case "VALIDATE_DEMANDE"->"demand:validate";case "CASH_PAYMENT"->"payment:manage";case "DELETE_DEMANDE"->"demand:delete";default->throw new IllegalArgumentException("Opération inconnue");};}
+    public static String mutationPermission(String kind){return switch(kind){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";case "LITURGY_ASSIGNMENTS"->"liturgy:manage";case "CREATE_DEMANDE","UPDATE_INTENTION"->"demand:edit";case "VALIDATE_DEMANDE"->"demand:validate";case "CASH_PAYMENT"->"payment:manage";case "DELETE_DEMANDE"->"demand:delete";default->throw new IllegalArgumentException("Opération inconnue");};}
     public synchronized boolean permits(String permission)throws Exception{for(var p:get("session").path("user").path("permissions"))if(permission.equals(p.asText()))return true;return false;}
     private void sharedAccess(String parish)throws Exception{
         if(!owner.equals(get("session").path("user").path("id").asText())||!WorkspaceBootstrap.allows(get("parishes"),parish)||!permits("demand:read"))throw new IllegalArgumentException("Vous n'avez pas accès à cet espace paroissial.");

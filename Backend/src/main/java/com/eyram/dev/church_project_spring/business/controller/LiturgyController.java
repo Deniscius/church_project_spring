@@ -30,6 +30,9 @@ public class LiturgyController {
     @PutMapping("/evenements/{id}") public void update(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody EventInput input){service.update(parishId,id,input);}
     @PutMapping("/evenements/{id}/affectations") public void assign(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody AssignmentsInput input){service.assign(parishId,id,input);}
     @PutMapping("/evenements/{id}/statut") public void transition(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody Transition input){service.transition(parishId,id,input);}
+    @PutMapping("/evenements/{id}/reponse") public void answer(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody AnswerInput input){service.answer(parishId,id,input);}
+    @PutMapping("/evenements/{id}/psaume") public void psalm(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody PsalmInput input){service.psalm(parishId,id,input);}
+    @PutMapping("/evenements/{id}/deroulement") public void attendance(@PathVariable UUID parishId,@PathVariable UUID id,@Valid @RequestBody AttendanceInput input){service.attendance(parishId,id,input);}
     @PostMapping("/indisponibilites") public Map<String,UUID> absence(@PathVariable UUID parishId,@Valid @RequestBody AbsenceInput input){return Map.of("id",service.absence(parishId,input));}
     @GetMapping("/evenements/{id}/historique") public ResponseEntity<java.util.List<Map<String,Object>>> history(@PathVariable UUID parishId,@PathVariable UUID id){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.history(parishId,id));}
     @DeleteMapping("/indisponibilites/{id}") public void removeAbsence(@PathVariable UUID parishId,@PathVariable UUID id){service.removeAbsence(parishId,id);}

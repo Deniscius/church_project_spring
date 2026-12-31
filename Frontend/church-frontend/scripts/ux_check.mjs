@@ -50,20 +50,68 @@ const demande = {
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
   dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'liturgy:manage', 'liturgy:validate', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
 // Droits réels du secrétariat et de la comptabilité, pour les écrans « …-secretaire » et « …-comptable ».
-const NOT_CLERK = ['treasury:manage', 'payout:manage', 'demand:validate', 'user:manage', 'payment:delete'];
-const NOT_ACCOUNTANT = ['payment:manage', 'demand:edit', 'demand:validate', 'user:manage', 'payment:delete'];
+const NOT_CLERK = ['schedule:manage', 'liturgy:validate', 'treasury:manage', 'payout:manage', 'demand:validate', 'user:manage', 'payment:delete'];
+const NOT_ACCOUNTANT = ['schedule:manage', 'liturgy:manage', 'liturgy:validate', 'payment:manage', 'demand:edit', 'demand:validate', 'user:manage', 'payment:delete'];
 const personas = {
   secretaire: { ...user, id: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', permissions: PERMS.filter((item) => !NOT_CLERK.includes(item)) },
   comptable: { ...user, id: 'u4', username: 'yao.mensah', prenom: 'Yao', nom: 'Mensah', role: 'COMPTABLE_LOCAL', permissions: PERMS.filter((item) => !NOT_ACCOUNTANT.includes(item)) },
-  administrateur: { ...user, permissions: [...PERMS.filter((item) => !['demand:edit', 'demand:validate', 'payment:manage', 'treasury:manage'].includes(item)), 'demand:delete', 'payment:delete'] },
+  administrateur: { ...user, permissions: [...PERMS.filter((item) => !['demand:edit', 'demand:validate', 'liturgy:validate', 'payment:manage', 'treasury:manage'].includes(item)), 'demand:delete', 'payment:delete'] },
 };
 personas.stagiaire = { ...personas.secretaire, id: 'u5', prenom: 'Esi', nom: 'Amegan', stageFin: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) };
 const personaOf = (name) => personas[name.split('-').pop()];
 // Écrans « plateforme-… » : compte global, sans paroisse ouverte.
 const platformUser = { ...user, username: 'admin', prenom: 'Équipe', nom: 'Missanye', role: 'SUPER_ADMIN', isGlobal: true, permissions: Object.values(PERMISSIONS) };
+
+/* Équipes et clergé : noms fictifs ; dimanches proches de la date du jour, sauf la messe e1. */
+const shift = (iso, days) => new Date(Date.parse(iso) + days * 864e5).toISOString().slice(0, 10);
+const now = new Date().toISOString().slice(0, 10);
+const nextSunday = shift(now, 7 - new Date(now).getUTCDay());
+const lastSunday = shift(nextSunday, -7);
+const ROLE_NEEDS = { CELEBRANT: ['Célébrant principal', 'ALWAYS'], FIRST_READING: ['Première lecture', 'SUNDAY'], PSALM: ['Psaume', 'SUNDAY'], SECOND_READING: ['Deuxième lecture', 'SUNDAY'], CHOIR: ['Chorale', 'SUNDAY'], SERVERS: ['Servants d’autel', 'SUNDAY'], FIDEI_CUSTOS: ['Fidei custos', 'SUNDAY'] };
+const participant = (id, name, kind, serviceCodes, more) => ({ id, name, kind, active: true, serviceCodes, memberIds: [], recentServices: 1, version: 0, ...more });
+const mass = (id, date, hour, answers, more) => {
+  const assignments = Object.entries(answers).map(([roleCode, [participantId]]) => ({ roleCode, participantId }));
+  return {
+    id, title: 'Messe dominicale', kind: 'MASS', startsAt: `${date}T${hour}:00`, endsAt: `${date}T${hour.replace(/^../, (h) => String(Number(h) + 1).padStart(2, '0'))}:00`,
+    place: 'Paroisse Saint-Pierre', status: 'DRAFT', version: 1, sourceHoraireId: `h-${id}`, sourceState: 'SYNCED', special: false, psalmSung: true, attendanceAt: null, assignments,
+    follow: Object.entries(answers).map(([roleCode, [participantId, answer]]) => ({ roleCode, participantId, answer, answeredAt: answer === 'PENDING' ? null : '2030-01-02T10:00:00', answeredBy: answer === 'PENDING' ? null : 'Akouvi Lawson', served: null, replaces: null })),
+    ...more,
+  };
+};
+const YES = 'CONFIRMED';
+const team = { CELEBRANT: ['i1', YES], FIRST_READING: ['i2', YES], SECOND_READING: ['i3', YES], CHOIR: ['i4', YES], SERVERS: ['i6', YES], FIDEI_CUSTOS: ['i7', YES] };
+const liturgy = {
+  roles: Object.entries(ROLE_NEEDS).map(([code, [label, need]]) => ({ code, label, need })),
+  participants: [
+    participant('i1', 'Père Jean Amouzou', 'PRIEST', ['CELEBRANT']), participant('i8', 'Père Kossi Mensah', 'PRIEST', ['CELEBRANT']),
+    participant('i2', 'Afi Lawson', 'PERSON', ['FIRST_READING', 'SECOND_READING']), participant('i3', 'Paul Koffi', 'PERSON', ['FIRST_READING', 'SECOND_READING'], { recentServices: 3 }),
+    participant('i9', 'Akou Senam', 'PERSON', ['FIRST_READING', 'SECOND_READING', 'PSALM'], { recentServices: 0 }),
+    participant('i4', 'Chœur Magnificat', 'GROUP', ['CHOIR']), participant('i5', 'Chorale Sainte-Marie', 'GROUP', ['CHOIR'], { recentServices: 2 }),
+    participant('i6', 'Équipe des servants', 'GROUP', ['SERVERS'], { recentServices: 8 }), participant('i7', 'Koffi Adjo', 'PERSON', ['FIDEI_CUSTOS']),
+  ],
+  events: [
+    mass('e1', '2030-01-06', '07:00', { ...team, CHOIR: ['i4', 'UNAVAILABLE'] }),
+    { ...mass('e2', '2030-01-04', '18:00', {}), title: 'Adoration', kind: 'ADORATION', status: 'PUBLISHED', sourceHoraireId: null, sourceState: 'MANUAL' },
+    mass('e3', nextSunday, '07:00', { ...team, CHOIR: ['i4', 'UNAVAILABLE'] }),
+    mass('e4', nextSunday, '09:00', { CELEBRANT: ['i8', YES], FIRST_READING: ['i9', 'PENDING'], CHOIR: ['i5', YES], SERVERS: ['i6', YES], FIDEI_CUSTOS: ['i7', YES] }),
+    mass('e5', lastSunday, '00:00', team, { status: 'PUBLISHED' }),
+  ],
+  absences: [{ id: 'a1', participantId: 'i9', startsAt: '2030-01-08T00:00:00', endsAt: '2030-01-10T00:00:00' }],
+};
+const priest = (id, name, duty, startedOn, more) => ({ id, name, duty, startedOn, endedOn: null, version: 0, participantId: null, userId: null, accountEndsOn: null, absentUntil: null, nextMasses: [], massesToReassign: 0, ...more });
+const clergy = {
+  visible: true,
+  members: [
+    priest('c1', 'Père Kossi Mensah', 'CURE', '2023-09-01', { participantId: 'i8', userId: 'u1', nextMasses: [`${nextSunday}T09:00:00`] }),
+    priest('c2', 'Père Jean Amouzou', 'VICAIRE', '2025-10-01', { participantId: 'i1', userId: 'u7', absentUntil: shift(now, 8), massesToReassign: 2 }),
+    priest('c3', 'Emmanuel Kpodar', 'DIACRE', '2026-07-01'),
+    priest('c4', 'Père Paul Adjavon', 'CURE', '2016-09-01', { endedOn: '2023-08-31' }),
+  ],
+  suggestions: [{ name: 'Père Luc Agbodjan', duty: 'VICAIRE', userId: 'u8' }],
+};
 
 const members = [
   { publicId: 'u1', username: 'secretaire', prenom: 'Secrétaire', nom: 'Test', role: 'ADMIN', isActive: true, telephone: '90112233', email: 'secretaire@paroisse.test' },
@@ -175,12 +223,9 @@ function mock(path, authed, platform, persona) {
     const facture = { publicId: 'f1', refFacture: 'FAC-UX-0001', montant: 2000, statutPaiement: 'PAYE', dateEmission: '2030-01-05T10:00:00', datePaiement: '2030-01-05T10:12:00', prenomFidele: 'Afi', nomFidele: 'Akossiwa', intention: 'Action de grâce', codeSuivieDemande: 'MS-UX-1', demandePublicId: 'd1', reglement: { montantCharge: 2150, montantFraisPlateforme: 150, montantNet: 2000, idTransaction: 'T1', statut: 'PAYE' } };
     return path.includes('/liste') ? { factures: { content: [facture], page: 0, size: 20, totalElements: 1, totalPages: 1 }, revientParoisse: 1850, resteAPayer: 0 } : facture;
   }
-  if (path.includes('/liturgie')) return {
-    roles: [{ code: 'CELEBRANT', label: 'Célébrant principal' }, { code: 'FIRST_READING', label: 'Première lecture' }, { code: 'CHOIR', label: 'Chorale' }],
-    participants: [{ id: 'i1', name: 'Père Jean Amouzou', kind: 'PRIEST', active: true, serviceCodes: ['CELEBRANT'], version: 0 }, { id: 'i2', name: 'Afi Lawson', kind: 'PERSON', active: true, serviceCodes: ['FIRST_READING'], version: 0 }],
-    events: [{ id: 'e1', title: 'Messe dominicale', kind: 'MASS', startsAt: '2030-01-06T07:00:00', endsAt: '2030-01-06T08:00:00', place: parish.nom, status: 'DRAFT', version: 1, sourceHoraireId: 'h00', sourceState: 'SYNCED', assignments: [{ participantId: 'i1', roleCode: 'CELEBRANT' }] }, { id: 'e2', title: 'Adoration', kind: 'ADORATION', startsAt: '2030-01-04T18:00:00', endsAt: '2030-01-04T19:00:00', place: parish.nom, status: 'PUBLISHED', version: 1, sourceState: 'MANUAL', assignments: [] }],
-    absences: [{ id: 'a1', participantId: 'i2', startsAt: '2030-01-08T00:00:00', endsAt: '2030-01-10T00:00:00' }],
-  };
+  if (path.includes('/liturgie')) return liturgy;
+  if (/\/public\/[^/]+\/clerge/.test(path)) return clergy.members.slice(0, 3).map(({ name, duty }) => ({ name, duty }));
+  if (path.includes('/clerge')) return clergy;
   if (path.includes('/programme')) return [{ date: path.match(/debut=([\d-]+)/)?.[1] || day, creneaux: horaires.slice(0, 2) }];
   if (path.includes('/programmations/jour/')) return [1, 2].map((n) => ({ demandeDatePublicId: `dd${n}`, demandePublicId: 'd1', codeSuivie: CODE, dateCelebration: day, heureCelebration: '06:00:00', horaireLibelle: 'Messe du matin', intention: demande.intention, fidele: 'Afi Akossiwa', typeDemandeLibelle: type.libelle, statutDemande: 'VALIDEE', statutPaiement: n > 1 ? 'PAYE' : 'NON_PAYE', celebre: false, modifiable: true, disponible: true }));
   if (path.endsWith('/stats')) return { total: 12, enAttente: 2, validees: 10, recentes: [demande], impayeesProchesCelebration: 1, aTraiter: 3, impayeesProches: [{ ...demande, statutDemande: 'VALIDEE' }] };
@@ -271,10 +316,19 @@ const SCREENS = [
   ['admin-demandes-toutes', '/admin/demandes?vue=toutes', true],
   ['admin-feuille-intentions', '/admin/feuille-intentions', true],
   ['admin-jour-messes', '/admin/programmations/2030-01-06', true, null, next('Modifier les messes de ce jour')],
+  ['admin-liturgie-regler', '/admin/liturgie', true],
   ['admin-liturgie', '/admin/liturgie?mois=2030-01', true],
   ['admin-liturgie-messe', '/admin/liturgie/2030-01-06/e1', true],
   ['admin-liturgie-office', '/admin/liturgie/nouvel-office', true],
+  ['admin-liturgie-changer', '/admin/liturgie/2030-01-06/e1', true, (page) => page.getByRole('button', { name: /^Changer Afi/ }).click()],
+  ['admin-liturgie-presences', `/admin/liturgie/${lastSunday}/e5`, true, (page) => page.locator('.attendance input').nth(1).uncheck()],
   ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
+  ['admin-liturgie-services', '/admin/liturgie?vue=services', true],
+  ['admin-clerge', '/admin/clerge', true],
+  ['admin-clerge-fiche', '/admin/clerge/c2', true],
+  ['admin-clerge-ajouter', '/admin/clerge/ajouter', true],
+  ['admin-clerge-nomination', '/admin/clerge/c2/nomination', true, (page) => page.fill('#departure-last', '2031-08-31')],
+  ['paroisse', '/paroisse/p1', false],
   ['admin-tresorerie', '/admin/tresorerie', true],
   ['admin-caisse', '/admin/tresorerie?vue=especes', true],
   ['admin-caisse-secretaire', '/admin/tresorerie', true],

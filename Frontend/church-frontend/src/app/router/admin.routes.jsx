@@ -11,6 +11,9 @@ import PageSuspenseFallback from '../../components/ui/PageSuspenseFallback';
 const LiturgyPlanningPage = lazy(() => import('../../pages/admin/liturgy/LiturgyPlanningPage'));
 const LiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/LiturgyEventPage'));
 const NewOfficePage = lazy(() => import('../../pages/admin/liturgy/NewOfficePage'));
+const ClergyPage = lazy(() => import('../../pages/admin/clergy/ClergyPage'));
+const ClergyMemberPage = lazy(() => import('../../pages/admin/clergy/ClergyMemberPage'));
+const ClergyDeparturePage = lazy(() => import('../../pages/admin/clergy/ClergyDeparturePage'));
 const PastoralPage = lazy(() => import('../../pages/admin/pastoral/PastoralPage'));
 const CollectionPage = lazy(() => import('../../pages/admin/treasury/CollectionPage'));
 const CollectionFormPage = lazy(() => import('../../pages/admin/treasury/CollectionFormPage'));
@@ -88,10 +91,16 @@ export function AdminRoutes() {
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_READ]} />}>
               <Route path="/admin/liturgie" element={<LiturgyPlanningPage />} />
               <Route path="/admin/liturgie/:date/:eventId" element={<LiturgyEventPage />} />
+              <Route path="/admin/clerge" element={<ClergyPage />} />
               <Route path={ROUTES.SCHEDULES} element={<SchedulesPage />} />
             </Route>
-            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.LITURGY_MANAGE]} />}>
               <Route path="/admin/liturgie/nouvel-office" element={<NewOfficePage />} />
+              <Route path="/admin/clerge/ajouter" element={<ClergyMemberPage />} />
+              <Route path="/admin/clerge/:memberId" element={<ClergyMemberPage />} />
+              <Route path="/admin/clerge/:memberId/nomination" element={<ClergyDeparturePage />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>
               <Route path={ROUTES.SCHEDULE_CREATE} element={<SchedulePage />} />
               <Route path={ROUTES.SCHEDULE_EDIT} element={<SchedulePage />} />
             </Route>

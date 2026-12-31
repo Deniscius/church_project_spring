@@ -538,3 +538,11 @@ html[data-site="public"] { --control-h: 3.25rem; --shadow: none; }
   .counter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
   .counter > * + *, .counter .step-day { margin-top: 0; }
 }
+
+/* Page d’une paroisse */
+.week-masses { list-style: none; }
+.week-masses li { display: grid; gap: 10px; border-bottom: 1px solid var(--border); padding: 16px 0; }
+.week-masses h3 { font-size: 1.0625rem; }
+.clergy-names > div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding: 14px 0; }
+.clergy-names dt { font-weight: 600; }
+.clergy-names dd { margin: 0; color: var(--muted); }

@@ -40,5 +40,5 @@ public final class PastoralWorkspace {
         String kind=switch(domain){case "collections"->"COLLECTION_DRAFT";case "liturgy"->"LITURGY_ASSIGNMENTS";default->"PASTORAL";};
         var rows=new ArrayList<ObjectNode>();for(var e:store.entries())if(kind.equals(e.path("kind").asText())&&owner.equals(e.path("createdBy").asText())&&parish.equals(e.path("parish").asText())&&!Set.of("SENT","SUPERSEDED","ARCHIVED").contains(e.path("state").asText()))rows.add(e);return rows;
     }
-    public boolean writable(String domain)throws Exception{return store.permits(switch(domain){case "collections"->"collection:write";case "liturgy"->"schedule:manage";default->"pastoral:manage";});}
+    public boolean writable(String domain)throws Exception{return store.permits(switch(domain){case "collections"->"collection:write";case "liturgy"->"liturgy:manage";default->"pastoral:manage";});}
 }

@@ -138,8 +138,9 @@ public class MultiTenantAuthService {
             throw new AccountDisabledException("Compte désactivé. Contactez un administrateur.");
         }
         if (user.isStageTermine()) {
-            throw new AccountDisabledException(
-                    "Votre période de stage est terminée. Adressez-vous à l'administrateur de la paroisse."
+            throw new AccountDisabledException(user.getRole() == UserRole.SECRETAIRE
+                    ? "Votre période de stage est terminée. Adressez-vous à l'administrateur de la paroisse."
+                    : "Votre accès à cette paroisse est terminé. Adressez-vous à l'administrateur de la paroisse."
             );
         }
         if (user.getRole() == null) {

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import AppButton from '../../../components/ui/AppButton';
 import AppDialog from '../../../components/ui/AppDialog';
 import AppInput from '../../../components/ui/AppInput';
+import CheckLine from '../../../components/ui/CheckLine';
 import { useLiturgySave } from '../../../hooks/queries/useLiturgy';
 import { choirService } from '../../../services/choir.service';
 import { addDays } from '../../../utils/celebrationSlots';
@@ -15,16 +16,17 @@ const USUAL_SERVICES = {
   GROUP: ['CHOIR', 'ASSOCIATION', 'FIDEI_CUSTOS', 'SERVERS'],
 };
 
-function PersonDialog({ person, roles, choirs, save, onClose }) {
+function PersonDialog({ person, roles, choirs, groups, save, onClose }) {
   const [draft, setDraft] = useState(() => (person
-    ? { name: person.name, kind: person.kind, choirId: person.choirId, serviceCodes: person.serviceCodes }
-    : { name: '', kind: 'PERSON', choirId: null, serviceCodes: USUAL_SERVICES.PERSON }));
+    ? { name: person.name, kind: person.kind, choirId: person.choirId, serviceCodes: person.serviceCodes, memberIds: person.memberIds || [] }
+    : { name: '', kind: 'PERSON', choirId: null, serviceCodes: USUAL_SERVICES.PERSON, memberIds: [] }));
   const [problem, setProblem] = useState('');
   const possible = roles.filter((role) => draft.kind === 'PRIEST' || !PRIEST_ONLY.includes(role.code));
 
   const submit = () => {
     if (!draft.name.trim()) { setProblem('Écrivez le nom.'); return; }
     if (!draft.serviceCodes.length) { setProblem('Cochez au moins un service.'); return; }
+    if (draft.memberIds.length === 1) { setProblem('Cochez au moins deux groupes réunis, ou aucun.'); return; }
     setProblem('');
     save.mutate([person
       ? [`/intervenants/${person.id}`, 'PUT', { participant: draft, version: person.version }]
@@ -56,7 +58,7 @@ function PersonDialog({ person, roles, choirs, save, onClose }) {
               type="button"
               aria-pressed={draft.kind === kind}
               disabled={Boolean(person?.choirId)}
-              onClick={() => setDraft({ ...draft, kind, choirId: null, name: draft.choirId ? '' : draft.name, serviceCodes: USUAL_SERVICES[kind] })}
+              onClick={() => setDraft({ ...draft, kind, choirId: null, memberIds: [], name: draft.choirId ? '' : draft.name, serviceCodes: USUAL_SERVICES[kind] })}
             >
               {label}
             </button>
@@ -95,13 +97,30 @@ function PersonDialog({ person, roles, choirs, save, onClose }) {
             </label>
           ))}
         </fieldset>
+        {draft.kind === 'GROUP' && !draft.choirId && groups.length > 1 ? (
+          <details className="more" open={draft.memberIds.length > 0 || undefined}>
+            <summary>Ce nom réunit plusieurs groupes</summary>
+            <fieldset className="check-list">
+              <legend>Groupes réunis</legend>
+              {groups.map((group) => (
+                <CheckLine
+                  key={group.id}
+                  label={group.name}
+                  checked={draft.memberIds.includes(group.id)}
+                  onChange={(on) => setDraft({ ...draft, memberIds: on ? [...draft.memberIds, group.id] : draft.memberIds.filter((id) => id !== group.id) })}
+                />
+              ))}
+            </fieldset>
+            <p className="muted">Le jour venu, chacun donne sa propre réponse.</p>
+          </details>
+        ) : null}
         {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
       </div>
     </AppDialog>
   );
 }
 
-function AbsenceDialog({ person, save, onClose }) {
+export function AbsenceDialog({ person, save, onClose }) {
   const [from, setFrom] = useState(parishTodayIso);
   const [to, setTo] = useState('');
   const [hours, setHours] = useState(null);
@@ -172,13 +191,14 @@ export default function PeopleTab({ parishId, data, editable, canReadChoirs }) {
     queryFn: () => choirService.list(parishId),
     enabled: editable && canReadChoirs,
   });
-  const roles = sortRoles(data.roles);
+  const roles = sortRoles(data.roles).filter((role) => role.need !== 'HIDDEN');
   const known = new Set(data.participants.map((person) => person.choirId).filter(Boolean));
   const freeChoirs = (choirs.data || []).filter((choir) => choir.isActive !== false && !known.has(choir.publicId));
-  const archived = data.participants.filter((person) => !person.active).length;
+  const here = (person) => person.active && !(person.leftOn && person.leftOn < parishTodayIso());
+  const archived = data.participants.filter((person) => !here(person)).length;
   const term = search.trim().toLocaleLowerCase('fr');
   const people = data.participants
-    .filter((person) => (withArchived || person.active) && person.name.toLocaleLowerCase('fr').includes(term))
+    .filter((person) => (withArchived || here(person)) && person.name.toLocaleLowerCase('fr').includes(term))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const open = (value) => { save.reset(); setDialog(value); };
 
@@ -248,7 +268,7 @@ export default function PeopleTab({ parishId, data, editable, canReadChoirs }) {
           </button>
         ) : null}
       </div>
-      {dialog?.kind === 'person' ? <PersonDialog person={dialog.person} roles={roles} choirs={freeChoirs} save={save} onClose={close} /> : null}
+      {dialog?.kind === 'person' ? <PersonDialog person={dialog.person} roles={roles} choirs={freeChoirs} groups={data.participants.filter((item) => item.active && item.kind === 'GROUP' && item.id !== dialog.person?.id && !item.memberIds?.length)} save={save} onClose={close} /> : null}
       {dialog?.kind === 'absence' ? <AbsenceDialog person={dialog.person} save={save} onClose={close} /> : null}
     </>
   );

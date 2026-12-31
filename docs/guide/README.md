@@ -190,11 +190,31 @@ Répondre aux demandes spéciales, préparer les messes, contrôler les quêtes,
 ### Préparer l’équipe d’une messe
 
 1. Ouvrez **Vie de la paroisse**, puis **Équipes liturgiques**.
-2. Choisissez la messe.
-3. Pour chaque service, choisissez une personne. Une personne absente ou déjà prise est grisée, avec la raison.
-4. Cliquez sur **Publier l’équipe**.
+2. Dans **À régler**, choisissez une messe. Les autres sont dans **Toutes les messes**.
+3. Pour chaque service, choisissez une personne ou un groupe. Une personne absente ou déjà prise est grisée, avec la raison. Cliquez sur **Enregistrer l’équipe**.
+4. Quand quelqu’un répond, cliquez sur **Noter la réponse**.
+5. Le curé ou un vicaire clique sur **Valider l’équipe**.
 
 <img src="images/admin-liturgie-messe.png" width="760" alt="">
+
+> **Bon à savoir.** Si quelqu’un ne peut pas venir, Missanye propose aussitôt ceux qui sont libres à cette heure. Aucun message n’est envoyé : prévenez la personne vous-même.
+
+### Noter qui a servi
+
+1. Dans **Équipes liturgiques**, descendez jusqu’à **Qui a servi ?** et choisissez la messe.
+2. Tout le monde est coché. Décochez les absents et choisissez qui les a remplacés.
+3. Cliquez sur **Enregistrer les présences**.
+
+### Tenir à jour le clergé
+
+1. Ouvrez **Vie de la paroisse**, puis **Clergé**.
+2. Cliquez sur **Ajouter une personne** : curé, vicaire, prêtre, diacre ou séminariste.
+3. Pour un voyage ou une retraite, ouvrez sa fiche et cliquez sur **Noter une absence**. Ses messes de ces jours-là passent dans **À régler**.
+4. Pour un départ, cliquez sur **Noter une nouvelle nomination** et donnez son dernier jour. Tout ce qui a été fait reste à son nom.
+
+<img src="images/admin-clerge.png" width="760" alt="">
+
+> **Bon à savoir.** Les fidèles voient les noms et les fonctions sur la page de la paroisse. Pour les cacher, décochez **Montrer ces noms aux fidèles**.
 
 ### Contrôler une quête
 
@@ -527,6 +547,8 @@ Les questions les plus fréquentes.
 | Imprimer les intentions | Oui | Oui | Oui | Oui |
 | Voir la trésorerie | Oui |   | Oui | Oui |
 | Compter une quête | Oui |   |   | Oui |
+| Préparer les équipes, tenir le clergé | Oui | Oui |   | Oui |
+| Valider une équipe |   | Oui |   |   |
 | Contrôler une quête, clôturer le mois |   | Oui | Oui | Oui |
 | Changer les horaires, les prix, l’équipe |   |   |   | Oui |
 | Indiquer le compte bancaire |   |   |   | Oui |

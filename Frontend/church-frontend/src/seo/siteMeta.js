@@ -136,6 +136,12 @@ export const ROUTE_META = [
     ogType: 'website',
   },
   {
+    test: (p) => p.startsWith('/paroisse/'),
+    title: `Paroisse — ${SITE_NAME}`,
+    description: 'Les prochaines messes de la paroisse et son clergé.',
+    ogType: 'website',
+  },
+  {
     test: (p) => p === '/offres',
     title: `Offres paroisses — ${SITE_NAME}`,
     description:

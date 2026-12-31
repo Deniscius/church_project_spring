@@ -56,7 +56,7 @@ public class User extends BaseEntity {
     @Column(name = "email_verified_at")
     private java.time.LocalDateTime emailVerifiedAt;
 
-    /** Dernier jour d'accès d'un stagiaire du secrétariat ; vide pour un compte sans limite. */
+    /** Dernier jour d'accès d'un stagiaire, ou d'un prêtre nommé ailleurs ; vide pour un compte sans limite. */
     @Column(name = "stage_fin")
     private java.time.LocalDate stageFin;
 

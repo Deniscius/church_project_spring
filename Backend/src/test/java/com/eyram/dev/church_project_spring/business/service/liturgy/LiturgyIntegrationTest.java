@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(properties={"app.admin-seed.enabled=false","app.tenant-catalog.backfill-on-startup=false","app.demande.unpaid-auto-cancel-enabled=false","app.demande.unpaid-reminder-enabled=false","app.demande.celebration-reminder-enabled=false","app.demande.celebration-auto-complete-enabled=false","saspay.poll-delay-ms=3600000"})
 @EnabledIfEnvironmentVariable(named="CI_POSTGRES_SMOKE",matches="true")
 @Transactional
-@WithMockUser(authorities={"schedule:read","schedule:manage"})
+@WithMockUser(authorities={"schedule:read","schedule:manage","liturgy:manage"})
 class LiturgyIntegrationTest {
     @Autowired LiturgyService service;
     @Autowired JdbcTemplate jdbc;
@@ -36,6 +36,7 @@ class LiturgyIntegrationTest {
         parish=UUID.randomUUID();other=UUID.randomUUID();pid=parish(parish);otherPid=parish(other);
         doAnswer(invocation->{Paroisse p=invocation.getArgument(0);if(!p.getPublicId().equals(parish))throw new AccessDeniedException("Autre paroisse");return null;}).when(access).checkParoisseAccess(any());
         doAnswer(invocation->{Paroisse p=invocation.getArgument(0);if(!p.getPublicId().equals(parish))throw new AccessDeniedException("Autre paroisse");return null;}).when(access).checkCatalogWriteAccess(any());
+        when(access.hasPermission(com.eyram.dev.church_project_spring.business.security.Permission.LITURGY_VALIDATE)).thenReturn(true);
     }
     @AfterEach void clear(){TenantContext.clear();}
     long parish(UUID id){return jdbc.queryForObject("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active) SELECT ?,?,'Fictif',id,'ACTIVE',true FROM doyenne ORDER BY id LIMIT 1 RETURNING id",Long.class,id,"Planning "+id);}
@@ -68,7 +69,9 @@ class LiturgyIntegrationTest {
         assertThatThrownBy(()->service.assign(parish,two,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Conflit"))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("déjà affecté");
         service.assign(parish,three,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Messe suivante"));
         assertThatThrownBy(()->service.update(parish,one,input(10,0))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("changé");
-        assertThatThrownBy(()->service.absence(parish,new AbsenceInput(priest,day.atTime(6,0),day.atTime(7,0)))).isInstanceOf(BusinessRuleException.class);
+        service.absence(parish,new AbsenceInput(priest,day.atTime(6,0),day.atTime(7,0)));
+        assertThat(planned(one).follow()).singleElement().satisfies(f->assertThat(f.answer()).isEqualTo(Answer.UNAVAILABLE));
+        assertThat(planned(three).follow()).singleElement().satisfies(f->assertThat(f.answer()).isEqualTo(Answer.PENDING));
         service.absence(parish,new AbsenceInput(priest,day.atTime(10,0),day.atTime(11,0)));
         UUID absentEvent=event(10);
         assertThatThrownBy(()->service.assign(parish,absentEvent,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT")),"Absent"))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("absent");
@@ -98,7 +101,7 @@ class LiturgyIntegrationTest {
         priest();jdbc.update("INSERT INTO liturgy_participant(public_id,paroisse_id,name,kind) VALUES (?,?,'Other','PERSON')",UUID.randomUUID(),otherPid);
         jdbc.execute("CREATE ROLE church_liturgy_test_runtime NOLOGIN NOBYPASSRLS");
         jdbc.execute("GRANT USAGE ON SCHEMA public TO church_liturgy_test_runtime");
-        jdbc.execute("GRANT SELECT ON liturgy_participant,liturgy_event,liturgy_assignment,liturgy_role,liturgy_absence,liturgy_revision TO church_liturgy_test_runtime");
+        jdbc.execute("GRANT SELECT ON liturgy_participant,liturgy_event,liturgy_assignment,liturgy_role,liturgy_absence,liturgy_revision,liturgy_group_member,clergy_member TO church_liturgy_test_runtime");
         jdbc.execute("SET LOCAL ROLE church_liturgy_test_runtime");
         try {
             jdbc.queryForObject("SELECT set_config('app.tenant_id','',true),set_config('app.platform_access','false',true)",(r,n)->r.getString(1));
@@ -178,5 +181,66 @@ class LiturgyIntegrationTest {
     @Test void periodIncludesEventsStartedBeforeTheMonth(){
         service.create(parish,new EventInput("Office de nuit",Kind.OTHER,day.minusDays(1).atTime(23,30),day.atTime(1,0),"Église",0L));
         assertThat(read().events()).hasSize(1);
+    }
+
+    UUID person(String name){return service.participant(parish,new ParticipantInput(name,ParticipantKind.PERSON,null));}
+    UUID group(String name){return service.participant(parish,new ParticipantInput(name,ParticipantKind.GROUP,null,List.of("CHOIR")));}
+    Answer answerOf(UUID event,UUID participant){return planned(event).follow().stream().filter(f->f.participantId().equals(participant)).findFirst().orElseThrow().answer();}
+    @Test void answersSurviveOtherChangesAndAnUnavailablePersonReopensTheTeam(){
+        UUID event=event(9),priest=priest(),reader=person("Lectrice"),other=person("Lecteur");
+        service.assign(parish,event,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT"),new Assignment(reader,"FIRST_READING")),"Initial"));
+        service.answer(parish,event,new AnswerInput(1L,priest,Answer.CONFIRMED));
+        service.transition(parish,event,new Transition(2L,Status.PUBLISHED));
+        service.answer(parish,event,new AnswerInput(3L,reader,Answer.UNAVAILABLE));
+        assertThat(planned(event).status()).isEqualTo(Status.DRAFT);
+        assertThatThrownBy(()->service.transition(parish,event,new Transition(4L,Status.PUBLISHED))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("indisponibles");
+        service.assign(parish,event,new AssignmentsInput(4L,List.of(new Assignment(priest,"CELEBRANT"),new Assignment(other,"FIRST_READING")),"Remplacement"));
+        assertThat(answerOf(event,priest)).isEqualTo(Answer.CONFIRMED);
+        assertThat(answerOf(event,other)).isEqualTo(Answer.PENDING);
+        service.transition(parish,event,new Transition(5L,Status.PUBLISHED));
+        assertThatThrownBy(()->service.answer(parish,event,new AnswerInput(1L,priest,Answer.CONFIRMED))).isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void onlyTheClergyValidatesATeam(){
+        UUID event=event(9);service.assign(parish,event,new AssignmentsInput(0L,List.of(new Assignment(priest(),"CELEBRANT")),"Initial"));
+        when(access.hasPermission(any())).thenReturn(false);
+        assertThatThrownBy(()->service.transition(parish,event,new Transition(1L,Status.PUBLISHED))).isInstanceOf(AccessDeniedException.class);
+    }
+    @Test void aMovedMassAsksEveryoneAgain(){
+        UUID source=schedules.create(weekly(6)).publicId();var first=read().events().get(0);UUID priest=priest();
+        service.assign(parish,first.id(),new AssignmentsInput(first.version(),List.of(new Assignment(priest,"CELEBRANT")),"Initial"));
+        service.answer(parish,first.id(),new AnswerInput(first.version()+1,priest,Answer.CONFIRMED));
+        schedules.update(source,weekly(8));
+        assertThat(planned(first.id()).startsAt()).isEqualTo(day.atTime(8,0));
+        assertThat(answerOf(first.id(),priest)).isEqualTo(Answer.PENDING);
+    }
+    @Test void unitedChoirsAnswerSeparately(){
+        UUID a=group("Chorale A"),b=group("Chorale B"),event=event(9);
+        UUID united=service.participant(parish,new ParticipantInput("Chorales réunies",ParticipantKind.GROUP,null,List.of("CHOIR"),List.of(a,b)));
+        service.assign(parish,event,new AssignmentsInput(0L,List.of(new Assignment(united,"CHOIR")),"Fête"));
+        assertThat(planned(event).assignments()).containsExactlyInAnyOrder(new Assignment(a,"CHOIR"),new Assignment(b,"CHOIR"));
+        service.answer(parish,event,new AnswerInput(1L,a,Answer.CONFIRMED));
+        assertThat(answerOf(event,b)).isEqualTo(Answer.PENDING);
+        assertThatThrownBy(()->service.participant(parish,new ParticipantInput("Trop",ParticipantKind.GROUP,null,List.of("CHOIR"),List.of(united,a)))).isInstanceOf(BusinessRuleException.class);
+        UUID foreign=UUID.randomUUID();jdbc.update("INSERT INTO liturgy_participant(public_id,paroisse_id,name,kind) VALUES (?,?,'Autre','GROUP')",foreign,otherPid);
+        assertThatThrownBy(()->service.participant(parish,new ParticipantInput("Étranger",ParticipantKind.GROUP,null,List.of("CHOIR"),List.of(foreign,a)))).isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void attendanceKeepsThePlannedTeamAndCountsTheReplacement(){
+        UUID event=event(9),priest=priest(),reader=person("Lectrice"),other=person("Lecteur");
+        service.assign(parish,event,new AssignmentsInput(0L,List.of(new Assignment(priest,"CELEBRANT"),new Assignment(reader,"FIRST_READING")),"Initial"));
+        assertThatThrownBy(()->service.attendance(parish,event,new AttendanceInput(1L,List.of()))).isInstanceOf(BusinessRuleException.class).hasMessageContaining("commencée");
+        jdbc.update("UPDATE liturgy_event SET starts_at='2026-01-04 09:00',ends_at='2026-01-04 10:00',source_horaire_id=NULL,source_date=NULL,source_state='MANUAL',kind='OTHER' WHERE public_id=?",event);
+        var past=LocalDate.of(2026,1,4);
+        service.attendance(parish,event,new AttendanceInput(1L,List.of(new Absentee(reader,"FIRST_READING",other))));
+        // Corriger ne laisse pas de trace de la première saisie dans le décompte.
+        service.attendance(parish,event,new AttendanceInput(2L,List.of(new Absentee(reader,"FIRST_READING",other))));
+        var done=service.snapshot(parish,past,past).events().get(0);
+        assertThat(done.attendanceAt()).isNotNull();assertThat(done.assignments()).hasSize(2);assertThat(done.follow()).hasSize(3);
+        assertThat(done.follow()).filteredOn(f->Boolean.TRUE.equals(f.served())).extracting(Follow::participantId).containsExactlyInAnyOrder(priest,other);
+        assertThatThrownBy(()->service.attendance(parish,event,new AttendanceInput(3L,List.of(new Absentee(other,"PSALM",null))))).isInstanceOf(BusinessRuleException.class);
+    }
+    @Test void aSmallParishHidesTheServicesItDoesNotUse(){
+        service.role(parish,new Role("FIDEI_CUSTOS","Fidei custos",Need.HIDDEN));
+        assertThat(read().roles()).filteredOn(r->r.code().equals("FIDEI_CUSTOS")).singleElement().satisfies(r->assertThat(r.need()).isEqualTo(Need.HIDDEN));
+        assertThatThrownBy(()->service.role(parish,new Role("CELEBRANT","Célébrant",Need.HIDDEN))).isInstanceOf(BusinessRuleException.class);
     }
 }

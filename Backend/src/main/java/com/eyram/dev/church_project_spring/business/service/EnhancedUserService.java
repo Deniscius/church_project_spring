@@ -636,9 +636,13 @@ public class EnhancedUserService {
         }
     }
 
-    /** Un stage a une date de fin, et ne concerne que le secrétariat. */
+    /** Un stage a une date de fin ; cette fiche ne la règle que pour le secrétariat. */
     private static LocalDate requireStageFin(UserRequest request, LocalDate current) {
         LocalDate end = request.stageFin();
+        // Le départ d'un prêtre se règle dans « Clergé » : cette fiche ne l'efface pas.
+        if (request.role() == UserRole.CURE || request.role() == UserRole.VICAIRE) {
+            return current;
+        }
         if (end == null || request.role() != UserRole.SECRETAIRE) {
             return null;
         }

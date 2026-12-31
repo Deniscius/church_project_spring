@@ -68,17 +68,34 @@ public class ParoisseManagementService {
         return createdUser;
     }
 
-    /** Ouvre ou referme le suivi des équipes et le clergé ; refermer ne supprime rien. */
+    /** Une nouveauté se montre d'abord à une paroisse, puis aux autres. */
+    public enum Feature {
+        LITURGY_FOLLOW_UP(AdministrativeAuditService.PARISH_LITURGY_FOLLOW_UP, Paroisse::isLiturgyFollowUp, Paroisse::setLiturgyFollowUp),
+        PARISH_LIFE(AdministrativeAuditService.PARISH_LIFE_OPENED, Paroisse::isParishLife, Paroisse::setParishLife),
+        CATECHISM(AdministrativeAuditService.PARISH_CATECHISM_OPENED, Paroisse::isCatechism, Paroisse::setCatechism);
+
+        private final String action;
+        private final java.util.function.Predicate<Paroisse> opened;
+        private final java.util.function.BiConsumer<Paroisse, Boolean> change;
+
+        Feature(String action, java.util.function.Predicate<Paroisse> opened, java.util.function.BiConsumer<Paroisse, Boolean> change) {
+            this.action = action;
+            this.opened = opened;
+            this.change = change;
+        }
+    }
+
+    /** Ouvre ou referme une rubrique ; refermer ne supprime rien. */
     @CacheEvict(cacheNames = CacheConfig.HORAIRES_PUBLIC_ACTIVES, allEntries = true)
-    public void setLiturgyFollowUp(UUID paroissePublicId, boolean open) {
+    public void setFeature(UUID paroissePublicId, Feature feature, boolean open) {
         Paroisse paroisse = findActiveParoisse(paroissePublicId);
         if (Boolean.TRUE.equals(paroisse.getIsSystem())) {
-            throw new BusinessRuleException("Le modèle de la plateforme n’a pas d’équipes liturgiques.");
+            throw new BusinessRuleException("Ce réglage ne concerne pas le modèle de la plateforme.");
         }
-        if (paroisse.isLiturgyFollowUp() == open) return;
-        paroisse.setLiturgyFollowUp(open);
+        if (feature.opened.test(paroisse) == open) return;
+        feature.change.accept(paroisse, open);
         paroisseRepository.save(paroisse);
-        auditService.record(AdministrativeAuditService.PARISH_LITURGY_FOLLOW_UP, "PAROISSE",
+        auditService.record(feature.action, "PAROISSE",
                 paroissePublicId, paroissePublicId, open ? "Ouvert à la paroisse" : "Fermé à la paroisse");
     }
 

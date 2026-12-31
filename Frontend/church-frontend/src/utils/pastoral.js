@@ -1,12 +1,12 @@
 export const GROUP_KINDS = {
-  CPP: 'Conseil pastoral (CPP)', CPAE: 'Conseil économique (CPAE)', COMMISSION: 'Commission', ASSOCIATION: 'Association', CHOIR: 'Chorale', MOVEMENT: 'Mouvement', FEDERATION: 'Fédération', OTHER: 'Autre groupe',
+  CPP: 'Conseil pastoral (CPP)', CPAE: 'Conseil économique (CPAE)', COMMISSION: 'Commission', ASSOCIATION: 'Association', CHOIR: 'Chorale', MOVEMENT: 'Mouvement', PRAYER_GROUP: 'Groupe de prière', FEDERATION: 'Fédération', OTHER: 'Autre groupe',
 };
 /** Rubriques de la liste des groupes, dans l’ordre d’affichage. */
 export const GROUP_SECTIONS = [
   ['Conseils', ['CPP', 'CPAE']],
   ['Commissions', ['COMMISSION']],
   ['Chorales', ['CHOIR']],
-  ['Mouvements et associations', ['MOVEMENT', 'ASSOCIATION', 'FEDERATION', 'OTHER']],
+  ['Mouvements et associations', ['MOVEMENT', 'ASSOCIATION', 'FEDERATION', 'OTHER', 'PRAYER_GROUP']],
 ];
 /** Une paroisse n’a qu’un conseil de chaque sorte : son nom est connu d’avance. */
 export const USUAL_NAMES = { CPP: 'Conseil pastoral paroissial', CPAE: 'Conseil paroissial pour les affaires économiques' };
@@ -26,6 +26,8 @@ export function repeatOptions(date, weekday) {
     { value: 'ONCE', label: 'Une seule fois' },
     { value: 'WEEKLY', label: `Chaque ${day}` },
     { value: 'FIRST_WEEKDAY', label: `Le premier ${day} du mois` },
+    { value: 'SECOND_WEEKDAY', label: `Le deuxième ${day} du mois` },
+    { value: 'THIRD_WEEKDAY', label: `Le troisième ${day} du mois` },
     { value: 'LAST_WEEKDAY', label: `Le dernier ${day} du mois` },
     { value: 'MONTHLY_DATE', label: date ? `Le ${Number(date.slice(8))} de chaque mois` : 'À la même date chaque mois' },
   ];

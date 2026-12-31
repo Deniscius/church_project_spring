@@ -9,7 +9,13 @@ export const PARISH_JOBS = [
   { value: ROLES.ADMIN, title: 'ADMIN', label: 'Administrateur', hint: 'Règle l’équipe, les tarifs et le compte bancaire. Consulte les demandes sans les traiter.' },
 ];
 
-export const titleLabel = (title) => PARISH_JOBS.find((job) => job.title === title)?.label || 'Membre';
+/** Proposé seulement aux paroisses où la catéchèse est ouverte. */
+const CATECHIST_JOB = { value: ROLES.CATECHISTE, title: 'CATECHISTE', label: 'Catéchiste', hint: 'Fait l’appel et suit ses groupes. Ne voit ni les demandes ni l’argent.' };
+const ALL_JOBS = [...PARISH_JOBS, CATECHIST_JOB];
+export const parishJobs = (parish) => (parish?.catechism ? ALL_JOBS : PARISH_JOBS);
+export const jobTitle = (role) => ALL_JOBS.find((job) => job.value === role)?.title;
+
+export const titleLabel = (title) => ALL_JOBS.find((job) => job.title === title)?.label || 'Membre';
 
 export const PLATFORM_JOBS = [
   { value: ROLES.COMPTABLE, label: 'Comptable de la plateforme', hint: 'Suit les inscriptions, les abonnements et les virements de toutes les paroisses.' },

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import AppButton from '../../../components/ui/AppButton';
 import AppInput from '../../../components/ui/AppInput';
-import Chevron from '../../../components/ui/Chevron';
+import RowButton from '../../../components/ui/RowButton';
 import LoadError from '../../../components/ui/LoadError';
 import MonthNav from '../../../components/ui/MonthNav';
 import PageHeader from '../../../components/ui/PageHeader';
@@ -26,10 +26,6 @@ const TABS = {
   groupes: { label: 'Groupes', add: 'Ajouter un groupe', dialog: 'group', field: 'structures', what: 'un groupe' },
   annees: { label: 'Années', add: 'Ajouter une année', dialog: 'year', field: 'years' },
 };
-
-function RowButton({ onClick, children, ...rest }) {
-  return <li><button type="button" className="row-link" onClick={onClick} {...rest}>{children}<Chevron /></button></li>;
-}
 
 function Agenda({ data, onOpen }) {
   const cardOf = (id) => data.activities.find((card) => card.id === id);
@@ -177,11 +173,12 @@ function download(name, rows) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function PastoralWorkspace({ parishId }) {
+/** Avec l’agenda commun, cette page ne garde que les membres et leurs responsabilités. */
+function PastoralWorkspace({ parishId, membersOnly }) {
   const { has } = usePermissions();
   const today = parishTodayIso();
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [tab, setTab] = useState('agenda');
+  const [tab, setTab] = useState(membersOnly ? 'groupes' : 'agenda');
   const [groupId, setGroupId] = useState(null);
   const [dialog, setDialog] = useState(null);
   const { data, isLoading, error, refetch } = usePastoral(parishId, `${month}-01`, lastDay(month), { refetchInterval: 30_000 });
@@ -189,6 +186,7 @@ function PastoralWorkspace({ parishId }) {
   const canEdit = has(PERMISSIONS.PASTORAL_MANAGE);
   const canPublish = has(PERMISSIONS.PASTORAL_PUBLISH);
   const view = TABS[tab];
+  const tabs = Object.entries(TABS).filter(([value]) => !membersOnly || ['groupes', 'personnes'].includes(value));
   const group = tab === 'groupes' ? data?.structures.find((card) => card.id === groupId) : null;
   const open = (type, card, extra = {}) => { save.reset(); setDialog({ type, card, ...extra }); };
   const close = () => setDialog(null);
@@ -201,8 +199,14 @@ function PastoralWorkspace({ parishId }) {
 
   return (
     <div className="stack">
-      <PageHeader title="Vie pastorale" subtitle="L’agenda, les conseils, les commissions, les mouvements et les chorales" actions={canEdit && data ? <AppButton onClick={add.run}>{add.label}</AppButton> : null} />
-      <ViewTabs label="Vie pastorale" options={Object.entries(TABS).map(([value, item]) => ({ value, label: item.label }))} value={tab} onChange={(next) => { setTab(next); setGroupId(null); }} />
+      <PageHeader
+        title={membersOnly ? 'Membres et responsabilités' : 'Vie pastorale'}
+        subtitle={membersOnly ? 'Qui fait partie de chaque groupe, et à quel titre' : 'L’agenda, les conseils, les commissions, les mouvements et les chorales'}
+        backTo={membersOnly ? '/admin/groupes?vue=groupes' : undefined}
+        backLabel={membersOnly ? 'Groupes et chorales' : undefined}
+        actions={canEdit && data && !(membersOnly && tab === 'groupes' && !group) ? <AppButton onClick={add.run}>{add.label}</AppButton> : null}
+      />
+      <ViewTabs label={membersOnly ? 'Membres' : 'Vie pastorale'} options={tabs.map(([value, item]) => ({ value, label: item.label }))} value={tab} onChange={(next) => { setTab(next); setGroupId(null); }} />
       {tab === 'agenda' ? <MonthNav month={month} onChange={setMonth} /> : null}
       {error ? <LoadError onRetry={refetch}>Impossible d’afficher la vie pastorale.</LoadError> : null}
       {isLoading ? <p className="muted">Chargement…</p> : null}
@@ -244,5 +248,5 @@ function PastoralWorkspace({ parishId }) {
 
 export default function PastoralPage() {
   const { activeParish } = useTenant();
-  return activeParish?.id ? <PastoralWorkspace key={activeParish.id} parishId={activeParish.id} /> : null;
+  return activeParish?.id ? <PastoralWorkspace key={activeParish.id} parishId={activeParish.id} membersOnly={Boolean(activeParish.parishLife)} /> : null;
 }

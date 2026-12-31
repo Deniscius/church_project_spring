@@ -17,7 +17,7 @@ public final class PastoralCalendar {
         if(end.isBefore(a.startsOn()))throw new BusinessRuleException("La fin doit suivre le début.");
         var result=new ArrayList<LocalDate>();
         if(a.frequency()==Frequency.ONCE){if(!a.startsOn().isAfter(to)&&!end.isBefore(from))result.add(a.startsOn());return result;}
-        if((a.frequency()==Frequency.WEEKLY||a.frequency()==Frequency.FIRST_WEEKDAY||a.frequency()==Frequency.LAST_WEEKDAY)&&a.weekday()==null)
+        if(a.frequency()!=Frequency.MONTHLY_DATE&&a.weekday()==null)
             throw new BusinessRuleException("Choisissez le jour de la récurrence.");
         for(var d=from.isAfter(a.startsOn())?from:a.startsOn();!d.isAfter(to)&&!d.isAfter(end);d=d.plusDays(1)){
             boolean include=switch(a.frequency()){
@@ -25,6 +25,8 @@ public final class PastoralCalendar {
                 case WEEKLY->d.getDayOfWeek()==a.weekday();
                 case MONTHLY_DATE->d.getDayOfMonth()==a.startsOn().getDayOfMonth();
                 case FIRST_WEEKDAY->d.equals(d.with(TemporalAdjusters.firstInMonth(a.weekday())));
+                case SECOND_WEEKDAY->d.equals(d.with(TemporalAdjusters.dayOfWeekInMonth(2,a.weekday())));
+                case THIRD_WEEKDAY->d.equals(d.with(TemporalAdjusters.dayOfWeekInMonth(3,a.weekday())));
                 case LAST_WEEKDAY->d.equals(d.with(TemporalAdjusters.lastInMonth(a.weekday())));
             };
             if(include)result.add(d);

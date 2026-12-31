@@ -33,7 +33,7 @@ public class ParoisseAssignmentRequest implements Serializable {
     @JsonProperty("roleParoisse")
     @NotBlank(message = "Le rôle de la paroisse est obligatoire")
     @Pattern(
-            regexp = "(?i)ADMIN|GESTIONNAIRE|VICAIRE|SECRETAIRE|CONSULTATION",
+            regexp = "(?i)ADMIN|GESTIONNAIRE|VICAIRE|CATECHISTE|SECRETAIRE|CONSULTATION",
             message = "Le rôle de la paroisse est invalide"
     )
     private String roleParoisse;  // ADMIN, GESTIONNAIRE, VICAIRE, SECRETAIRE, CONSULTATION

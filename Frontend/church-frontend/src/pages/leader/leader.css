@@ -1,0 +1,14 @@
+/* Page du responsable d’un groupe : un téléphone, une colonne. */
+.leader { min-height: 100dvh; background: var(--bg); color: var(--text); font-size: 1.0625rem; }
+.leader-top { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); background: var(--surface); padding: 12px 20px; }
+.leader-top small { display: block; color: var(--muted); font-size: 0.9375rem; }
+.leader-main { display: grid; max-width: 620px; gap: 22px; margin: 0 auto; padding: 24px 20px 40px; }
+.leader-main h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; }
+.leader-main h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.leader-main p { margin: 0; }
+.leader-main h1 + p { margin-top: 6px; }
+.leader-main .btn { min-height: 48px; font-size: 1.0625rem; }
+.leader-main > .btn, .leader-actions .btn { width: 100%; }
+.leader-actions { display: grid; gap: 12px; }
+.leader-ok { display: flex !important; align-items: center; gap: 8px; }
+.leader-ok .answer-mark { margin: 0; }

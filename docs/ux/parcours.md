@@ -47,6 +47,14 @@ Priorité aux gestes quotidiens : traiter les demandes en attente, encaisser au 
 - **Équipe** : le rôle se choisit avec une phrase qui dit ce que la personne pourra faire. L'identifiant et le mot de passe se remettent en main propre, ils ne s'affichent qu'une fois. Ensuite, seuls le rôle et l'accès changent ici ; le reste appartient à la personne, dans son profil.
 - **Vie pastorale** : agenda, personnes, groupes, années. L'année se déduit de la date. Le secrétariat prépare, le curé ou l'administrateur confirme.
 
+### Agenda, groupes et catéchèse
+Pour les paroisses où la plateforme les a ouverts ([règles](../specifications/AGENDA_PROGRAMMES_ET_CATECHESE.md)).
+- **Agenda** : une semaine à la fois, tout au même endroit. On touche une activité pour dire si elle a eu lieu.
+- **Groupes et chorales** : qui a remis son programme, qui l'attend encore. Vérifier montre d'abord ce qui bloque, puis ce qui est prêt.
+- **Lien du responsable** : aucune connexion, un seul programme, les mêmes questions que dans l'espace paroisse.
+- **Inscrire** : une seule page. Seuls le nom, les prénoms, le baptême et le groupe sont exigés ; « À vérifier » évite de bloquer quelqu'un qui n'a pas son acte.
+- **Faire l'appel** : le catéchiste arrive droit sur sa liste, tout le monde est coché, il décoche les absents. Le bouton dit combien.
+
 ## Plateforme
 
 - **À faire** : page d'arrivée. Une ligne par sujet qui attend (inscriptions, accès à ouvrir, virements, abonnements, erreurs), rien d'autre. Puis la part de la plateforme et la recherche d'une paroisse.

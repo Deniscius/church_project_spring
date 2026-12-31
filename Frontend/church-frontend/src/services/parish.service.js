@@ -110,9 +110,9 @@ export const parishService = {
       { auth: true }
     ),
 
-  /** Ouvre ou ferme le suivi des équipes liturgiques et le clergé. */
-  setLiturgyFollowUp: (paroisseId, open) =>
-    apiClient(`${ADMIN_API_BASE}/${paroisseId}/suivi-liturgique`,
+  /** Ouvre ou ferme une rubrique : « suivi-liturgique », « vie-paroissiale » ou « catechese ». */
+  setFeature: (paroisseId, feature, open) =>
+    apiClient(`${ADMIN_API_BASE}/${paroisseId}/${feature}`,
       { method: 'PUT', body: JSON.stringify({ open }) },
       { auth: true }
     ),

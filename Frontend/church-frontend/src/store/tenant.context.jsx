@@ -12,6 +12,9 @@ function sortTenants(list) {
   return [...list].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr'));
 }
 
+const FEATURES = ['id', 'liturgyFollowUp', 'parishLife', 'catechism'];
+const sameParish = (a, b) => FEATURES.every((key) => a?.[key] === b?.[key]);
+
 export function TenantProvider({ children }) {
   const {
     user,
@@ -119,8 +122,8 @@ export function TenantProvider({ children }) {
         if (cancelled) return;
 
         setParishOptions(mapped);
-        // La session gardée par le navigateur peut dater d’avant l’ouverture du suivi.
-        setActiveParishState((prev) => (prev?.id === pick?.id && prev?.liturgyFollowUp === pick?.liturgyFollowUp ? prev : pick));
+        // La session gardée par le navigateur peut dater d’avant l’ouverture d’une rubrique.
+        setActiveParishState((prev) => (sameParish(prev, pick) ? prev : pick));
         setActiveParishId(pick?.id || null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Paroisse indisponible');

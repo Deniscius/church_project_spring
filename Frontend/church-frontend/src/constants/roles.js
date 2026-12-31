@@ -5,6 +5,7 @@
 export const ROLES = {
   CURE: 'CURE',
   VICAIRE: 'VICAIRE',
+  CATECHISTE: 'CATECHISTE',
   SECRETAIRE: 'SECRETAIRE',
   ADMIN: 'ADMIN',
   COMPTABLE_LOCAL: 'COMPTABLE_LOCAL',
@@ -15,6 +16,7 @@ export const ROLES = {
 export const ROLE_LABELS = {
   CURE: 'Curé',
   VICAIRE: 'Vicaire',
+  CATECHISTE: 'Catéchiste',
   SECRETAIRE: 'Secrétaire',
   ADMIN: 'Administrateur',
   COMPTABLE_LOCAL: 'Comptable paroissial',
@@ -25,6 +27,7 @@ export const ROLE_LABELS = {
 export const ROLE_DESCRIPTIONS = {
   CURE: 'Curé - Consultation et validation des demandes',
   VICAIRE: 'Vicaire - Mêmes droits que le curé',
+  CATECHISTE: 'Catéchiste - Appel et suivi de ses groupes',
   SECRETAIRE: 'Secrétaire - Demandes et encaissements en caisse',
   ADMIN: 'Administrateur - Gestion complète de sa paroisse et de son équipe',
   COMPTABLE_LOCAL: 'Comptable paroissial - Réception des espèces, trésorerie locale et demandes de virement',
@@ -87,6 +90,11 @@ export const PERMISSIONS = {
   FINANCE_READ: 'finance:read',
   SAAS_PLAN_READ: 'saas-plan:read',
   SAAS_PLAN_MANAGE: 'saas-plan:manage',
+  AGENDA_READ: 'agenda:read',
+  PROGRAM_VALIDATE: 'program:validate',
+  CATECHISM_TEACH: 'catechism:teach',
+  CATECHISM_MANAGE: 'catechism:manage',
+  CATECHISM_ADMIT: 'catechism:admit',
   PROFILE_READ: 'profile:read',
   ADMINISTRATIVE_AUDIT_READ: 'administrative-audit:read',
   PARISH_HISTORY_READ: 'parish-history:read',
@@ -96,6 +104,7 @@ export const PERMISSIONS = {
 export const ROLE_TAGS = {
   CURE: 'ROLE_CURE',
   VICAIRE: 'ROLE_VICAIRE',
+  CATECHISTE: 'ROLE_CATECHISTE',
   SECRETAIRE: 'ROLE_SECRETAIRE',
   ADMIN: 'ROLE_ADMIN',
   COMPTABLE_LOCAL: 'ROLE_COMPTABLE_LOCAL',

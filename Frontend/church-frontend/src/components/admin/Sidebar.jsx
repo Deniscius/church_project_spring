@@ -15,15 +15,11 @@ import ParishPicker from './ParishPicker';
 
 const isUnder = (pathname, to) => pathname === to || pathname.startsWith(`${to}/`);
 
-function NavGroup({ group, onNavigate }) {
-  const { pathname } = useLocation();
+function NavGroup({ group, open, onToggle, onNavigate }) {
   const listId = useId();
-  const current = group.items.some((item) => isUnder(pathname, item.to));
-  const [choice, setChoice] = useState(null);
-  const open = choice ?? current;
   return (
     <div className="side-group">
-      <button type="button" className="side-link side-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setChoice(!open)}>
+      <button type="button" className="side-link side-toggle" aria-expanded={open} aria-controls={listId} onClick={onToggle}>
         <span>{group.label}</span>
         <Chevron />
       </button>
@@ -36,10 +32,25 @@ function NavGroup({ group, onNavigate }) {
   );
 }
 
+/** Le groupe de la page est ouvert. single : en ouvrir un autre referme celui-ci. */
+function NavGroups({ groups, current, single, onNavigate }) {
+  const [choices, setChoices] = useState({});
+  const isOpen = (label) => choices[label] ?? label === current;
+  const toggle = (label) => setChoices({
+    ...(single ? Object.fromEntries(groups.map((group) => [group.label, false])) : choices),
+    [label]: !isOpen(label),
+  });
+  return groups.map((group) => (
+    <NavGroup key={group.label} group={group} open={isOpen(group.label)} onToggle={() => toggle(group.label)} onNavigate={onNavigate} />
+  ));
+}
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const { has } = usePermissions();
-  const { main, groups, toHandle, placeName } = useAdminNav();
+  const { main, groups, single, toHandle, placeName } = useAdminNav();
+  const { pathname } = useLocation();
+  const current = groups.find((group) => group.items.some((item) => isUnder(pathname, item.to)))?.label;
   const { sidebarOpen, setSidebarOpen } = useUIStore();
   const close = () => setSidebarOpen(false);
   const fullName = [user?.prenom, user?.nom].filter(Boolean).join(' ') || user?.username || '';
@@ -67,7 +78,7 @@ export default function Sidebar() {
           </NavLink>
         ))}
         {groups.length ? <hr /> : null}
-        {groups.map((group) => <NavGroup key={group.label} group={group} onNavigate={close} />)}
+        <NavGroups key={single ? current : 'all'} groups={groups} current={current} single={single} onNavigate={close} />
       </nav>
 
       <div className="side-user">

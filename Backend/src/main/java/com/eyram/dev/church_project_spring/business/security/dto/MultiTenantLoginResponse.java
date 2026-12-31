@@ -92,6 +92,13 @@ public class MultiTenantLoginResponse implements Serializable {
         @JsonProperty("liturgyFollowUp")
         private boolean liturgyFollowUp;
 
+        /** Agenda commun et programmes des groupes. */
+        @JsonProperty("parishLife")
+        private boolean parishLife;
+
+        @JsonProperty("catechism")
+        private boolean catechism;
+
         @JsonProperty("roleParoisse")
         private String roleParoisse;
 

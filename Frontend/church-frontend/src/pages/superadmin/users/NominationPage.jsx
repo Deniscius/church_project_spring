@@ -9,7 +9,7 @@ import PageHeader from '../../../components/ui/PageHeader';
 import { ROUTES, routePath } from '../../../constants/routes';
 import { useAffectations, useParishes, usePlatformSave } from '../../../hooks/queries/usePlatform';
 import { userService } from '../../../services/user.service';
-import { PARISH_JOBS, personName } from '../../../utils/teamRoles';
+import { PARISH_JOBS, parishJobs, personName } from '../../../utils/teamRoles';
 
 function NominationForm({ person, current, parishes }) {
   const navigate = useNavigate();
@@ -41,7 +41,7 @@ function NominationForm({ person, current, parishes }) {
           options={parishes.filter((parish) => parish.isActive !== false && parish.publicId !== current?.paroissePublicId).map((parish) => ({ value: parish.publicId, label: [parish.nom, parish.doyenneNom].filter(Boolean).join(', ') }))}
         />
       </div>
-      <ChoiceList legend="Son rôle dans cette paroisse" options={PARISH_JOBS} value={role} onChange={setRole} />
+      <ChoiceList legend="Son rôle dans cette paroisse" options={parishJobs(next)} value={role} onChange={setRole} />
       {current ? <p>Son accès à {current.paroisseNom} s’arrêtera tout de suite, même si l’application est ouverte sur un appareil.</p> : null}
       {problem || save.error ? <p className="alert-error" role="alert">{problem || save.error.message}</p> : null}
       <div className="button-row"><AppButton type="submit" loading={save.isPending}>Nommer dans cette paroisse</AppButton></div>

@@ -38,8 +38,8 @@ mkdirSync(OUT, { recursive: true });
 const DAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
 const CODE = 'MS-SP-ABCDEFGHJK';
 const parish = { publicId: 'p1', id: 'p1', nom: 'Paroisse Saint-Pierre', isActive: true, adresse: 'Lomé', doyenneNom: 'Lomé Centre', liturgyFollowUp: true };
-// Écrans « …-ferme » : paroisse où le suivi des équipes n’est pas ouvert.
-const parishOf = (name) => (/-ferme(-|$)/.test(name) ? { ...parish, liturgyFollowUp: false } : parish);
+// Écrans « …-ferme » : paroisse où le suivi des équipes n’est pas ouvert ; « vie-… » : paroisse où tout l’est.
+const parishOf = (name) => (/-ferme(-|$)/.test(name) ? { ...parish, liturgyFollowUp: false } : name.startsWith('vie-') ? { ...parish, parishLife: true, catechism: true } : parish);
 const horaires = DAYS.flatMap((jourSemaine, i) => ['06:00:00', '18:30:00'].map((heureCelebration, j) => ({
   publicId: `h${i}${j}`, jourSemaine, heureCelebration, libelle: j ? 'Messe du soir' : 'Messe du matin',
   isActive: true, natureHonoraire: i ? 'NORMALE' : 'DOMINICALE', paroissePublicId: 'p1', paroisseNom: parish.nom, statusDel: false,
@@ -52,15 +52,17 @@ const demande = {
   statutPaiement: 'NON_PAYE', modePaiement: 'TMONEY', typePaiementLibelle: 'TMoney', typePaiementPublicId: 'tm', montant: 2000,
   dateDebut: '2030-01-06', datesCelebration: ['2030-01-06'], dates: [], celebrationSlots: [{ date: '2030-01-06', heure: '18:30:00', celebre: false }], validationRequise: false, paiementDisponible: true, createdAt: '2029-12-20T10:00:00',
 };
-const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'liturgy:manage', 'liturgy:validate', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read'];
+const PERMS = ['dashboard:view', 'demand:read', 'demand:edit', 'demand:validate', 'payment:read', 'payment:manage', 'invoice:read', 'treasury:read', 'treasury:manage', 'payout:manage', 'schedule:read', 'schedule:manage', 'liturgy:manage', 'liturgy:validate', 'request-type:read', 'pricing:read', 'pastoral:read', 'collection:read', 'collection:write', 'choir:read', 'profile:read', 'receipt:manage', 'user:manage', 'request-type:manage', 'pricing:manage', 'choir:manage', 'choir:invite', 'pastoral:manage', 'pastoral:publish', 'pastoral:contacts', 'parish-history:read', 'agenda:read', 'program:validate', 'catechism:manage', 'catechism:teach', 'catechism:admit'];
 const user = { id: 'u1', username: 'secretaire', nom: 'Test', prenom: 'Secrétaire', role: 'ADMIN', isGlobal: false, permissions: PERMS };
 // Droits réels du secrétariat et de la comptabilité, pour les écrans « …-secretaire » et « …-comptable ».
-const NOT_CLERK = ['schedule:manage', 'liturgy:validate', 'treasury:manage', 'payout:manage', 'demand:validate', 'user:manage', 'payment:delete'];
-const NOT_ACCOUNTANT = ['schedule:manage', 'liturgy:manage', 'liturgy:validate', 'payment:manage', 'demand:edit', 'demand:validate', 'user:manage', 'payment:delete'];
+const NOT_CLERK = ['schedule:manage', 'liturgy:validate', 'treasury:manage', 'payout:manage', 'demand:validate', 'user:manage', 'payment:delete', 'program:validate', 'catechism:admit'];
+const NOT_ACCOUNTANT = ['schedule:manage', 'liturgy:manage', 'liturgy:validate', 'payment:manage', 'demand:edit', 'demand:validate', 'user:manage', 'payment:delete', 'pastoral:manage', 'program:validate', 'catechism:manage', 'catechism:teach', 'catechism:admit'];
 const personas = {
   secretaire: { ...user, id: 'u2', username: 'akouvi.lawson', prenom: 'Akouvi', nom: 'Lawson', role: 'SECRETAIRE', permissions: PERMS.filter((item) => !NOT_CLERK.includes(item)) },
   comptable: { ...user, id: 'u4', username: 'yao.mensah', prenom: 'Yao', nom: 'Mensah', role: 'COMPTABLE_LOCAL', permissions: PERMS.filter((item) => !NOT_ACCOUNTANT.includes(item)) },
-  administrateur: { ...user, permissions: [...PERMS.filter((item) => !['demand:edit', 'demand:validate', 'liturgy:validate', 'payment:manage', 'treasury:manage'].includes(item)), 'demand:delete', 'payment:delete'] },
+  administrateur: { ...user, permissions: [...PERMS.filter((item) => !['demand:edit', 'demand:validate', 'liturgy:validate', 'payment:manage', 'treasury:manage', 'program:validate', 'catechism:admit'].includes(item)), 'demand:delete', 'payment:delete'] },
+  cure: { ...user, id: 'u6', username: 'pere.agbeko', prenom: 'Emmanuel', nom: 'Agbeko', role: 'CURE', permissions: PERMS.filter((item) => !['demand:edit', 'payment:manage', 'user:manage'].includes(item)) },
+  catechiste: { ...user, id: 'u7', username: 'ama.tossou', prenom: 'Ama', nom: 'Tossou', role: 'CATECHISTE', permissions: ['profile:read', 'agenda:read', 'catechism:teach'] },
 };
 personas.stagiaire = { ...personas.secretaire, id: 'u5', prenom: 'Esi', nom: 'Amegan', stageFin: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) };
 const personaOf = (name) => personas[name.split('-').pop()];
@@ -187,7 +189,76 @@ const quetes = [
 ].map(([code, label, moment, active = true]) => ({ code, label, moment, active }));
 const passage = (publicId, paroisseNom, roleParoisse, du, au = null) => ({ publicId, prenom: 'Yao', nom: 'Agbeko', paroissePublicId: 'p1', paroisseNom, roleParoisse, du, au });
 
-function mock(path, authed, platform, persona, parish) {
+/* Groupes, programmes, agenda et bilan : noms fictifs. */
+const monday = shift(now, -((new Date(now).getUTCDay() + 6) % 7));
+const yearNow = now.slice(0, 4);
+const lifeYear = { id: 'y27', name: yearNow, startsOn: `${yearNow}-01-01`, endsOn: `${yearNow}-12-31`, dueOn: `${yearNow}-01-15`, version: 1 };
+const lifeGroups = [
+  ['g1', 'Légion de Marie', 'MOVEMENT', 'Kodjo Agbeko', 'SUBMITTED', 14, 6, 1], ['g2', 'Renouveau Sainte-Trinité', 'PRAYER_GROUP', 'Afi Lawson', 'OPEN', 0, 0, 0],
+  ['g3', 'Association des femmes', 'ASSOCIATION', null, 'OPEN', 3, 3, 0], ['g4', 'Chorale Sainte-Cécile', 'CHOIR', 'Yao Mensah', 'VALIDATED', 22, 0, 0], ['g5', 'Conseil pastoral paroissial', 'CPP', 'Ama Koffi', 'VALIDATED', 12, 0, 0],
+].map(([id, name, kind, leader, status, activities, waiting, toCheck]) => ({ id, groupId: id, name, kind, leader, phone: leader ? '+22890000000' : null, members: 0, active: true, version: 1, status, activities, waiting, toCheck, returned: 0, submittedAt: `${yearNow}-01-09T10:00:00Z`, submittedBy: leader, validatedAt: `${yearNow}-01-10T10:00:00Z`, linkGiven: false }));
+const line = (id, title, frequency, more = {}) => ({ id, version: 1, title, frequency, startsOn: `${yearNow}-01-01`, endsOn: `${yearNow}-12-31`, weekday: null, time: '18:00:00', durationMinutes: 60, place: 'Chapelle', state: 'DRAFT', note: null, conflict: null, ...more });
+const lifeLines = [
+  line('l1', 'Récollection', 'ONCE', { startsOn: `${yearNow}-02-13`, endsOn: null, time: '09:00:00', place: 'Salle paroissiale', conflict: { with: 'Conseil pastoral paroissial', date: `${yearNow}-02-13`, time: '09:00:00', others: 0, freePlace: 'Chapelle' } }),
+  line('l2', 'Réunion hebdomadaire', 'WEEKLY', { weekday: 'TUESDAY', time: '17:30:00' }), line('l3', 'Visite aux malades', 'FIRST_WEEKDAY', { weekday: 'SATURDAY', time: '15:00:00', place: 'Hôpital' }),
+  ...[4, 5, 6, 7, 8, 9].map((n) => line(`l${n}`, `Pèlerinage ${n}`, 'ONCE', { startsOn: `${yearNow}-05-2${n}`, endsOn: null, time: '06:00:00', place: 'Togoville' })),
+  line('l10', 'Retraite annuelle', 'ONCE', { startsOn: null, endsOn: null, time: null, place: 'À préciser' }),
+  line('l11', 'Veillée', 'ONCE', { startsOn: `${yearNow}-05-15`, endsOn: null, place: 'Église', note: 'Choisissez une heure après la messe du soir.' }),
+  line('l12', 'Prière du groupe', 'WEEKLY', { weekday: 'THURSDAY', state: 'CONFIRMED' }),
+];
+const agendaItem = (source, id, date, time, title, group, place, more = {}) => ({ source, id, date, time, endTime: null, title, group, groupId: source === 'ACTIVITY' && group ? 'g1' : null, place, day: 1, days: 1, recurring: true, outcome: null, movedTo: null, movedTime: null, movedFrom: null, ...more });
+const lifePlaces = ['Chapelle', 'Église', 'Salle paroissiale'];
+const fileLines = [
+  { title: 'Récollection de carême', frequency: 'ONCE', startsOn: `${yearNow}-02-13`, endsOn: null, weekday: null, time: '08:30:00', durationMinutes: 210, place: 'Salle paroissiale', source: 'Samedi 13 février · Récollection de carême · 8h30 - 12h · Salle paroissiale', warning: null },
+  { title: 'Pèlerinage', frequency: 'ONCE', startsOn: null, endsOn: null, weekday: null, time: null, durationMinutes: null, place: 'Togoville', source: 'Pèlerinage · Togoville', warning: 'La date n’a pas été trouvée.' },
+];
+function lifeMock(path) {
+  if (path.endsWith('/groupes')) return lifeGroups;
+  if (path.includes('/fichier')) return fileLines;
+  if (path.includes('/lien')) return { token: 'lien-de-demonstration', expiresOn: lifeYear.endsOn };
+  if (/\/programmes\/[^/?]+/.test(path)) return { ...lifeGroups[0], year: lifeYear, validatedBy: null, lines: lifeLines, places: lifePlaces };
+  if (path.includes('/programmes')) return { year: lifeYear, years: [lifeYear], programs: [{ ...lifeGroups[4], groupId: null, name: 'Toute la paroisse', kind: null, leader: null, status: 'OPEN', activities: 4 }, ...lifeGroups] };
+  if (path.includes('/agenda')) return {
+    groups: lifeGroups.map(({ id, name }) => ({ id, name })),
+    items: [
+      agendaItem('MASS', 'm1', shift(monday, 1), '06:00:00', 'Messe du matin', null, 'Église'), agendaItem('ACTIVITY', 'l2', shift(monday, 1), '17:30:00', 'Réunion hebdomadaire', 'Légion de Marie', 'Chapelle'),
+      agendaItem('CATECHISM', 'k1', shift(monday, 2), '16:00:00', 'Catéchèse : première année', 'Catéchèse', 'Salle paroissiale'),
+      agendaItem('ACTIVITY', 'l12', shift(monday, 3), '18:00:00', 'Prière du groupe', 'Renouveau Sainte-Trinité', 'Chapelle', { outcome: 'CANCELLED' }), agendaItem('ACTIVITY', 'l13', shift(monday, 3), '19:00:00', 'Répétition', 'Chorale Sainte-Cécile', 'Salle paroissiale', { outcome: 'MOVED', movedTo: shift(monday, 4) }),
+      agendaItem('ACTIVITY', 'l13', shift(monday, 4), '19:00:00', 'Répétition', 'Chorale Sainte-Cécile', 'Salle paroissiale', { movedFrom: shift(monday, 3) }),
+      agendaItem('MASS', 'm2', shift(monday, 6), '07:00:00', 'Messe dominicale', 'Chorale Sainte-Cécile', 'Église'), agendaItem('ACTIVITY', 'l14', shift(monday, 6), null, 'Retraite', null, 'Ailleurs', { day: 2, days: 3, recurring: false }),
+    ],
+  };
+  if (path.includes('/bilan')) return { groups: lifeGroups.map((group, i) => ({ ...group, planned: 16 - i, held: 14 - i, moved: i % 2, cancelled: 1, toConfirm: i ? 0 : 1 })), toConfirm: [{ activityId: 'l1', date: shift(now, -12), title: 'Récollection', group: 'Légion de Marie' }] };
+  return [];
+}
+
+/* Catéchèse : noms fictifs. */
+const ktYear = Number(yearNow) - (now.slice(5, 7) < '09' ? 1 : 0);
+const ktTeachers = [['t1', 'Ama Tossou', true, ['1re année, groupe A']], ['t2', 'Komlan Adzo', false, ['3e année', 'Confirmation']], ['t3', 'Sélom Gaba', false, []], ['t4', 'Efua Dogbé', false, [], false]]
+  .map(([id, name, account, groups, active = true]) => ({ id, name, phone: '+22890000000', account, active, groups, version: 1 }));
+const ktGroups = [
+  ['k1', 'COMMUNION', 1, '1re année, groupe A', '09:00:00', 'Salle 1', 't1', 24], ['k2', 'COMMUNION', 1, '1re année, groupe B', '09:00:00', 'Salle 2', null, 22], ['k3', 'COMMUNION', 3, '3e année', '10:30:00', 'Salle 1', 't2', 25],
+  ['k4', 'CONFIRMATION', 1, 'Confirmation', '10:30:00', 'Salle 2', 't2', 18], ['k5', 'ADULT', 1, 'Catéchumènes adultes', null, null, null, 0],
+].map(([id, path, step, name, time, place, teacher, people]) => ({ id, path, step, name, weekday: time ? 'SATURDAY' : null, time, durationMinutes: 60, place, teachers: ktTeachers.filter((item) => item.id === teacher).map((item) => ({ id: item.id, name: item.name })), people, lastRollCall: people ? shift(now, -5) : null, version: 1 }));
+const ktNames = [['Abotsi', 'Akossiwa'], ['Amegan', 'Kodjo Emmanuel'], ['Dogbé', 'Grâce'], ['Gbeassor', 'Paul'], ['Lawson', 'Josué'], ['Sossou', 'Rita'], ['Tetteh', 'Yao'], ['Wilson', 'Marthe'], ['Zinsou', 'Esther'], ['Ziga', 'Kossi']];
+const ktPeople = ktNames.map(([lastName, firstNames], i) => ({ id: `e${i}`, lastName, firstNames, groupId: 'k3', group: '3e année', sessions: 12, absences: i === 4 ? 5 : i % 3, absentInRow: i === 4 ? 3 : 0, incomplete: i === 3 }));
+const ktStep = (year, step, more = {}) => ({ year, groupId: `k${step}`, path: 'COMMUNION', step, group: step === 1 ? '1re année' : `${step}e année`, result: 'PASSED', sessions: 28, absences: 2, teachers: ['Efua Dogbé'], ...more });
+function catechismMock(path, method) {
+  if (path.includes('/mes-groupes')) return ktGroups.slice(0, 1);
+  if (path.includes('/appel/')) return { groupId: 'k1', group: '1re année, groupe A', date: now, taken: false, takenBy: null, dates: [shift(now, -7), shift(now, -14)], people: ktPeople.map((person) => ({ ...person, present: true })) };
+  if (path.includes('/annee-suivante')) return { from: ktYear, to: ktYear + 1, moved: 0, groups: [{ ...ktGroups[2], next: 'Confirmation', people: ktPeople.slice(0, 6) }, { ...ktGroups[3], next: null, people: ktPeople.slice(6) }] };
+  if (path.includes('/sacrements/')) return { year: ktYear, kind: 'COMMUNION', people: ktPeople.map((person, i) => ({ ...person, state: i === 3 || i === 4 ? 'CHECK' : 'READY', toCheck: i === 3 ? ['Baptême à vérifier'] : i === 4 ? ['5 absences sur 12 rencontres'] : [], receivedOn: null })).concat(path.includes('BAPTISM') ? [{ ...ktPeople[0], id: 'e20', state: 'ADMITTED', toCheck: [], receivedOn: null }] : []) };
+  if (path.includes('/catechistes')) return ktTeachers;
+  if (/\/groupes\/k/.test(path)) return { group: ktGroups[2], year: ktYear, people: ktPeople };
+  if (/\/personnes\/e/.test(path)) return { ...ktPeople[1], birthDate: '2015-03-14', baptism: 'YES', baptisedOn: '2015-04-12', baptisedAt: 'Paroisse Sainte-Rita', guardianName: 'Adjo Amegan', guardianPhone: '+22890000000', guardianConsent: false, leftOn: null, leftReason: null, version: 1, steps: [ktStep(ktYear, 3, { result: null, sessions: 12, absences: 1, teachers: ['Komlan Adzo'] }), ktStep(ktYear - 1, 2), ktStep(ktYear - 2, 1)], sacraments: [], removable: true };
+  if (path.includes('/personnes')) return method === 'POST' ? { id: null, same: ktPeople.slice(0, 1) } : ktPeople;
+  return { year: ktYear, years: [ktYear, ktYear - 1], startsOn: `${ktYear}-10-03`, endsOn: `${ktYear + 1}-06-27`, settings: { communionYears: 3, confirmationYears: 1, adultYears: 1 }, groups: ktGroups, people: 89, places: ['Salle 1', 'Salle 2'], nextReady: false };
+}
+
+function mock(path, authed, platform, persona, parish, method) {
+  if (path.includes('/catechese')) return catechismMock(path, method);
+  if (path.includes('/programmes-groupes')) return path.includes('/fichier') ? fileLines : { parish: parish.nom, name: 'Renouveau Sainte-Trinité', leader: 'Afi Lawson', year: lifeYear, status: 'OPEN', submittedAt: null, lines: lifeLines.slice(1), places: lifePlaces };
+  if (path.includes('/paroisses/p1/vie/')) return lifeMock(path);
   const own = platform ? platformMock(path) : undefined;
   if (own !== undefined) return own;
   if (path.includes('/auth/me')) return authed ? { user: persona || user, paroisses: [parish], selectedParoisse: parish } : null;
@@ -282,6 +353,12 @@ const register = (stop) => async (page) => {
   await press('Envoyer le dossier');
   await page.getByRole('heading', { name: 'Votre dossier est envoyé' }).waitFor();
 };
+const fillEnrolment = async (page) => {
+  await page.fill('#person-lastName', 'Koumako'); await page.fill('#person-firstNames', 'Grâce Akossiwa');
+  await page.getByRole('button', { name: 'Oui', exact: true }).click(); await page.getByRole('button', { name: '1re année, groupe A' }).click();
+};
+const openMenu = async (page) => { const menu = page.locator('.mobile-tabs').getByRole('button', { name: 'Menu' }); if (await menu.isVisible()) await menu.click(); };
+const sendFile = async (page) => { await page.locator('input[type=file]').setInputFiles({ name: 'programme.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') }); await page.getByRole('heading', { name: /trouvées/ }).waitFor(); };
 const SCREENS = [
   ['accueil', '/'],
   ['demande-1-intention', '/demande'],
@@ -373,6 +450,55 @@ const SCREENS = [
   ['admin-pastorale-groupes', '/admin/pastorale', true, null, next('Groupes')],
   ['admin-pastorale-groupe', '/admin/pastorale', true, null, async (page) => { await next('Groupes')(page); await page.getByRole('button', { name: /^Conseil pastoral paroissial/ }).click(); }],
   ['admin-pastorale-membre-ajout', '/admin/pastorale', true, null, async (page) => { await next('Groupes')(page); await page.getByRole('button', { name: /^Conseil pastoral paroissial/ }).click(); await page.getByRole('button', { name: 'Ajouter un membre' }).click(); }],
+  ['vie-accueil-cure', '/admin/dashboard', true],
+  ['vie-menu-cure', '/admin/groupes', true, null, openMenu],
+  ['vie-menu-secretaire', '/admin/tresorerie', true, null, openMenu],
+  ['vie-menu-comptable', '/admin/tresorerie', true, null, openMenu],
+  ['vie-menu-administrateur', '/admin/recu', true, null, openMenu],
+  ['vie-agenda', '/admin/agenda', true],
+  ['vie-agenda-comptable', '/admin/agenda', true],
+  ['vie-agenda-activite', '/admin/agenda', true, null, (page) => page.getByRole('button', { name: /Réunion hebdomadaire/ }).click()],
+  ['vie-agenda-reporter', '/admin/agenda', true, null, async (page) => { await page.getByRole('button', { name: /Réunion hebdomadaire/ }).click(); await next('Reporter')(page); await page.fill('#move-date', shift(now, 9)); }],
+  ['vie-agenda-ajout', '/admin/agenda', true, null, async (page) => { await next('Ajouter une activité')(page); await next('Chaque semaine')(page); }],
+  ['vie-programmes', '/admin/groupes', true],
+  ['vie-programmes-secretaire', '/admin/groupes', true],
+  ['vie-programmes-comptable', '/admin/groupes', true],
+  ['vie-rappel', '/admin/groupes', true, null, next('Rappeler Renouveau Sainte-Trinité')],
+  ['vie-annee', '/admin/groupes', true, null, next('Changer les dates')],
+  ['vie-groupes', '/admin/groupes?vue=groupes', true],
+  ['vie-groupe-ajout', '/admin/groupes?vue=groupes', true, null, next('Ajouter un groupe')],
+  ['vie-membres', '/admin/pastorale', true],
+  ['vie-bilan', '/admin/groupes?vue=bilan', true],
+  ['vie-programme', '/admin/groupes/programme/g1', true],
+  ['vie-programme-secretaire', '/admin/groupes/programme/g1', true],
+  ['vie-programme-renvoi', '/admin/groupes/programme/g1', true, null, next('Renvoyer avec un mot')],
+  ['vie-programme-ligne', '/admin/groupes/programme/g1', true, null, (page) => page.getByRole('button', { name: 'Changer Visite aux malades' }).click()],
+  ['vie-programme-fichier', '/admin/groupes/programme/g1', true, null, async (page) => { await next('Lire un fichier Word ou Excel')(page); await sendFile(page); }],
+  ['vie-catechese', '/admin/catechese', true],
+  ['vie-catechese-actions', '/admin/catechese', true, null, (page) => page.getByText('Autres actions').click()],
+  ['vie-catechese-groupe-ajout', '/admin/catechese', true, null, async (page) => { await page.getByText('Autres actions').click(); await next('Ajouter un groupe')(page); }],
+  ['vie-catechese-durees', '/admin/catechese', true, null, async (page) => { await page.getByText('Autres actions').click(); await next('Changer les durées et les dates')(page); }],
+  ['vie-catechese-inscrits', '/admin/catechese?vue=inscrits', true],
+  ['vie-catechese-inscrire', '/admin/catechese/inscrire', true, null, fillEnrolment],
+  ['vie-catechese-meme-nom', '/admin/catechese/inscrire', true, null, async (page) => { await fillEnrolment(page); await next('Inscrire Grâce')(page); }],
+  ['vie-catechese-groupe', '/admin/catechese/groupe/k3', true],
+  ['vie-catechese-fiche', '/admin/catechese/personne/e1', true],
+  ['vie-catechese-fiche-modifier', '/admin/catechese/personne/e1', true, null, next('Modifier la fiche')],
+  ['vie-catechese-fiche-groupe', '/admin/catechese/personne/e1', true, null, next('Changer de groupe')],
+  ['vie-catechese-catechistes', '/admin/catechese?vue=catechistes', true],
+  ['vie-catechese-catechiste-fiche', '/admin/catechese?vue=catechistes', true, null, (page) => page.getByRole('button', { name: /Sélom Gaba/ }).click()],
+  ['vie-catechese-sacrements-cure', '/admin/catechese?vue=sacrements', true],
+  ['vie-catechese-sacrements-secretaire', '/admin/catechese?vue=sacrements', true],
+  ['vie-catechese-admettre-cure', '/admin/catechese?vue=sacrements', true, null, next('Admettre les 8 prêts')],
+  ['vie-catechese-admis-cure', '/admin/catechese?vue=sacrements', true, null, next('Baptême')],
+  ['vie-catechese-annee', '/admin/catechese/annee-suivante', true],
+  ['vie-appel-catechiste', '/admin/dashboard', true],
+  ['vie-appel-absent-catechiste', '/admin/appel', true, null, (page) => page.getByRole('checkbox', { name: /Lawson/ }).click()],
+  ['vie-mon-groupe-catechiste', '/admin/mon-groupe', true],
+  ['vie-responsable', '/programme#lien-de-demonstration', false],
+  ['vie-responsable-ajout', '/programme#lien-de-demonstration', false, null, next('Ajouter une activité')],
+  ['vie-responsable-fichier', '/programme#lien-de-demonstration', false, null, async (page) => { await next('Envoyer un fichier Word ou Excel')(page); await sendFile(page); }],
+  ['vie-responsable-sans-lien', '/programme', false],
   ['plateforme-accueil', '/admin/plateforme', true],
   ['plateforme-paroisses', '/admin/paroisses', true],
   ['plateforme-paroisse', '/admin/paroisses/p1', true],
@@ -544,7 +670,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     if (!api) return route.continue();
     if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
-    const body = mock(url.pathname + url.search, authed, platform, personaOf(name), parishOf(name));
+    const body = mock(url.pathname + url.search, authed, platform, personaOf(name), parishOf(name), route.request().method());
     return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
   });
   const row = { screen: name, view: view.id };

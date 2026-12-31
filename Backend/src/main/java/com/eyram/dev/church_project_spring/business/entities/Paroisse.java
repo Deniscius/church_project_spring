@@ -82,6 +82,14 @@ public class Paroisse extends BaseEntity {
     @Column(name = "liturgy_follow_up", nullable = false)
     private boolean liturgyFollowUp = false;
 
+    /** Menus regroupés, agenda commun et programmes des groupes. */
+    @Column(name = "parish_life", nullable = false)
+    private boolean parishLife = false;
+
+    /** Catéchèse : à part, car elle concerne des enfants. */
+    @Column(name = "catechism", nullable = false)
+    private boolean catechism = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "doyenne_id", nullable = false)
     private Doyenne doyenne;

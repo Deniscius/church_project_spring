@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import NewPersonForm from '../../../components/admin/people/NewPersonForm';
 import PersonForm from '../../../components/admin/people/PersonForm';
@@ -9,10 +9,11 @@ import { ROUTES } from '../../../constants/routes';
 import { useAuth } from '../../../hooks/useAuth';
 import { useTenant } from '../../../hooks/useTenant';
 import { userService } from '../../../services/user.service';
-import { PARISH_JOBS, personName } from '../../../utils/teamRoles';
+import { parishJobs, personName } from '../../../utils/teamRoles';
 
 export default function TeamMemberPage() {
   const { id } = useParams();
+  const { state } = useLocation();
   const { activeParish } = useTenant();
   const { user } = useAuth();
   const { data: member, error, refetch } = useQuery({
@@ -27,12 +28,12 @@ export default function TeamMemberPage() {
       <PageHeader title={id ? name || 'Membre' : 'Ajouter une personne'} />
       {error ? <LoadError onRetry={refetch}>Impossible d’afficher cette personne.</LoadError> : null}
       {id && !member && !error ? <p className="muted">Chargement…</p> : null}
-      {activeParish?.id && !id ? <NewPersonForm parishId={activeParish.id} backTo={ROUTES.TEAM} submitLabel="Ajouter à l’équipe" /> : null}
+      {activeParish?.id && !id ? <NewPersonForm jobs={parishJobs(activeParish)} start={state?.person} parishId={activeParish.id} backTo={ROUTES.TEAM} submitLabel="Ajouter à l’équipe" /> : null}
       {activeParish?.id && member ? (
         <PersonForm
           key={id}
           person={{ ...member, isGlobal: false }}
-          jobs={PARISH_JOBS}
+          jobs={parishJobs(activeParish)}
           isSelf={user?.id === id}
           backTo={ROUTES.TEAM}
           removal={{

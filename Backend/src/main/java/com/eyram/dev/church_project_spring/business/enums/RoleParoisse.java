@@ -22,6 +22,8 @@ public enum RoleParoisse {
     GESTIONNAIRE,
     /** Vicaire, collaborateur direct du curé. */
     VICAIRE,
+    /** Catéchiste. */
+    CATECHISTE,
     /** Secrétariat de la paroisse. */
     SECRETAIRE,
     /** Accès en lecture / consultation (libellé d'équipe). */

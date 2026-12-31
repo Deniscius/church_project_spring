@@ -7,6 +7,7 @@ export const SENSITIVE_KEYS = {
   INVOICE_CODE: 'ms_nav_invoice_code',
   RESET_TOKEN: 'ms_nav_reset_token',
   DOYENNE_FILTER: 'ms_nav_doyenne_filter',
+  PROGRAM_LINK: 'ms_nav_program_link',
 };
 
 function read(key) {
@@ -68,6 +69,17 @@ export function getResetToken() {
 
 export function clearResetToken() {
   write(SENSITIVE_KEYS.RESET_TOKEN, '');
+}
+
+/** Lien personnel du responsable d’un groupe. */
+export function setProgramLink(link) {
+  const value = (link || '').trim();
+  write(SENSITIVE_KEYS.PROGRAM_LINK, value);
+  return value;
+}
+
+export function getProgramLink() {
+  return read(SENSITIVE_KEYS.PROGRAM_LINK);
 }
 
 export function setDoyenneFilter(id) {

@@ -9,7 +9,7 @@ import { ACTIVITY_STATES, repeatOptions, weekdayOf, yearFor } from '../../../uti
 import CardDialog from './CardDialog';
 
 const DURATIONS = [[30, '30 minutes'], [60, '1 heure'], [90, '1 h 30'], [120, '2 heures'], [180, '3 heures'], [240, '4 heures'], [480, 'La journée']];
-const byWeekday = (frequency) => ['WEEKLY', 'FIRST_WEEKDAY', 'LAST_WEEKDAY'].includes(frequency);
+const byWeekday = (frequency) => !['ONCE', 'MONTHLY_DATE'].includes(frequency);
 const BLANK = {
   title: '', yearId: '', structureId: null, startsOn: null, endsOn: null, time: null, durationMinutes: 60, frequency: 'ONCE', weekday: null, afterCelebrationId: null, place: '', state: 'DRAFT', when: null,
 };
@@ -91,7 +91,7 @@ export function ActivityForm({ parishId, data, card, imported, save, onClose }) 
                   <div className="form-field">
                     <label htmlFor="activity-repeat">Répétition</label>
                     <select id="activity-repeat" className="select" value={values.frequency} onChange={(event) => change({ frequency: event.target.value })}>
-                      {repeatOptions(values.startsOn, values.weekday).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      {repeatOptions(values.startsOn, values.weekday).filter(({ value }) => !['SECOND_WEEKDAY', 'THIRD_WEEKDAY'].includes(value) || value === values.frequency).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </div>
                 )}

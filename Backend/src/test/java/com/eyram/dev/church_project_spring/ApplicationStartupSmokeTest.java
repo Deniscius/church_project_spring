@@ -1540,6 +1540,64 @@ class ApplicationStartupSmokeTest {
                 .hasSize(2);
     }
 
+    /** L'agenda commun et la catéchèse s'ouvrent séparément, une paroisse à la fois, et se referment sans rien perdre. */
+    @Test
+    void thePlatformOpensTheAgendaAndTheCatechismSeparately() {
+        var pilot = isolatedParish("CI parish life pilot");
+        var closed = isolatedParish("CI parish life closed");
+        var admin = parishSession("ci-life-admin", UserRole.ADMIN, pilot);
+        var priest = parishSession("ci-life-priest", UserRole.CURE, pilot);
+        var elsewhere = parishSession("ci-life-elsewhere", UserRole.CURE, closed);
+        var platform = parishSession("ci-life-platform", UserRole.SUPER_ADMIN, pilot, true);
+        String agenda = "/vie/agenda?from=2030-01-01&to=2030-01-31";
+
+        assertThat(session(priest)).contains("\"parishLife\":false", "\"catechism\":false").doesNotContain("agenda:read", "program:validate", "catechism:");
+        assertThat(write(HttpMethod.GET, pilot, agenda, null, priest)).isEqualTo(404);
+        for (String feature : java.util.List.of("vie-paroissiale", "catechese")) {
+            assertThat(feature(pilot, feature, true, admin)).isEqualTo(403);
+            assertThat(feature(pilot, feature, true, priest)).isEqualTo(403);
+        }
+
+        assertThat(feature(pilot, "vie-paroissiale", true, platform)).isEqualTo(204);
+        assertThat(session(priest)).contains("\"parishLife\":true", "\"catechism\":false", "agenda:read", "program:validate").doesNotContain("catechism:");
+        assertThat(session(admin)).contains("agenda:read").doesNotContain("program:validate");
+        assertThat(write(HttpMethod.GET, pilot, agenda, null, priest)).isEqualTo(200);
+        assertThat(write(HttpMethod.GET, closed, agenda, null, elsewhere)).isEqualTo(404);
+        assertThat(write(HttpMethod.GET, pilot, agenda, null, elsewhere)).isEqualTo(403);
+
+        assertThat(feature(pilot, "catechese", true, platform)).isEqualTo(204);
+        assertThat(session(priest)).contains("\"catechism\":true", "catechism:manage", "catechism:admit");
+        assertThat(session(admin)).contains("catechism:manage").doesNotContain("catechism:admit");
+        assertThat(write(HttpMethod.GET, pilot, "/catechese", null, admin)).isEqualTo(200);
+        assertThat(write(HttpMethod.DELETE, pilot, "/catechese/personnes/" + java.util.UUID.randomUUID(), null, admin)).isEqualTo(404);
+        assertThat(write(HttpMethod.GET, closed, "/catechese", null, elsewhere)).isEqualTo(404);
+        // La plateforme ouvre la rubrique, mais ne lit pas les fiches.
+        assertThat(write(HttpMethod.GET, pilot, "/catechese", null, platform)).isEqualTo(403);
+        var catechist = parishSession("ci-life-catechist", UserRole.CATECHISTE, pilot);
+        assertThat(session(catechist)).contains("catechism:teach").doesNotContain("catechism:manage", "demand:read");
+        assertThat(write(HttpMethod.GET, pilot, "/catechese/mes-groupes", null, catechist)).isEqualTo(200);
+        assertThat(write(HttpMethod.GET, pilot, "/catechese", null, catechist)).isEqualTo(403);
+        assertThat(write(HttpMethod.DELETE, pilot, "/catechese/personnes/" + java.util.UUID.randomUUID(), null, catechist)).isEqualTo(403);
+        assertThat(feature(pilot, "vie-paroissiale", false, platform)).isEqualTo(204);
+        assertThat(write(HttpMethod.GET, pilot, agenda, null, priest)).isEqualTo(404);
+        assertThat(session(elsewhere)).contains("\"parishLife\":false", "\"catechism\":false");
+    }
+
+    /** Le lien d'un responsable ne passe que par son en-tête : absent ou inventé, la réponse est la même. */
+    @Test
+    void anUnknownGroupLinkOpensNothing() {
+        var headers = new HttpHeaders();
+        headers.set("X-Lien-Programme", "lien-invente");
+        for (var given : java.util.List.of(headers, new HttpHeaders())) {
+            assertThat(restTemplate.exchange("/programmes-groupes", HttpMethod.GET, new HttpEntity<>(given), String.class).getStatusCode().value()).isIn(400, 404);
+        }
+    }
+
+    private int feature(Paroisse parish, String name, boolean open, HttpHeaders headers) {
+        return restTemplate.exchange("/admin/paroisses/" + parish.getPublicId() + "/" + name, HttpMethod.PUT,
+                new HttpEntity<>(Map.of("open", open), headers), String.class).getStatusCode().value();
+    }
+
     private String session(HttpHeaders headers) {
         return restTemplate.exchange("/auth/me", HttpMethod.GET, new HttpEntity<>(headers), String.class).getBody();
     }
@@ -1736,6 +1794,15 @@ class ApplicationStartupSmokeTest {
     private int write(HttpMethod method, Paroisse parish, String path, Object body, HttpHeaders headers) {
         return restTemplate.exchange("/paroisses/" + parish.getPublicId() + path, method,
                 new HttpEntity<>(body, headers), String.class).getStatusCode().value();
+    }
+
+    @Test
+    void anAdministratorOpensAnAccountOverHttp() {
+        var parish = isolatedParish("CI account");
+        var admin = parishSession("ci-account-admin", UserRole.ADMIN, parish);
+        var body = Map.of("nom", "Lawson", "prenom", "Esi", "username", "ci-new-secretary", "password", PASSWORD, "role", "SECRETAIRE", "isActive", true, "isGlobal", false,
+                "paroisses", java.util.List.of(Map.of("paroisseId", parish.getPublicId(), "roleParoisse", "SECRETAIRE")));
+        assertThat(restTemplate.exchange("/users", HttpMethod.POST, new HttpEntity<>(body, admin), String.class).getStatusCode().is2xxSuccessful()).isTrue();
     }
 
     @Test

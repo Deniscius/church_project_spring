@@ -47,28 +47,62 @@ function People({ parishId, open }) {
   );
 }
 
+/** field : réglage lu sur la fiche ; path : son adresse. */
+const FEATURES = [
+  {
+    field: 'liturgyFollowUp',
+    path: 'suivi-liturgique',
+    label: 'Suivi des équipes et clergé',
+    open: 'La paroisse note les réponses et les présences de ses équipes, et tient la liste de son clergé.',
+    closed: 'La paroisse garde son planning habituel, sans réponses, présences ni clergé.',
+  },
+  {
+    field: 'parishLife',
+    path: 'vie-paroissiale',
+    label: 'Agenda et programmes des groupes',
+    open: 'La paroisse a les menus regroupés, un agenda commun et le programme annuel de chaque groupe.',
+    closed: 'La paroisse garde ses menus et sa page « Vie pastorale ».',
+  },
+  {
+    field: 'catechism',
+    path: 'catechese',
+    label: 'Catéchèse',
+    open: 'La paroisse tient ses groupes de catéchèse, l’appel et les sacrements. La plateforme ne voit pas ces fiches.',
+    closed: 'La paroisse ne voit pas la rubrique « Catéchèse ».',
+  },
+];
+
 /** Une nouveauté se montre d’abord à une paroisse, puis aux autres ; la fermer ne supprime rien. */
-function FollowUp({ parish }) {
+function Features({ parish }) {
   const queryClient = useQueryClient();
   const { patchParish } = useTenant();
   const save = usePlatformSave();
-  const open = Boolean(parish.liturgyFollowUp);
-  const change = () => save.mutate(() => parishService.setLiturgyFollowUp(parish.publicId, !open), () => {
-    queryClient.setQueryData(['fiche', 'paroisse', parish.publicId], (known) => ({ ...known, liturgyFollowUp: !open }));
-    patchParish(parish.publicId, { liturgyFollowUp: !open });
-  });
+  const [changing, setChanging] = useState('');
+  const change = ({ field, path }) => {
+    const open = !parish[field];
+    setChanging(field);
+    save.mutate(() => parishService.setFeature(parish.publicId, path, open), () => {
+      queryClient.setQueryData(['fiche', 'paroisse', parish.publicId], (known) => ({ ...known, [field]: open }));
+      patchParish(parish.publicId, { [field]: open });
+    });
+  };
   return (
-    <section className="card" aria-labelledby="follow-up-title">
-      <div className="section-head">
-        <h2 id="follow-up-title">Suivi des équipes et clergé</h2>
-        <strong role="status">{open ? 'Ouvert' : 'Fermé'}</strong>
-      </div>
-      <p>{open
-        ? 'La paroisse note les réponses et les présences de ses équipes, et tient la liste de son clergé. Le curé ou un vicaire valide chaque équipe.'
-        : 'La paroisse garde son planning habituel. Elle ne voit ni les réponses, ni les présences, ni la rubrique « Clergé ».'}</p>
+    <section className="card" aria-labelledby="features-title">
+      <h2 id="features-title">Rubriques ouvertes à la paroisse</h2>
+      <ul className="rows">
+        {FEATURES.map((feature) => {
+          const open = Boolean(parish[feature.field]);
+          return (
+            <li key={feature.field} className="row-item feature-line">
+              <div><p><strong>{feature.label}</strong></p><small>{open ? feature.open : feature.closed}</small></div>
+              <strong role="status" className="row-side">{open ? 'Ouvert' : 'Fermé'}</strong>
+              <AppButton variant="secondary" size="sm" aria-label={`${open ? 'Fermer' : 'Ouvrir'} : ${feature.label}`} loading={save.isPending && changing === feature.field} disabled={save.isPending} onClick={() => change(feature)}>{open ? 'Fermer' : 'Ouvrir'}</AppButton>
+            </li>
+          );
+        })}
+      </ul>
       {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
-      <div><AppButton variant="secondary" loading={save.isPending} onClick={change}>{open ? 'Fermer à cette paroisse' : 'Ouvrir à cette paroisse'}</AppButton></div>
-      <p className="muted">{open ? 'Si vous fermez, ce qui est déjà noté est gardé.' : 'Les personnes déjà connectées le voient après avoir rechargé la page.'}</p>
+      <p className="muted">Fermer ne supprime rien. Les personnes déjà connectées voient le changement après avoir rechargé la page.</p>
     </section>
   );
 }
@@ -104,7 +138,7 @@ function Parish({ parish }) {
           <div><dt>Compte bancaire</dt><dd>{bank.length ? bank.map((line) => <div key={line}>{line}</div>) : 'Non renseigné'}</dd></div>
         </dl>
       </section>
-      {canEdit && parish.isActive !== false ? <FollowUp parish={parish} /> : null}
+      {canEdit && parish.isActive !== false ? <Features parish={parish} /> : null}
       {has(PERMISSIONS.PARISH_ACCESS_MANAGE) && has(PERMISSIONS.USER_MANAGE) ? <People parishId={parish.publicId} open={parish.isActive !== false} /> : null}
       {canEdit ? <div><button type="button" className="text-action danger" onClick={() => { save.reset(); setRemoving(true); }}>Retirer cette paroisse</button></div> : null}
       <AppDialog

@@ -49,6 +49,7 @@ public class CorsConfig {
                 "Accept",
                 "Origin",
                 "X-Requested-With",
+                "X-Lien-Programme",
                 "ngrok-skip-browser-warning"
         ));
         configuration.setExposedHeaders(List.of("Authorization"));

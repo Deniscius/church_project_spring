@@ -7,8 +7,8 @@ import java.util.*;
 
 public final class PastoralModels {
     private PastoralModels() {}
-    public enum StructureKind { CPP, CPAE, COMMISSION, ASSOCIATION, CHOIR, MOVEMENT, FEDERATION, OTHER }
-    public enum Frequency { ONCE, WEEKLY, MONTHLY_DATE, FIRST_WEEKDAY, LAST_WEEKDAY }
+    public enum StructureKind { CPP, CPAE, COMMISSION, ASSOCIATION, CHOIR, MOVEMENT, PRAYER_GROUP, FEDERATION, OTHER }
+    public enum Frequency { ONCE, WEEKLY, MONTHLY_DATE, FIRST_WEEKDAY, SECOND_WEEKDAY, THIRD_WEEKDAY, LAST_WEEKDAY }
     public enum State { DRAFT, CONFIRMED, CANCELLED }
     public enum EntityKind { STRUCTURE, PERSON, MANDATE, YEAR, ACTIVITY }
     public record Structure(@NotBlank @Size(max=150) String name,@NotNull StructureKind kind,UUID choirId,boolean active) {}

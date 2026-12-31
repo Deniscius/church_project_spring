@@ -55,7 +55,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         String bucket = bucketName(request);
         long now = System.currentTimeMillis();
         int used = increment(address + "|" + bucket, now);
-        boolean byCode = bucket.equals("code-lookup") || bucket.equals("payment");
+        boolean byCode = bucket.equals("code-lookup") || bucket.equals("payment") || bucket.equals("group-program");
         if (byCode && current(address + "|unknown-code", now) >= properties.unknownCodePerMinute()) {
             used = limit + 1;
         }
@@ -113,6 +113,9 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
                 && !path.contains("/otp")) {
             return properties.demandeCreatePerMinute();
         }
+        if (path.contains("/programmes-groupes")) {
+            return properties.codeLookupPerMinute();
+        }
         if (payment(method, path)) {
             return properties.paymentPerMinute();
         }
@@ -159,6 +162,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
         String method = request.getMethod() == null ? "GET" : request.getMethod();
         if (path.contains("/webhooks/saspay")) return "webhook";
         if (path.endsWith("/monitoring/browser-errors")) return "browser-errors";
+        if (path.contains("/programmes-groupes")) return "group-program";
         if (payment(method.toUpperCase(), path)) return "payment";
         if (path.contains("/demandes") && "POST".equalsIgnoreCase(method) && !path.contains("/suivi")) {
             return "demande-create";

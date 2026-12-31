@@ -158,7 +158,10 @@ public class EnhancedUserService {
             RoleParoisse title = parishTitle(request.role());
             paroisseAccessRepository.findByUserAndActiveTrueAndStatusDelFalse(user).stream()
                     .filter(access -> access.getRoleParoisse() != title)
-                    .forEach(access -> access.setRoleParoisse(title));
+                    .forEach(access -> {
+                        requireCatechismOpen(title, access.getParoisse());
+                        access.setRoleParoisse(title);
+                    });
         }
         auditService.record(USER_UPDATED, "USER", publicId, null,
                 "before: " + before + "; after: role=" + updatedUser.getRole()
@@ -300,10 +303,17 @@ public class EnhancedUserService {
             case ADMIN -> RoleParoisse.ADMIN;
             case CURE -> RoleParoisse.GESTIONNAIRE;
             case VICAIRE -> RoleParoisse.VICAIRE;
+            case CATECHISTE -> RoleParoisse.CATECHISTE;
             case SECRETAIRE -> RoleParoisse.SECRETAIRE;
             case COMPTABLE_LOCAL -> RoleParoisse.CONSULTATION;
             default -> throw new BusinessRuleException("Choisissez un rôle de paroisse");
         };
+    }
+
+    private static void requireCatechismOpen(RoleParoisse title, Paroisse paroisse) {
+        if (title == RoleParoisse.CATECHISTE && !paroisse.isCatechism()) {
+            throw new BusinessRuleException("La catéchèse n’est pas encore ouverte pour cette paroisse.");
+        }
     }
 
     /**
@@ -728,6 +738,7 @@ public class EnhancedUserService {
         access.setParoisse(paroisse);
         // Le titre suit toujours le rôle du compte : les deux ne peuvent pas se contredire.
         access.setRoleParoisse(parishTitle(user.getRole()));
+        requireCatechismOpen(access.getRoleParoisse(), paroisse);
         access.setActive(true);
         access.setStatusDel(false);
 

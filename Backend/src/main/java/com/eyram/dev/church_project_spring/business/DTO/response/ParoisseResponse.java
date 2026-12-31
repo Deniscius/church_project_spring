@@ -22,6 +22,8 @@ public record ParoisseResponse(
         boolean logoPresent,
         LocalDateTime subscriptionExpiresAt,
         boolean liturgyFollowUp,
+        boolean parishLife,
+        boolean catechism,
         UUID doyennePublicId,
         String doyenneNom,
         LocalDateTime createdAt,

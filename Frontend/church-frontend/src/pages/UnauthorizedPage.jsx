@@ -17,7 +17,7 @@ export function UnauthorizedPage() {
   const handleGoHome = () => {
     if (user?.isGlobal === true) {
       navigate('/admin/plateforme');
-    } else if (user?.role === 'ADMIN') {
+    } else if (user?.role === 'ADMIN' || user?.role === 'CATECHISTE') {
       navigate('/admin/dashboard');
     } else if (user?.role === 'SECRETAIRE' || user?.role === 'CURE' || user?.role === 'VICAIRE' || user?.role === 'COMPTABLE_LOCAL') {
       navigate('/admin/demandes');

@@ -262,3 +262,5 @@ button.row-link { width: 100%; border-width: 0 0 1px; background: none; font: in
 .email-notice p { margin: 0; }
 .email-notice > div { display: flex; align-items: center; gap: 20px; }
 .email-notice .text-action { white-space: nowrap; }
+.feature-line .btn { flex: none; }
+@media (max-width: 640px) { .feature-line { display: grid; gap: 8px; } .feature-line .btn { justify-self: start; } }

@@ -75,6 +75,14 @@ public enum Permission {
     SAAS_PLAN_READ("saas-plan:read"),
     SAAS_PLAN_MANAGE("saas-plan:manage"),
 
+    /** Agenda commun de la paroisse : ni nom d'enfant, ni coordonnées. */
+    AGENDA_READ("agenda:read"),
+    /** Dernier mot sur les programmes des groupes : le curé ou un vicaire. */
+    PROGRAM_VALIDATE("program:validate"),
+    CATECHISM_TEACH("catechism:teach"),
+    CATECHISM_MANAGE("catechism:manage"),
+    CATECHISM_ADMIT("catechism:admit"),
+
     PROFILE_READ("profile:read"),
     ADMINISTRATIVE_AUDIT_READ("administrative-audit:read"),
     PARISH_HISTORY_READ("parish-history:read"),

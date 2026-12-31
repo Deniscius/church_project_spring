@@ -52,7 +52,9 @@ Les actions en intervention **impactent réellement** le tenant choisi. Le Super
 - La caisse d'une personne partie, bloquée ou en fin de stage peut être clôturée par une autre secrétaire.
 - Un encaissement déjà compté ne s'annule pas : le comptable renvoie d'abord la caisse.
 - Les espèces encaissées avant la migration V59 ne figurent dans aucune caisse à remettre.
-- Vicaire : rôle `VICAIRE` (migration V60), mêmes droits que `CURE`, tracés à son nom. Les avis de virement et de changement de compte bancaire restent adressés au curé.
+- Vicaire : rôle `VICAIRE` (migration V60), mêmes droits que `CURE`, tracés à son nom. Seule l'admission aux sacrements reste au curé.
+- Catéchiste : rôle `CATECHISTE` (migration V63), seulement l'appel et la liste de ses groupes, et l'agenda. Possible uniquement là où la catéchèse est ouverte.
+- Les avis de virement et de changement de compte bancaire restent adressés au curé.
 - Le titre dans la paroisse (`role_paroisse`) est toujours déduit du rôle du compte.
 - Stagiaire : compte `SECRETAIRE` avec `users.stage_fin` (un an au plus). Mêmes droits, tracés à son nom. L'accès s'arrête après ce jour, sessions ouvertes et connexion Windows hors ligne comprises. Retirer la date en fait un compte ordinaire.
 - Le reçu porte le nom du compte qui a enregistré la demande et de celui qui a encaissé.

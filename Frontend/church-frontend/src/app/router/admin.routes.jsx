@@ -6,6 +6,7 @@ import TenantGuard from '../guards/TenantGuard';
 import PermissionGuard from '../guards/PermissionGuard';
 import { PERMISSIONS } from '../../constants/roles';
 import { ROUTES } from '../../constants/routes';
+import { usePermissions } from '../../hooks/usePermissions';
 import ByParish from '../../pages/admin/liturgy/ByParish';
 import PageSuspenseFallback from '../../components/ui/PageSuspenseFallback';
 
@@ -17,6 +18,16 @@ const ClassicLiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/cla
 const ClergyPage = lazy(() => import('../../pages/admin/clergy/ClergyPage'));
 const ClergyMemberPage = lazy(() => import('../../pages/admin/clergy/ClergyMemberPage'));
 const ClergyDeparturePage = lazy(() => import('../../pages/admin/clergy/ClergyDeparturePage'));
+const AgendaPage = lazy(() => import('../../pages/admin/life/AgendaPage'));
+const GroupsPage = lazy(() => import('../../pages/admin/life/GroupsPage'));
+const GroupProgramPage = lazy(() => import('../../pages/admin/life/GroupProgramPage'));
+const CatechismPage = lazy(() => import('../../pages/admin/catechism/CatechismPage'));
+const CatechismGroupPage = lazy(() => import('../../pages/admin/catechism/CatechismGroupPage'));
+const CatechismPersonPage = lazy(() => import('../../pages/admin/catechism/CatechismPersonPage'));
+const EnrolPage = lazy(() => import('../../pages/admin/catechism/EnrolPage'));
+const NextYearPage = lazy(() => import('../../pages/admin/catechism/NextYearPage'));
+const RollCallPage = lazy(() => import('../../pages/admin/catechism/RollCallPage'));
+const MyGroupPage = lazy(() => import('../../pages/admin/catechism/MyGroupPage'));
 const PastoralPage = lazy(() => import('../../pages/admin/pastoral/PastoralPage'));
 const CollectionPage = lazy(() => import('../../pages/admin/treasury/CollectionPage'));
 const CollectionFormPage = lazy(() => import('../../pages/admin/treasury/CollectionFormPage'));
@@ -54,6 +65,13 @@ function LazyOutlet() {
   );
 }
 
+/** L’accueil d’un compte est son premier travail : le catéchiste n’a pas de tableau de bord. */
+function ParishHome() {
+  const { has } = usePermissions();
+  if (has(PERMISSIONS.DASHBOARD_VIEW)) return <DashboardPage />;
+  return <Navigate to={has(PERMISSIONS.CATECHISM_TEACH) ? '/admin/appel' : ROUTES.PROFILE} replace />;
+}
+
 export function AdminRoutes() {
   return (
     <Route element={<ProtectedGuard />}>
@@ -74,8 +92,20 @@ export function AdminRoutes() {
         </Route>
         <Route element={<AdminLayout />}>
           <Route element={<LazyOutlet />}>
-            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DASHBOARD_VIEW]} />}>
-              <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
+            <Route path={ROUTES.DASHBOARD} element={<ParishHome />} />
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.CATECHISM_MANAGE]} />}>
+              <Route path="/admin/catechese" element={<ByParish feature="catechism" open={CatechismPage} />} />
+              <Route path="/admin/catechese/inscrire" element={<ByParish feature="catechism" open={EnrolPage} />} />
+              <Route path="/admin/catechese/annee-suivante" element={<ByParish feature="catechism" open={NextYearPage} />} />
+              <Route path="/admin/catechese/groupe/:groupId" element={<ByParish feature="catechism" open={CatechismGroupPage} />} />
+              <Route path="/admin/catechese/personne/:personId" element={<ByParish feature="catechism" open={CatechismPersonPage} />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.CATECHISM_TEACH]} />}>
+              <Route path="/admin/appel" element={<ByParish feature="catechism" open={RollCallPage} />} />
+              <Route path="/admin/mon-groupe" element={<ByParish feature="catechism" open={MyGroupPage} />} />
+            </Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.AGENDA_READ]} />}>
+              <Route path="/admin/agenda" element={<ByParish feature="parishLife" open={AgendaPage} />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.DEMAND_READ]} />}>
               <Route path={ROUTES.DAILY_PROGRAMME} element={<DailyProgrammePage />} />
@@ -129,7 +159,11 @@ export function AdminRoutes() {
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.CHOIR_READ]} />}>
               <Route path={ROUTES.CHOIRS} element={<ChoirsPage />} />
             </Route>
-            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PASTORAL_READ]} />}><Route path="/admin/pastorale" element={<PastoralPage />} /></Route>
+            <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.PASTORAL_READ]} />}>
+              <Route path="/admin/pastorale" element={<PastoralPage />} />
+              <Route path="/admin/groupes" element={<ByParish feature="parishLife" open={GroupsPage} />} />
+              <Route path="/admin/groupes/programme/:groupId" element={<ByParish feature="parishLife" open={GroupProgramPage} />} />
+            </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.COLLECTION_READ]} />}>
               <Route path="/admin/quetes" element={<CollectionsPage />} />
               <Route path="/admin/quetes/:month/:id" element={<CollectionPage />} />

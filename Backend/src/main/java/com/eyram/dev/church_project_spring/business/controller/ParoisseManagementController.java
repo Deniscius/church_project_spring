@@ -45,14 +45,28 @@ public class ParoisseManagementController {
         return ResponseEntity.status(HttpStatus.CREATED).body(assigned);
     }
 
-    public record FollowUpInput(@NotNull Boolean open) {
+    public record FeatureInput(@NotNull Boolean open) {
     }
 
     @PutMapping("/{paroissePublicId}/suivi-liturgique")
     @PreAuthorize("hasAuthority('parish:manage') and principal.isGlobal()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void setLiturgyFollowUp(@PathVariable UUID paroissePublicId, @Valid @RequestBody FollowUpInput input) {
-        paroisseManagementService.setLiturgyFollowUp(paroissePublicId, input.open());
+    public void setLiturgyFollowUp(@PathVariable UUID paroissePublicId, @Valid @RequestBody FeatureInput input) {
+        paroisseManagementService.setFeature(paroissePublicId, ParoisseManagementService.Feature.LITURGY_FOLLOW_UP, input.open());
+    }
+
+    @PutMapping("/{paroissePublicId}/vie-paroissiale")
+    @PreAuthorize("hasAuthority('parish:manage') and principal.isGlobal()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setParishLife(@PathVariable UUID paroissePublicId, @Valid @RequestBody FeatureInput input) {
+        paroisseManagementService.setFeature(paroissePublicId, ParoisseManagementService.Feature.PARISH_LIFE, input.open());
+    }
+
+    @PutMapping("/{paroissePublicId}/catechese")
+    @PreAuthorize("hasAuthority('parish:manage') and principal.isGlobal()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setCatechism(@PathVariable UUID paroissePublicId, @Valid @RequestBody FeatureInput input) {
+        paroisseManagementService.setFeature(paroissePublicId, ParoisseManagementService.Feature.CATECHISM, input.open());
     }
 
     @GetMapping("/{paroissePublicId}/admins")

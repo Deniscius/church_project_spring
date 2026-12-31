@@ -38,6 +38,8 @@ function mapParoisses(list = []) {
     active: p.active !== false,
     subscriptionExpiresAt: p.subscriptionExpiresAt || null,
     liturgyFollowUp: Boolean(p.liturgyFollowUp),
+    parishLife: Boolean(p.parishLife),
+    catechism: Boolean(p.catechism),
     raw: p,
   }));
 }

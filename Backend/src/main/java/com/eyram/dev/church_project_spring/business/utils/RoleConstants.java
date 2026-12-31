@@ -21,6 +21,7 @@ public class RoleConstants {
             Map.entry(UserRole.SECRETAIRE, "Secrétaire"),
             Map.entry(UserRole.CURE, "Curé"),
             Map.entry(UserRole.VICAIRE, "Vicaire"),
+            Map.entry(UserRole.CATECHISTE, "Catéchiste"),
             Map.entry(UserRole.ADMIN, "Administrateur"),
             Map.entry(UserRole.SUPER_ADMIN, "Super Administrateur")
     );

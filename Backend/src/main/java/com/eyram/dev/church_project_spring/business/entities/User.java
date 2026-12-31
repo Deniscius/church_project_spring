@@ -85,7 +85,7 @@ public class User extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 32)
-    @Check(constraints = "(role IN ('SECRETAIRE', 'CURE', 'VICAIRE', 'ADMIN', 'COMPTABLE_LOCAL', 'COMPTABLE', 'SUPER_ADMIN'))")
+    @Check(constraints = "(role IN ('SECRETAIRE', 'CURE', 'VICAIRE', 'CATECHISTE', 'ADMIN', 'COMPTABLE_LOCAL', 'COMPTABLE', 'SUPER_ADMIN'))")
     private UserRole role;
 
     @JsonIgnore

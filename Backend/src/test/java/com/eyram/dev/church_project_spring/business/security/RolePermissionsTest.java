@@ -44,6 +44,24 @@ class RolePermissionsTest {
         assertFalse(RolePermissions.hasPermission(UserRole.COMPTABLE, Permission.LITURGY_MANAGE));
     }
 
+    /** Un catéchiste ne voit que l'agenda et son groupe : ni demandes, ni argent, ni comptes. */
+    @Test
+    void aCatechistOnlyTeachesAndReadsTheAgenda() {
+        var allowed = java.util.EnumSet.of(Permission.PROFILE_READ, Permission.AGENDA_READ, Permission.CATECHISM_TEACH);
+        for (Permission permission : Permission.values()) {
+            assertTrue(RolePermissions.hasPermission(UserRole.CATECHISTE, permission) == allowed.contains(permission), permission.name());
+        }
+    }
+
+    @Test
+    void onlyTheClergyValidatesProgramsAndOnlyTheParishPriestAdmitsToSacraments() {
+        for (UserRole role : UserRole.values()) {
+            boolean clergy = role == UserRole.CURE || role == UserRole.VICAIRE;
+            assertTrue(RolePermissions.hasPermission(role, Permission.PROGRAM_VALIDATE) == clergy, role.name());
+            assertTrue(RolePermissions.hasPermission(role, Permission.CATECHISM_ADMIT) == (role == UserRole.CURE), role.name());
+        }
+    }
+
     @Test
     void localAccountantRequestsPayoutsWithoutHandlingCashOrBankAccount() {
         assertTrue(RolePermissions.hasPermission(UserRole.COMPTABLE_LOCAL, Permission.DEMAND_AUDIT));
@@ -139,8 +157,10 @@ class RolePermissionsTest {
     }
 
     @Test
-    void theVicarHasTheSameRightsAsTheParishPriest() {
-        org.junit.jupiter.api.Assertions.assertEquals(RolePermissions.permissionsFor(UserRole.CURE), RolePermissions.permissionsFor(UserRole.VICAIRE));
+    void theVicarHasTheSameRightsAsTheParishPriestExceptAdmittingToSacraments() {
+        var expected = java.util.EnumSet.copyOf(RolePermissions.permissionsFor(UserRole.CURE));
+        expected.remove(Permission.CATECHISM_ADMIT);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, RolePermissions.permissionsFor(UserRole.VICAIRE));
     }
 
     @Test

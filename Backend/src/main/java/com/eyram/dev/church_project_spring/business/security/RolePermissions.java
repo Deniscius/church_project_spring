@@ -148,7 +148,8 @@ public final class RolePermissions {
         priest.add(Permission.CELEBRATION_MANAGE);
         priest.addAll(EnumSet.of(Permission.COLLECTION_READ,Permission.COLLECTION_VALIDATE,Permission.COLLECTION_CLOSE));
         matrix.put(UserRole.CURE, immutable(priest));
-        // Le vicaire remplace le curé au quotidien : mêmes droits, tracés à son propre nom.
+        // Le vicaire remplace le curé au quotidien : mêmes droits, tracés à son propre nom,
+        // sauf l'admission aux sacrements (plus bas).
         matrix.put(UserRole.VICAIRE, immutable(priest));
 
         // Pastoral responsibilities never alter this explicit application permission matrix.
@@ -160,8 +161,16 @@ public final class RolePermissions {
             if(role==UserRole.ADMIN||role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.PASTORAL_PUBLISH);
             // L'équipe d'une messe est validée par le curé ou un vicaire, jamais par l'administration.
             if(role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.LITURGY_VALIDATE);
+            permissions.add(Permission.AGENDA_READ);
+            if(role==UserRole.CURE||role==UserRole.VICAIRE)permissions.add(Permission.PROGRAM_VALIDATE);
+            // Admettre à un sacrement reste la décision du curé.
+            if(role==UserRole.CURE)permissions.add(Permission.CATECHISM_ADMIT);
+            // Les fiches des catéchisés sont celles d'enfants : ni la caisse ni la plateforme n'y ont accès.
+            if(role!=UserRole.COMPTABLE_LOCAL)permissions.addAll(EnumSet.of(Permission.CATECHISM_MANAGE,Permission.CATECHISM_TEACH));
             matrix.put(role,immutable(permissions));
         }
+        // Le catéchiste fait l'appel de ses groupes ; le service vérifie qu'ils sont bien les siens.
+        matrix.put(UserRole.CATECHISTE,immutable(EnumSet.of(Permission.PROFILE_READ,Permission.AGENDA_READ,Permission.CATECHISM_TEACH)));
         ROLE_PERMISSIONS = Collections.unmodifiableMap(matrix);
     }
 
@@ -230,7 +239,8 @@ public final class RolePermissions {
                 UserRole.COMPTABLE_LOCAL,
                 UserRole.SECRETAIRE,
                 UserRole.CURE,
-                UserRole.VICAIRE
+                UserRole.VICAIRE,
+                UserRole.CATECHISTE
         };
     }
 

@@ -62,7 +62,7 @@ export function GroupForm({ data, card, imported, save, onClose }) {
           <div className="form-field">
             <label htmlFor="group-kind">Type de groupe</label>
             <select id="group-kind" className="select" value={values.kind} onChange={(event) => change({ kind: event.target.value, ...(!values.name.trim() || Object.values(USUAL_NAMES).includes(values.name) ? { name: USUAL_NAMES[event.target.value] || '' } : {}) })}>
-              {Object.entries(GROUP_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {Object.entries(GROUP_KINDS).filter(([value]) => value !== 'PRAYER_GROUP' || values.kind === value).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
           {values.kind === 'CHOIR' && choirs.length ? (

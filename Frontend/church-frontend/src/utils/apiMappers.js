@@ -12,6 +12,8 @@ export function mapParoisseToTenant(p) {
     isSystem: Boolean(p.isSystem),
     statutTenant: p.statutTenant || null,
     liturgyFollowUp: Boolean(p.liturgyFollowUp),
+    parishLife: Boolean(p.parishLife),
+    catechism: Boolean(p.catechism),
     raw: p,
   };
 }

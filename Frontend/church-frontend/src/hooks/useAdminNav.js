@@ -16,8 +16,11 @@ export function useAdminNav() {
   const { data: stats } = useParishDemandeStats(
     inParish && has(PERMISSIONS.DEMAND_READ) ? activeParish?.id : null
   );
-  const followUp = Boolean(activeParish?.liturgyFollowUp);
-  const nav = useMemo(() => adminNav({ has, isPlatformUser, isIntervening, followUp }), [has, isPlatformUser, isIntervening, followUp]);
+  const role = user?.role;
+  const nav = useMemo(
+    () => adminNav({ has, role, isPlatformUser, isIntervening, parish: activeParish }),
+    [has, role, isPlatformUser, isIntervening, activeParish]
+  );
   return {
     ...nav,
     toHandle: stats?.aTraiter ?? 0,

@@ -139,6 +139,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/paiements/reconcile/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/webhooks/saspay").permitAll()
 
+                        // Programme d'un groupe : le lien personnel du responsable est vérifié par le service.
+                        .requestMatchers("/programmes-groupes", "/programmes-groupes/**").permitAll()
+
                         // Catalogue public
                         .requestMatchers(HttpMethod.GET, "/paroisses/public", "/paroisses/annuaire",
                                 "/paroisses/annuaire/**", "/paroisses/public/*/clerge").permitAll()
@@ -199,6 +202,18 @@ public class SecurityConfig {
                         .hasAuthority(Permission.COLLECTION_WRITE.authority())
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/pastorale/activites/*/statut")
                         .hasAuthority(Permission.PASTORAL_PUBLISH.authority())
+
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/vie/**")
+                        .hasAuthority(Permission.PASTORAL_MANAGE.authority())
+                        .requestMatchers(HttpMethod.DELETE, "/paroisses/*/vie/**")
+                        .hasAuthority(Permission.PASTORAL_MANAGE.authority())
+
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/catechese/appel/*")
+                        .hasAuthority(Permission.CATECHISM_TEACH.authority())
+                        .requestMatchers(HttpMethod.PUT, "/paroisses/*/catechese/**")
+                        .hasAuthority(Permission.CATECHISM_MANAGE.authority())
+                        .requestMatchers(HttpMethod.DELETE, "/paroisses/*/catechese/**")
+                        .hasAuthority(Permission.CATECHISM_MANAGE.authority())
 
                         // Référentiels globaux
                         .requestMatchers(HttpMethod.POST, "/paroisses")

@@ -16,6 +16,7 @@ package com.eyram.dev.church_project_spring.business.enums;
  *   <li>SECRETAIRE — demandes et encaissements</li>
  *   <li>CURE — consultation / validation</li>
  *   <li>VICAIRE — collaborateur direct du curé, mêmes droits</li>
+ *   <li>CATECHISTE — appel et suivi de ses seuls groupes de catéchèse</li>
  * </ul>
  *
  * Les fidèles n'ont pas de compte (parcours public anonyme).
@@ -24,6 +25,7 @@ public enum UserRole {
     SECRETAIRE,
     CURE,
     VICAIRE,
+    CATECHISTE,
     ADMIN,
     COMPTABLE_LOCAL,
     COMPTABLE,

@@ -1,0 +1,40 @@
+/* Catéchèse */
+.row-link small.due { color: var(--warning); font-weight: 600; }
+.pass-list .check-line + .check-line { margin-top: 8px; }
+.group-line .row-side { width: 260px; white-space: normal; text-align: left; }
+.person-form { display: grid; max-width: 760px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.person-form > * { min-width: 0; }
+.person-form > .full { grid-column: 1 / -1; }
+.person-form .form-field { margin: 0; }
+.journey { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.journey li { border-top: 5px solid var(--border); padding-top: 10px; }
+.journey li[data-state="done"] { border-color: var(--success); }
+.journey li[data-state="now"] { border-color: var(--primary); }
+.journey strong, .journey small { display: block; }
+.journey small { color: var(--muted); font-size: 1rem; }
+.fact-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.sacrament-line > div:first-child { display: flex; gap: 14px; }
+.sacrament-line .answer-mark { margin-top: 3px; flex: none; }
+
+.roll-call { max-width: 620px; }
+.roll-list { list-style: none; margin: 0; padding: 0; }
+.roll-list label { display: flex; min-height: 64px; align-items: center; gap: 18px; border-bottom: 1px solid var(--border); padding: 10px 2px; font-size: 1.1875rem; font-weight: 700; cursor: pointer; }
+.roll-list input { width: 30px; height: 30px; flex: none; accent-color: var(--primary); }
+.roll-list small { display: block; color: var(--warning); font-size: 1rem; font-weight: 600; }
+.roll-list label:has(input:not(:checked)) > span { color: var(--muted); }
+.roll-list label:focus-within { outline: 3px solid var(--primary); outline-offset: -1px; border-radius: 6px; }
+.roll-list input:focus-visible { outline: none; }
+.roll-save .btn { width: 100%; min-height: 56px; }
+
+@media (max-width: 640px) {
+  .group-line.row-link { flex-wrap: wrap; position: relative; gap: 2px 12px; padding-right: 28px; }
+  .row-link.group-line > span:not(.row-side) { flex: 1 0 100%; }
+  .row-link.group-line .row-side { width: auto; }
+  .sacrament-line { flex-wrap: wrap; gap: 4px 18px; }
+  .row-item.sacrament-line > div:first-child { flex: 1 0 100%; }
+  .sacrament-line > .text-action { margin-left: 34px; }
+  .group-line > .chevron { position: absolute; top: 24px; right: 0; }
+  .journey { grid-auto-flow: row; gap: 0; }
+  .journey li { display: flex; justify-content: space-between; gap: 12px; border-top: 0; border-left: 5px solid var(--border); padding: 8px 0 8px 14px; }
+}
+@media print { .journey, .answer-mark { print-color-adjust: exact; } }

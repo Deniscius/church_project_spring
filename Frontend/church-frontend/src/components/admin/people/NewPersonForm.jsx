@@ -5,7 +5,7 @@ import { ROLES } from '../../../constants/roles';
 import { userService } from '../../../services/user.service';
 import { emailError } from '../../../utils/email';
 import { formatDate } from '../../../utils/formatDate';
-import { PARISH_JOBS, isPlatformRole, randomPassword, usualUsername } from '../../../utils/teamRoles';
+import { PARISH_JOBS, isPlatformRole, jobTitle, randomPassword, usualUsername } from '../../../utils/teamRoles';
 import AppButton from '../../ui/AppButton';
 import AppInput from '../../ui/AppInput';
 import EmailInput from '../../ui/EmailInput';
@@ -16,9 +16,10 @@ import InternFields from './InternFields';
 /**
  * Ouvre un compte, puis affiche une seule fois ce qu’il faut remettre à la personne.
  * parishes : paroisses au choix ; sans cette liste, la paroisse est celle de parishId.
+ * start : ce que l’on sait déjà de la personne.
  */
-export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', parishes = null, backTo, submitLabel }) {
-  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', email: '', username: '', password: '', role: jobs[0].value, parishId, stageFin: null });
+export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', parishes = null, backTo, submitLabel, start = {} }) {
+  const [form, setForm] = useState({ prenom: '', nom: '', telephone: '', email: '', username: '', password: '', role: jobs[0].value, parishId, stageFin: null, ...start });
   const [problem, setProblem] = useState('');
   const [created, setCreated] = useState(null);
   const save = usePlatformSave();
@@ -52,7 +53,7 @@ export default function NewPersonForm({ jobs = PARISH_JOBS, parishId = '', paris
       isActive: true,
       isGlobal,
       stageFin: canBeIntern ? form.stageFin : null,
-      paroisses: isGlobal ? [] : [{ paroisseId: form.parishId, roleParoisse: PARISH_JOBS.find((job) => job.value === form.role).title }],
+      paroisses: isGlobal ? [] : [{ paroisseId: form.parishId, roleParoisse: jobTitle(form.role) }],
     }), (user) => setCreated({ ...user, password: form.password }));
   };
 

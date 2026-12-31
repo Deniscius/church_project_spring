@@ -4,11 +4,11 @@ import { ROUTES } from '../../../constants/routes';
 import { useTenant } from '../../../hooks/useTenant';
 
 /**
- * Le suivi des équipes s’ouvre paroisse par paroisse : sans lui, l’ancien écran, ou l’accueil s’il n’y en avait pas.
- * À retirer, avec le dossier « classic », quand toutes les paroisses l’auront.
+ * Une nouveauté s’ouvre paroisse par paroisse : sans elle, l’ancien écran, ou l’accueil s’il n’y en avait pas.
+ * À retirer, avec le dossier « classic », quand toutes les paroisses auront le suivi des équipes.
  */
-export default function ByParish({ open, closed }) {
+export default function ByParish({ open, closed, feature = 'liturgyFollowUp' }) {
   const { activeParish } = useTenant();
-  const Page = activeParish?.liturgyFollowUp ? open : closed;
+  const Page = activeParish?.[feature] ? open : closed;
   return Page ? <Page /> : <Navigate to={ROUTES.DASHBOARD} replace />;
 }

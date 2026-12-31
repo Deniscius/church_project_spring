@@ -18,6 +18,7 @@ const ParishRegistrationPage = lazy(() => import('../../pages/public/ParishRegis
 const PublicSchedulesPage = lazy(() => import('../../pages/public/PublicSchedulesPage'));
 const PublicParishPage = lazy(() => import('../../pages/public/PublicParishPage'));
 const DesktopDownloadPage = lazy(() => import('../../pages/public/DesktopDownloadPage'));
+const LeaderProgramPage = lazy(() => import('../../pages/leader/LeaderProgramPage'));
 const SiteMapPage = lazy(() => import('../../pages/public/SiteMapPage'));
 
 function LazyOutlet() {
@@ -30,6 +31,9 @@ function LazyOutlet() {
 
 export function PublicRoutes() {
   return (
+    <>
+    {/* Programme d’un groupe, ouvert par son responsable : sans le menu du site. */}
+    <Route element={<LazyOutlet />}><Route path="/programme" element={<LeaderProgramPage />} /></Route>
     <Route element={<PublicLayout />}>
       {/* Accueil eager : LCP sans attendre un chunk lazy */}
       <Route path="/" element={<HomePage />} />
@@ -54,5 +58,6 @@ export function PublicRoutes() {
         <Route path="/plan-du-site" element={<SiteMapPage />} />
       </Route>
     </Route>
+    </>
   );
 }

@@ -133,7 +133,10 @@ public class MultiTenantAuthService {
                 .build();
     }
 
-    /** Tant que le suivi des équipes n'est pas ouvert, seuls ceux qui règlent les horaires tiennent le planning. */
+    /**
+     * Une rubrique que la plateforme n'a pas ouverte à la paroisse ne donne aucun droit.
+     * Sans le suivi des équipes, seuls ceux qui règlent les horaires tiennent le planning.
+     */
     private static List<String> effectivePermissions(User user, List<ParoisseAccess> accesses) {
         var permissions = new java.util.TreeSet<>(RolePermissions.authoritiesFor(user.getRole()));
         boolean followUp = Boolean.TRUE.equals(user.getIsGlobal())
@@ -143,6 +146,14 @@ public class MultiTenantAuthService {
             if (!permissions.contains(Permission.SCHEDULE_MANAGE.authority())) {
                 permissions.remove(Permission.LITURGY_MANAGE.authority());
             }
+        }
+        if (accesses.stream().noneMatch(access -> access.getParoisse().isParishLife())) {
+            permissions.remove(Permission.AGENDA_READ.authority());
+            permissions.remove(Permission.PROGRAM_VALIDATE.authority());
+        }
+        if (accesses.stream().noneMatch(access -> access.getParoisse().isCatechism())) {
+            permissions.removeAll(List.of(Permission.CATECHISM_TEACH.authority(),
+                    Permission.CATECHISM_MANAGE.authority(), Permission.CATECHISM_ADMIT.authority()));
         }
         return List.copyOf(permissions);
     }
@@ -219,6 +230,8 @@ public class MultiTenantAuthService {
                 .paroisseNom(access.getParoisse().getNom())
                 .adresse(access.getParoisse().getAdresse())
                 .liturgyFollowUp(access.getParoisse().isLiturgyFollowUp())
+                .parishLife(access.getParoisse().isParishLife())
+                .catechism(access.getParoisse().isCatechism())
                 .roleParoisse(access.getRoleParoisse().name())
                 .active(access.getActive())
                 .subscriptionExpiresAt(access.getParoisse().getSubscriptionExpiresAt())

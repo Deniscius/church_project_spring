@@ -5,6 +5,7 @@ import com.eyram.dev.church_project_spring.business.DTO.response.UserResponse;
 import com.eyram.dev.church_project_spring.business.service.ParoisseManagementService;
 import com.eyram.dev.church_project_spring.business.utils.SecurityUtils;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,8 +13,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -40,6 +43,16 @@ public class ParoisseManagementController {
                 assignedBy
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(assigned);
+    }
+
+    public record FollowUpInput(@NotNull Boolean open) {
+    }
+
+    @PutMapping("/{paroissePublicId}/suivi-liturgique")
+    @PreAuthorize("hasAuthority('parish:manage') and principal.isGlobal()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setLiturgyFollowUp(@PathVariable UUID paroissePublicId, @Valid @RequestBody FollowUpInput input) {
+        paroisseManagementService.setLiturgyFollowUp(paroissePublicId, input.open());
     }
 
     @GetMapping("/{paroissePublicId}/admins")

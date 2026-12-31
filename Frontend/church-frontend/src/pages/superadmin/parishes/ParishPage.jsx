@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SubscriptionCard from '../../../components/admin/SubscriptionCard';
 import AppButton from '../../../components/ui/AppButton';
 import AppDialog from '../../../components/ui/AppDialog';
@@ -47,6 +47,32 @@ function People({ parishId, open }) {
   );
 }
 
+/** Une nouveauté se montre d’abord à une paroisse, puis aux autres ; la fermer ne supprime rien. */
+function FollowUp({ parish }) {
+  const queryClient = useQueryClient();
+  const { patchParish } = useTenant();
+  const save = usePlatformSave();
+  const open = Boolean(parish.liturgyFollowUp);
+  const change = () => save.mutate(() => parishService.setLiturgyFollowUp(parish.publicId, !open), () => {
+    queryClient.setQueryData(['fiche', 'paroisse', parish.publicId], (known) => ({ ...known, liturgyFollowUp: !open }));
+    patchParish(parish.publicId, { liturgyFollowUp: !open });
+  });
+  return (
+    <section className="card" aria-labelledby="follow-up-title">
+      <div className="section-head">
+        <h2 id="follow-up-title">Suivi des équipes et clergé</h2>
+        <strong role="status">{open ? 'Ouvert' : 'Fermé'}</strong>
+      </div>
+      <p>{open
+        ? 'La paroisse note les réponses et les présences de ses équipes, et tient la liste de son clergé. Le curé ou un vicaire valide chaque équipe.'
+        : 'La paroisse garde son planning habituel. Elle ne voit ni les réponses, ni les présences, ni la rubrique « Clergé ».'}</p>
+      {save.error ? <p className="alert-error" role="alert">{save.error.message}</p> : null}
+      <div><AppButton variant="secondary" loading={save.isPending} onClick={change}>{open ? 'Fermer à cette paroisse' : 'Ouvrir à cette paroisse'}</AppButton></div>
+      <p className="muted">{open ? 'Si vous fermez, ce qui est déjà noté est gardé.' : 'Les personnes déjà connectées le voient après avoir rechargé la page.'}</p>
+    </section>
+  );
+}
+
 function Parish({ parish }) {
   const navigate = useNavigate();
   const { has } = usePermissions();
@@ -78,6 +104,7 @@ function Parish({ parish }) {
           <div><dt>Compte bancaire</dt><dd>{bank.length ? bank.map((line) => <div key={line}>{line}</div>) : 'Non renseigné'}</dd></div>
         </dl>
       </section>
+      {canEdit && parish.isActive !== false ? <FollowUp parish={parish} /> : null}
       {has(PERMISSIONS.PARISH_ACCESS_MANAGE) && has(PERMISSIONS.USER_MANAGE) ? <People parishId={parish.publicId} open={parish.isActive !== false} /> : null}
       {canEdit ? <div><button type="button" className="text-action danger" onClick={() => { save.reset(); setRemoving(true); }}>Retirer cette paroisse</button></div> : null}
       <AppDialog

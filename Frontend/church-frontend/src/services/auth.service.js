@@ -37,6 +37,7 @@ function mapParoisses(list = []) {
     roleParoisse: p.roleParoisse,
     active: p.active !== false,
     subscriptionExpiresAt: p.subscriptionExpiresAt || null,
+    liturgyFollowUp: Boolean(p.liturgyFollowUp),
     raw: p,
   }));
 }

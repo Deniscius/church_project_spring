@@ -78,6 +78,10 @@ public class Paroisse extends BaseEntity {
     @Column(name = "subscription_expires_at")
     private java.time.LocalDateTime subscriptionExpiresAt;
 
+    /** Suivi des équipes liturgiques et clergé : ouvert par la plateforme, paroisse par paroisse. */
+    @Column(name = "liturgy_follow_up", nullable = false)
+    private boolean liturgyFollowUp = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "doyenne_id", nullable = false)
     private Doyenne doyenne;

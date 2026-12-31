@@ -33,6 +33,7 @@ export const ACTION_LABELS = {
   PARISH_ACCESS_GRANTED: 'Accès paroissial accordé',
   PARISH_ACCESS_UPDATED: 'Accès paroissial modifié',
   PARISH_ACCESS_REVOKED: 'Accès paroissial révoqué',
+  PARISH_LITURGY_FOLLOW_UP: 'Suivi des équipes et clergé ouvert ou fermé',
   PARISH_BANK_ACCOUNT_CHANGED: 'Compte bancaire modifié',
   PAYOUT_REQUESTED: 'Virement demandé',
   PAYOUT_PAID: 'Virement payé',

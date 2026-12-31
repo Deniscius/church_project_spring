@@ -110,6 +110,13 @@ export const parishService = {
       { auth: true }
     ),
 
+  /** Ouvre ou ferme le suivi des équipes liturgiques et le clergé. */
+  setLiturgyFollowUp: (paroisseId, open) =>
+    apiClient(`${ADMIN_API_BASE}/${paroisseId}/suivi-liturgique`,
+      { method: 'PUT', body: JSON.stringify({ open }) },
+      { auth: true }
+    ),
+
   /**
    * Récupère les admins d'une paroisse (SUPER_ADMIN)
    * GET /admin/paroisses/{id}/admins

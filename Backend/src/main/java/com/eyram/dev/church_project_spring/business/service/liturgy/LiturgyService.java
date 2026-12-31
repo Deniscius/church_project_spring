@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @PreAuthorize("hasAuthority('schedule:read')")
 public class LiturgyService {
+    /** Le droit exact dépend de la paroisse : voir {@link #parish}. */
+    static final String PLANNING="hasAnyAuthority('liturgy:manage','schedule:manage')";
     private final JdbcTemplate jdbc;
     private final LiturgyProgrammeSync programme;
     private final tools.jackson.databind.ObjectMapper json;
@@ -39,9 +41,15 @@ public class LiturgyService {
     private Paroisse parish(UUID id,boolean write) {
         var p=parishes.findByPublicIdAndStatusDelFalse(id).orElseThrow(()->new ResourceNotFoundException("Paroisse introuvable"));
         if(write) access.checkCatalogWriteAccess(p); else access.checkParoisseAccess(p);
+        // Sans le suivi, le planning garde ses droits d'origine : ceux des horaires.
+        if(write&&!access.hasPermission(p.isLiturgyFollowUp()?Permission.LITURGY_MANAGE:Permission.SCHEDULE_MANAGE)) throw new AccessDeniedException("Votre rôle ne permet pas de modifier les équipes.");
         // Serialize all planning writes per parish, including absence and publication checks.
         if(write) jdbc.queryForList("SELECT pg_advisory_xact_lock(?)",p.getId());
         return p;
+    }
+    static final String CLOSED="Cette rubrique n’est pas encore ouverte pour votre paroisse.";
+    private Paroisse followed(UUID id) {
+        var p=parish(id,true);if(!p.isLiturgyFollowUp())throw new ResourceNotFoundException(CLOSED);return p;
     }
     private void changed(Paroisse p,String action,UUID id,String detail) {
         audit.record("LITURGY_"+action,"LITURGY",id,p.getPublicId(),detail);
@@ -115,7 +123,7 @@ public class LiturgyService {
         }
         return result;
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public UUID participant(UUID parishId,ParticipantInput input) {
         var p=parish(parishId,true);defaults(p.getId());Long choir=null;
         if(input.choirId()!=null) {
@@ -126,7 +134,7 @@ public class LiturgyService {
         }
         var id=UUID.randomUUID();
         jdbc.update("INSERT INTO liturgy_participant(public_id,paroisse_id,name,kind,choir_id) VALUES (?,?,?,?,?)",id,p.getId(),input.name().trim(),input.kind().name(),choir);
-        saveServices(p.getId(),id,input.kind(),input.serviceCodes());saveMembers(p.getId(),id,input);
+        saveServices(p.getId(),id,input.kind(),input.serviceCodes());if(p.isLiturgyFollowUp())saveMembers(p.getId(),id,input);
         changed(p,"PARTICIPANT_CREATED",id,"Intervenant créé");return id;
     }
     private List<String> defaultServices(ParticipantKind kind){return switch(kind){case PRIEST->List.of("CELEBRANT","CONCELEBRANT");case PERSON->List.of("FIRST_READING","PSALM","SECOND_READING");case GROUP->List.of("CHOIR","ASSOCIATION","FIDEI_CUSTOS","SERVERS");};}
@@ -138,7 +146,7 @@ public class LiturgyService {
         jdbc.update("DELETE FROM liturgy_participant_service WHERE participant_id=? AND paroisse_id=?",id,pid);
         for(var code:new LinkedHashSet<>(codes))jdbc.update("INSERT INTO liturgy_participant_service VALUES (?,?,?)",id,pid,code);
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void updateParticipant(UUID parishId,UUID id,ParticipantUpdate input){
         var p=parish(parishId,true);var request=input.participant();
         var old=jdbc.queryForList("SELECT * FROM liturgy_participant WHERE public_id=? AND paroisse_id=?",id,p.getId());
@@ -152,10 +160,10 @@ public class LiturgyService {
         var required=jdbc.query("SELECT DISTINCT a.role_code FROM liturgy_assignment a JOIN liturgy_event e ON e.public_id=a.event_id AND e.paroisse_id=a.paroisse_id WHERE a.paroisse_id=? AND a.participant_id=? AND e.starts_at>=CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Lome' AND e.status<>'CANCELLED' AND e.source_state<>'REMOVED'",(r,n)->r.getString(1),p.getId(),id);
         if(!codes.containsAll(required))throw new BusinessRuleException("Remplacez d’abord cet intervenant sur ses services déjà programmés.");
         if(!row.get("kind").equals(request.kind().name())&&jdbc.queryForObject("SELECT count(*) FROM liturgy_assignment WHERE paroisse_id=? AND participant_id=?",Long.class,p.getId(),id)>0)throw new BusinessRuleException("La catégorie d’un intervenant déjà affecté est conservée pour l’historique.");
-        saveServices(p.getId(),id,request.kind(),codes);saveMembers(p.getId(),id,request);
+        saveServices(p.getId(),id,request.kind(),codes);if(p.isLiturgyFollowUp())saveMembers(p.getId(),id,request);
         jdbc.update("UPDATE liturgy_participant SET name=?,kind=?,version=version+1 WHERE public_id=? AND paroisse_id=?",request.name().trim(),request.kind().name(),id,p.getId());changed(p,"PARTICIPANT_UPDATED",id,"Identité et services liturgiques actualisés");
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void activateParticipant(UUID parishId,UUID id,ParticipantActivation input){
         var p=parish(parishId,true);
         var versions=jdbc.query("SELECT version FROM liturgy_participant WHERE public_id=? AND paroisse_id=?",(r,n)->r.getLong(1),id,p.getId());
@@ -173,7 +181,7 @@ public class LiturgyService {
         jdbc.update("INSERT INTO liturgy_role(paroisse_id,code,label,need) VALUES (?,?,?,coalesce(?,'OPTIONAL')) ON CONFLICT(paroisse_id,code) DO UPDATE SET label=excluded.label,need=coalesce(?,liturgy_role.need)",p.getId(),role.code(),role.label().trim(),need,need);
         changed(p,"ROLE_CHANGED",parishId,"Service liturgique modifié : "+role.code());
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public UUID create(UUID parishId,EventInput input) {
         var p=parish(parishId,true);interval(input.startsAt(),input.endsAt());
         if(input.version()!=0) throw new BusinessRuleException("Une création commence à la version zéro.");
@@ -217,7 +225,7 @@ public class LiturgyService {
             if(jdbc.queryForObject("SELECT count(*) FROM liturgy_assignment a JOIN liturgy_event e ON e.public_id=a.event_id AND e.paroisse_id=a.paroisse_id WHERE a.paroisse_id=? AND a.participant_id=? AND e.public_id<>? AND e.status<>'CANCELLED' AND e.source_state<>'REMOVED' AND e.starts_at<? AND e.ends_at>?",Long.class,pid,a.participantId(),id,end,start)>0) throw new BusinessRuleException("Un intervenant est déjà affecté sur ce créneau.");
         }
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void update(UUID parishId,UUID id,EventInput input) {
         var p=parish(parishId,true);var e=require(p.getId(),id,input.version());editable(e);interval(input.startsAt(),input.endsAt());
         if(e.sourceHoraireId()!=null&&(!input.startsAt().equals(e.startsAt())||input.kind()!=Kind.MASS||!input.title().trim().equals(e.title())))throw new BusinessRuleException("La date et l’heure de cette messe se modifient dans le programme paroissial.");
@@ -233,13 +241,13 @@ public class LiturgyService {
         changed(p,"EVENT_UPDATED",id,"Brouillon modifié");
     }
     private void editable(Event e) {if(e.status()!=Status.DRAFT) throw new BusinessRuleException("Repassez le programme en brouillon avant modification.");}
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void assign(UUID parishId,UUID id,AssignmentsInput input) {
         var p=parish(parishId,true);var e=require(p.getId(),id,input.version());editable(e);
         if(e.attendanceAt()!=null)throw new BusinessRuleException("Le déroulement de cette messe est déjà noté.");
         var team=expand(p.getId(),input.assignments());
         var before=assignments(p.getId(),id);
-        validate(p.getId(),id,e.kind(),e.startsAt(),e.endsAt(),team,before,false);
+        validate(p.getId(),id,e.kind(),e.startsAt(),e.endsAt(),team,p.isLiturgyFollowUp()?before:List.of(),false);
         // Ceux qui restent gardent leur réponse ; seuls les départs et les arrivées sont écrits.
         for(var a:before) if(!team.contains(a)) jdbc.update("DELETE FROM liturgy_assignment WHERE event_id=? AND paroisse_id=? AND participant_id=? AND role_code=?",id,p.getId(),a.participantId(),a.roleCode());
         for(var a:team) if(!before.contains(a)) jdbc.update("INSERT INTO liturgy_assignment(event_id,paroisse_id,participant_id,role_code) VALUES (?,?,?,?)",id,p.getId(),a.participantId(),a.roleCode());
@@ -249,14 +257,14 @@ public class LiturgyService {
         } catch(tools.jackson.core.JacksonException ex) { throw new IllegalStateException(ex); }
         changed(p,"ASSIGNMENTS_CHANGED",id,"Affectations révisées ; version "+(e.version()+1));
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void transition(UUID parishId,UUID id,Transition input) {
         var p=parish(parishId,true);var e=require(p.getId(),id,input.version());
         if(e.status()==Status.CANCELLED) throw new BusinessRuleException("Un événement annulé reste archivé.");
         if(e.sourceHoraireId()!=null&&input.status()==Status.CANCELLED)throw new BusinessRuleException("Retirez le créneau depuis le programme paroissial pour annuler cette messe.");
         if(input.status()==Status.PUBLISHED&&e.sourceState().equals("REMOVED"))throw new BusinessRuleException("Ce créneau n’est plus au programme paroissial.");
-        if(input.status()==Status.PUBLISHED&&!access.hasPermission(Permission.LITURGY_VALIDATE))throw new AccessDeniedException("La validation de l’équipe revient au curé.");
-        if(input.status()==Status.PUBLISHED&&jdbc.queryForObject("SELECT count(*) FROM liturgy_assignment WHERE event_id=? AND paroisse_id=? AND answer='UNAVAILABLE'",Long.class,id,p.getId())>0)throw new BusinessRuleException("Remplacez d’abord les personnes indisponibles.");
+        if(p.isLiturgyFollowUp()&&input.status()==Status.PUBLISHED&&!access.hasPermission(Permission.LITURGY_VALIDATE))throw new AccessDeniedException("La validation de l’équipe revient au curé.");
+        if(p.isLiturgyFollowUp()&&input.status()==Status.PUBLISHED&&jdbc.queryForObject("SELECT count(*) FROM liturgy_assignment WHERE event_id=? AND paroisse_id=? AND answer='UNAVAILABLE'",Long.class,id,p.getId())>0)throw new BusinessRuleException("Remplacez d’abord les personnes indisponibles.");
         if(input.status()==Status.PUBLISHED) validate(p.getId(),id,e.kind(),e.startsAt(),e.endsAt(),assignments(p.getId(),id),List.of(),true);
         jdbc.update("UPDATE liturgy_event SET status=?,source_state=CASE WHEN source_state='REVIEW' THEN 'SYNCED' ELSE source_state END,version=version+1 WHERE public_id=? AND paroisse_id=?",input.status().name(),id,p.getId());
         changed(p,"STATUS_CHANGED",id,e.status()+" → "+input.status());
@@ -272,25 +280,25 @@ public class LiturgyService {
         if(name.isEmpty())name=user.getUsername();return name==null||name.length()<=150?name:name.substring(0,150);
     }
     /** Réponse reçue de vive voix ou par téléphone. Une indisponibilité fait retomber la validation. */
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void answer(UUID parishId,UUID id,AnswerInput input) {
-        var p=parish(parishId,true);var e=open(p.getId(),id,input.version());
+        var p=followed(parishId);var e=open(p.getId(),id,input.version());
         if(!e.startsAt().isAfter(LocalDateTime.now(ZoneId.of("Africa/Lome"))))throw new BusinessRuleException("La messe a commencé : notez plutôt son déroulement.");
         boolean pending=input.answer()==Answer.PENDING;
         if(jdbc.update("UPDATE liturgy_assignment SET answer=?,answered_at=CASE WHEN ? THEN NULL ELSE now() END,answered_by=? WHERE event_id=? AND paroisse_id=? AND participant_id=?",input.answer().name(),pending,pending?null:recorder(),id,p.getId(),input.participantId())==0)throw new ResourceNotFoundException("Cette personne ne fait plus partie de l’équipe.");
         jdbc.update("UPDATE liturgy_event SET version=version+1,status=CASE WHEN ? THEN 'DRAFT' ELSE status END WHERE public_id=? AND paroisse_id=?",input.answer()==Answer.UNAVAILABLE,id,p.getId());
         changed(p,"ANSWER",id,switch(input.answer()){case CONFIRMED->"Présence confirmée";case UNAVAILABLE->"Indisponibilité signalée";case PENDING->"Réponse effacée";});
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void psalm(UUID parishId,UUID id,PsalmInput input) {
-        var p=parish(parishId,true);open(p.getId(),id,input.version());
+        var p=followed(parishId);open(p.getId(),id,input.version());
         jdbc.update("UPDATE liturgy_event SET psalm_sung=?,version=version+1 WHERE public_id=? AND paroisse_id=?",input.sung(),id,p.getId());
         changed(p,"PSALM",id,input.sung()?"Psaume chanté":"Psaume lu");
     }
     /** Ce qui s'est réellement passé : tous présents, sauf les absents notés, avec leur éventuel remplaçant. */
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void attendance(UUID parishId,UUID id,AttendanceInput input) {
-        var p=parish(parishId,true);long pid=p.getId();var e=open(pid,id,input.version());
+        var p=followed(parishId);long pid=p.getId();var e=open(pid,id,input.version());
         if(e.startsAt().isAfter(LocalDateTime.now(ZoneId.of("Africa/Lome"))))throw new BusinessRuleException("Le déroulement se note une fois la messe commencée.");
         var team=assignments(pid,id);
         if(team.isEmpty())throw new BusinessRuleException("Personne n’était prévu à cette messe.");
@@ -320,12 +328,13 @@ public class LiturgyService {
         }
         return events.size();
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public UUID absence(UUID parishId,AbsenceInput input) {
         var p=parish(parishId,true);
         if(!input.endsAt().isAfter(input.startsAt())||input.endsAt().isAfter(input.startsAt().plusDays(370))) throw new BusinessRuleException("Indisponibilité limitée à 370 jours.");
         if(jdbc.queryForObject("SELECT count(*) FROM liturgy_participant WHERE public_id=? AND paroisse_id=? AND active=true",Long.class,input.participantId(),p.getId())!=1) throw new ResourceNotFoundException("Intervenant introuvable");
-        release(p.getId(),input.participantId(),input.startsAt(),input.endsAt());
+        if(p.isLiturgyFollowUp()) release(p.getId(),input.participantId(),input.startsAt(),input.endsAt());
+        else if(jdbc.queryForObject("SELECT count(*) FROM liturgy_assignment a JOIN liturgy_event e ON e.public_id=a.event_id AND e.paroisse_id=a.paroisse_id WHERE a.paroisse_id=? AND a.participant_id=? AND e.status<>'CANCELLED' AND e.source_state<>'REMOVED' AND e.starts_at<? AND e.ends_at>?",Long.class,p.getId(),input.participantId(),input.endsAt(),input.startsAt())>0) throw new BusinessRuleException("Remplacez d’abord l’intervenant sur les célébrations concernées.");
         var id=UUID.randomUUID();jdbc.update("INSERT INTO liturgy_absence(public_id,paroisse_id,participant_id,starts_at,ends_at) VALUES (?,?,?,?,?)",id,p.getId(),input.participantId(),input.startsAt(),input.endsAt());changed(p,"ABSENCE_CREATED",id,"Indisponibilité enregistrée");return id;
     }
     @Transactional(readOnly=true)
@@ -337,7 +346,7 @@ public class LiturgyService {
             try {row.put("before",json.readTree(r.getString("before_assignments")));row.put("after",json.readTree(r.getString("after_assignments")));} catch(tools.jackson.core.JacksonException ex){throw new IllegalStateException(ex);}return row;
         },p.getId(),eventId);
     }
-    @PreAuthorize("hasAuthority('liturgy:manage')")
+    @PreAuthorize(PLANNING)
     public void removeAbsence(UUID parishId,UUID id) {
         var p=parish(parishId,true);if(jdbc.update("DELETE FROM liturgy_absence WHERE public_id=? AND paroisse_id=?",id,p.getId())!=1) throw new ResourceNotFoundException("Indisponibilité introuvable");changed(p,"ABSENCE_REMOVED",id,"Indisponibilité retirée");
     }

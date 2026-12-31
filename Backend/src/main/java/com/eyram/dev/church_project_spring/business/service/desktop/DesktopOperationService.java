@@ -144,8 +144,9 @@ public class DesktopOperationService {
     }
     public record Domain(@NotNull UUID paroissePublicId,UUID entityId,@NotNull @PositiveOrZero Long version,@NotNull JsonNode values) {}
     private JsonNode domain(Operation input,UUID owner)throws Exception {
-        String required=switch(input.kind()){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";default->"liturgy:manage";};
-        permission(required);var d=validate(json.treeToValue(input.payload(),Domain.class));
+        String required=switch(input.kind()){case "PASTORAL"->"pastoral:manage";case "COLLECTION_DRAFT"->"collection:write";default->null;};
+        // Équipes liturgiques : le droit exact dépend de la paroisse, LiturgyService le vérifie.
+        if(required!=null)permission(required);else if(!access.hasPermission(Permission.LITURGY_MANAGE)&&!access.hasPermission(Permission.SCHEDULE_MANAGE))throw new AccessDeniedException("Votre rôle ne permet pas de modifier les équipes.");var d=validate(json.treeToValue(input.payload(),Domain.class));
         var p=parishes.findByPublicIdAndStatusDelFalse(d.paroissePublicId()).orElseThrow(()->new IllegalArgumentException("Paroisse introuvable"));
         access.checkParoisseAccess(p);storage.requireSharedStorage(d.paroissePublicId());
         String canonical=json.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsString(json.convertValue(input.payload(),Object.class));

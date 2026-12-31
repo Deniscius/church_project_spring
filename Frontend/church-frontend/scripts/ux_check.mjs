@@ -37,7 +37,9 @@ mkdirSync(OUT, { recursive: true });
 /* ── Données simulées ── */
 const DAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
 const CODE = 'MS-SP-ABCDEFGHJK';
-const parish = { publicId: 'p1', id: 'p1', nom: 'Paroisse Saint-Pierre', isActive: true, adresse: 'Lomé', doyenneNom: 'Lomé Centre' };
+const parish = { publicId: 'p1', id: 'p1', nom: 'Paroisse Saint-Pierre', isActive: true, adresse: 'Lomé', doyenneNom: 'Lomé Centre', liturgyFollowUp: true };
+// Écrans « …-ferme » : paroisse où le suivi des équipes n’est pas ouvert.
+const parishOf = (name) => (/-ferme(-|$)/.test(name) ? { ...parish, liturgyFollowUp: false } : parish);
 const horaires = DAYS.flatMap((jourSemaine, i) => ['06:00:00', '18:30:00'].map((heureCelebration, j) => ({
   publicId: `h${i}${j}`, jourSemaine, heureCelebration, libelle: j ? 'Messe du soir' : 'Messe du matin',
   isActive: true, natureHonoraire: i ? 'NORMALE' : 'DOMINICALE', paroissePublicId: 'p1', paroisseNom: parish.nom, statusDel: false,
@@ -185,7 +187,7 @@ const quetes = [
 ].map(([code, label, moment, active = true]) => ({ code, label, moment, active }));
 const passage = (publicId, paroisseNom, roleParoisse, du, au = null) => ({ publicId, prenom: 'Yao', nom: 'Agbeko', paroissePublicId: 'p1', paroisseNom, roleParoisse, du, au });
 
-function mock(path, authed, platform, persona) {
+function mock(path, authed, platform, persona, parish) {
   const own = platform ? platformMock(path) : undefined;
   if (own !== undefined) return own;
   if (path.includes('/auth/me')) return authed ? { user: persona || user, paroisses: [parish], selectedParoisse: parish } : null;
@@ -195,7 +197,7 @@ function mock(path, authed, platform, persona) {
   if (path.includes('/otp/verifier')) return { otpProof: 'preuve', adminUsername: 'kossi.mensah', email: 'kossi@paroisse.test' };
   if (path.includes('/doyennes')) return [{ publicId: 'y1', nom: 'Lomé Centre', rang: 1 }, { publicId: 'y2', nom: 'Lomé Ouest', rang: 2 }];
   if (path.endsWith('/inscriptions-paroisse')) return { nomParoisse: 'Paroisse Saint-Michel' };
-  if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, horaires }];
+  if (path.includes('/horaires/public')) return [{ paroissePublicId: 'p1', publicId: 'p1', paroisseNom: parish.nom, nom: parish.nom, pageParoisse: parish.liturgyFollowUp, horaires }];
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lome' });
   if (path.includes('/celebrations/paroisse/')) return ['06:00:00', '18:30:00'].map((heure, i) => ({ heure, libelleMesse: i ? 'Messe du soir' : 'Messe du matin', nombreIntentions: 2, intentions: [1, 2].map((n) => ({ demandeDatePublicId: `c${i}${n}`, demandePublicId: 'd1', intention: demande.intention, demandeurPrenom: 'Afi', demandeurNom: 'Akossiwa', statutPaiement: n > 1 ? 'NON_PAYE' : 'PAYE', celebre: false })) }));
   if (path.includes('/quetes/rapport')) return { rows: [{ month: '2030-01', category: 'Quête d’offertoire', celebrationTime: '06:00:00', place: 'Église', total: 45000 }], total: 45000, draftCount: 0, submittedCount: 1, currency: 'XOF' };
@@ -324,6 +326,13 @@ const SCREENS = [
   ['admin-liturgie-presences', `/admin/liturgie/${lastSunday}/e5`, true, (page) => page.locator('.attendance input').nth(1).uncheck()],
   ['admin-liturgie-personnes', '/admin/liturgie?vue=personnes', true],
   ['admin-liturgie-services', '/admin/liturgie?vue=services', true],
+  ['admin-menu-ferme', '/admin/pastorale', true],
+  ['admin-liturgie-ferme', '/admin/liturgie?mois=2030-01', true],
+  ['admin-liturgie-ferme-messe', '/admin/liturgie/2030-01-06/e1', true],
+  ['admin-liturgie-ferme-personnes', '/admin/liturgie?vue=personnes', true],
+  ['admin-liturgie-ferme-services', '/admin/liturgie?vue=services', true],
+  ['admin-clerge-ferme', '/admin/clerge', true],
+  ['paroisse-ferme', '/paroisse/p1', false],
   ['admin-clerge', '/admin/clerge', true],
   ['admin-clerge-fiche', '/admin/clerge/c2', true],
   ['admin-clerge-ajouter', '/admin/clerge/ajouter', true],
@@ -526,7 +535,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
       localStorage.setItem('church_auth_user', JSON.stringify(user));
       localStorage.setItem('paroisses', JSON.stringify(parishes));
     }
-  }, { code: CODE, draft, authed, user: platform ? platformUser : (personaOf(name) || user), parishes: platform ? [] : [parish] });
+  }, { code: CODE, draft, authed, user: platform ? platformUser : (personaOf(name) || user), parishes: platform ? [] : [parishOf(name)] });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   await page.route('**/*', (route) => {
@@ -535,7 +544,7 @@ async function run([name, path, authed = false, draft = null, prepare = null], v
     if (!api) return route.continue();
     if (!['fetch', 'xhr', 'eventsource', 'preflight'].includes(route.request().resourceType())) return route.abort();
     const headers = { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*' };
-    const body = mock(url.pathname + url.search, authed, platform, personaOf(name));
+    const body = mock(url.pathname + url.search, authed, platform, personaOf(name), parishOf(name));
     return route.fulfill({ status: body === null ? 401 : 200, contentType: 'application/json', headers, body: JSON.stringify(body ?? {}) });
   });
   const row = { screen: name, view: view.id };

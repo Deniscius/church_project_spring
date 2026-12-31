@@ -21,6 +21,7 @@ public record ParoisseResponse(
         /** Présence d'un logo personnalisé pour les reçus. */
         boolean logoPresent,
         LocalDateTime subscriptionExpiresAt,
+        boolean liturgyFollowUp,
         UUID doyennePublicId,
         String doyenneNom,
         LocalDateTime createdAt,

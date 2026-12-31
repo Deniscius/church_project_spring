@@ -6,11 +6,14 @@ import TenantGuard from '../guards/TenantGuard';
 import PermissionGuard from '../guards/PermissionGuard';
 import { PERMISSIONS } from '../../constants/roles';
 import { ROUTES } from '../../constants/routes';
+import ByParish from '../../pages/admin/liturgy/ByParish';
 import PageSuspenseFallback from '../../components/ui/PageSuspenseFallback';
 
 const LiturgyPlanningPage = lazy(() => import('../../pages/admin/liturgy/LiturgyPlanningPage'));
 const LiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/LiturgyEventPage'));
 const NewOfficePage = lazy(() => import('../../pages/admin/liturgy/NewOfficePage'));
+const ClassicLiturgyPlanningPage = lazy(() => import('../../pages/admin/liturgy/classic/LiturgyPlanningPage'));
+const ClassicLiturgyEventPage = lazy(() => import('../../pages/admin/liturgy/classic/LiturgyEventPage'));
 const ClergyPage = lazy(() => import('../../pages/admin/clergy/ClergyPage'));
 const ClergyMemberPage = lazy(() => import('../../pages/admin/clergy/ClergyMemberPage'));
 const ClergyDeparturePage = lazy(() => import('../../pages/admin/clergy/ClergyDeparturePage'));
@@ -89,16 +92,16 @@ export function AdminRoutes() {
               <Route path={ROUTES.INVOICE_DETAILS} element={<InvoiceDetailsPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_READ]} />}>
-              <Route path="/admin/liturgie" element={<LiturgyPlanningPage />} />
-              <Route path="/admin/liturgie/:date/:eventId" element={<LiturgyEventPage />} />
-              <Route path="/admin/clerge" element={<ClergyPage />} />
+              <Route path="/admin/liturgie" element={<ByParish open={LiturgyPlanningPage} closed={ClassicLiturgyPlanningPage} />} />
+              <Route path="/admin/liturgie/:date/:eventId" element={<ByParish open={LiturgyEventPage} closed={ClassicLiturgyEventPage} />} />
+              <Route path="/admin/clerge" element={<ByParish open={ClergyPage} />} />
               <Route path={ROUTES.SCHEDULES} element={<SchedulesPage />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.LITURGY_MANAGE]} />}>
               <Route path="/admin/liturgie/nouvel-office" element={<NewOfficePage />} />
-              <Route path="/admin/clerge/ajouter" element={<ClergyMemberPage />} />
-              <Route path="/admin/clerge/:memberId" element={<ClergyMemberPage />} />
-              <Route path="/admin/clerge/:memberId/nomination" element={<ClergyDeparturePage />} />
+              <Route path="/admin/clerge/ajouter" element={<ByParish open={ClergyMemberPage} />} />
+              <Route path="/admin/clerge/:memberId" element={<ByParish open={ClergyMemberPage} />} />
+              <Route path="/admin/clerge/:memberId/nomination" element={<ByParish open={ClergyDeparturePage} />} />
             </Route>
             <Route element={<PermissionGuard requiredPermissions={[PERMISSIONS.SCHEDULE_MANAGE]} />}>
               <Route path={ROUTES.SCHEDULE_CREATE} element={<SchedulePage />} />

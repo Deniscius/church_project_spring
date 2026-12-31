@@ -2,6 +2,22 @@
 
 Complète le [planning liturgique](PLANNING_LITURGIQUE_LOT_1.md) et son [rattachement au programme](LITURGIE_PROGRAMME_ET_INTERVENANTS.md). Migration `V62`.
 
+## Ouverture paroisse par paroisse
+
+Le suivi est fermé partout par défaut (`paroisse.liturgy_follow_up`). La plateforme l'ouvre ou le ferme depuis la fiche de la paroisse, sans remise en ligne ; chaque changement est inscrit au journal.
+
+| | Fermé | Ouvert |
+|---|---|---|
+| Planning | L'écran habituel | « À régler », réponses, présences |
+| Modifier une équipe | `schedule:manage` | `liturgy:manage` |
+| Publier ou valider | `schedule:manage` | `liturgy:validate` |
+| Absence d'une personne déjà affectée | Refusée tant qu'elle n'est pas remplacée | Acceptée, les messes sont à régler |
+| Clergé, page publique de la paroisse | Introuvables, même par l'API | Disponibles |
+
+- Le serveur contrôle chaque paroisse ; l'écran ne fait que suivre. `GET /auth/me` donne les droits réels et `liturgyFollowUp`, ce qui suffit aussi à l'application Windows.
+- Refermer ne supprime rien : les réponses, les présences et le clergé reviennent à la réouverture.
+- Ordre prévu : une paroisse pilote, puis les autres. Quand toutes l'ont, retirer la colonne, le dossier `classic`, `ByParish.jsx`, `LiturgyClosedIntegrationTest` et la carte de la fiche paroisse, puis publier le [texte du guide](GUIDE_SUIVI_EQUIPES.md).
+
 ## Règles
 
 - Chaque affectation porte une réponse : en attente, confirmée ou indisponible. Un silence n'est jamais compté comme un oui.
@@ -14,7 +30,7 @@ Complète le [planning liturgique](PLANNING_LITURGIQUE_LOT_1.md) et son [rattach
 - Un prêtre qui part garde son histoire. Son compte s'arrête après son dernier jour, seulement si la personne qui note le départ gère les comptes.
 - Aucun message n'est envoyé à cette étape.
 
-## Droits
+## Droits, une fois ouvert
 
 | Permission | Rôles | Ce qu'elle permet |
 |---|---|---|
@@ -27,6 +43,7 @@ Complète le [planning liturgique](PLANNING_LITURGIQUE_LOT_1.md) et son [rattach
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
+| `PUT` | `/admin/paroisses/{id}/suivi-liturgique` | Ouvrir ou fermer, plateforme seulement |
 | `PUT` | `/paroisses/{id}/liturgie/evenements/{messe}/reponse` | Noter une réponse |
 | `PUT` | `/paroisses/{id}/liturgie/evenements/{messe}/psaume` | Psaume chanté ou lu |
 | `PUT` | `/paroisses/{id}/liturgie/evenements/{messe}/deroulement` | Noter les présences |

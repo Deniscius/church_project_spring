@@ -14,6 +14,8 @@ public record ParoisseHorairesPublicResponse(
         UUID paroissePublicId,
         String paroisseNom,
         String doyenneNom,
+        /** La paroisse a sa page publique (messes et clergé). */
+        boolean pageParoisse,
         List<Creneau> horaires
 ) {
     public record Creneau(

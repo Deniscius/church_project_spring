@@ -27,7 +27,7 @@ const PARISH = {
     {
       label: 'Vie de la paroisse',
       items: [
-        { to: '/admin/clerge', label: 'Clergé', permission: P.SCHEDULE_READ, parishOnly: true },
+        { to: '/admin/clerge', label: 'Clergé', permission: P.SCHEDULE_READ, parishOnly: true, followUp: true },
         { to: '/admin/liturgie', label: 'Équipes liturgiques', permission: P.SCHEDULE_READ },
         { to: '/admin/pastorale', label: 'Vie pastorale', permission: P.PASTORAL_READ },
         { to: ROUTES.CHOIRS, label: 'Chorales', permission: P.CHOIR_READ },
@@ -77,9 +77,9 @@ const PLATFORM = {
 };
 
 /** @returns {{ main: object[], groups: { label: string, items: object[] }[] }} */
-export function adminNav({ has, isPlatformUser, isIntervening }) {
+export function adminNav({ has, isPlatformUser, isIntervening, followUp = false }) {
   const inParish = !isPlatformUser || isIntervening;
-  const visible = (item) => has(item.permission) && !(isPlatformUser && item.parishOnly);
+  const visible = (item) => has(item.permission) && !(isPlatformUser && item.parishOnly) && (followUp || !item.followUp);
   const source = inParish ? PARISH : PLATFORM;
   return {
     main: source.main.filter(visible),

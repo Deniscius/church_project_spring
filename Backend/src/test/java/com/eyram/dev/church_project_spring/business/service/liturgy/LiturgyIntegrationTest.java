@@ -37,6 +37,8 @@ class LiturgyIntegrationTest {
         doAnswer(invocation->{Paroisse p=invocation.getArgument(0);if(!p.getPublicId().equals(parish))throw new AccessDeniedException("Autre paroisse");return null;}).when(access).checkParoisseAccess(any());
         doAnswer(invocation->{Paroisse p=invocation.getArgument(0);if(!p.getPublicId().equals(parish))throw new AccessDeniedException("Autre paroisse");return null;}).when(access).checkCatalogWriteAccess(any());
         when(access.hasPermission(com.eyram.dev.church_project_spring.business.security.Permission.LITURGY_VALIDATE)).thenReturn(true);
+        when(access.hasPermission(com.eyram.dev.church_project_spring.business.security.Permission.LITURGY_MANAGE)).thenReturn(true);
+        jdbc.update("UPDATE paroisse SET liturgy_follow_up=true WHERE public_id=?",parish);
     }
     @AfterEach void clear(){TenantContext.clear();}
     long parish(UUID id){return jdbc.queryForObject("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active) SELECT ?,?,'Fictif',id,'ACTIVE',true FROM doyenne ORDER BY id LIMIT 1 RETURNING id",Long.class,id,"Planning "+id);}

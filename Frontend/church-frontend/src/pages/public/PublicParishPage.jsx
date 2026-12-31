@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import DaySlots from '../../components/public/DaySlots';
 import LoadState from '../../components/public/LoadState';
@@ -15,11 +15,13 @@ import { parishSlots } from '../../utils/parishSlots';
 export default function PublicParishPage() {
   const { parishId } = useParams();
   const { data, isLoading, isError, refetch } = useHorairesPublicActivesQuery();
-  // Facultatif : la paroisse peut masquer cette liste, et la page reste utile sans elle.
-  const clergy = useQuery({ queryKey: ['clergy-public', parishId], queryFn: () => clergyService.publicList(parishId), retry: 1 });
-  const week = useMemo(() => parishUpcomingWeek(), []);
   const parish = (Array.isArray(data) ? data : []).find((item) => item.paroissePublicId === parishId);
+  // Facultatif : la paroisse peut masquer cette liste, et la page reste utile sans elle.
+  const clergy = useQuery({ queryKey: ['clergy-public', parishId], queryFn: () => clergyService.publicList(parishId), retry: 1, enabled: Boolean(parish?.pageParoisse) });
+  const week = useMemo(() => parishUpcomingWeek(), []);
   const days = parish ? week.map((day) => ({ day, slots: parishSlots(parish, day) })).filter((item) => item.slots.length) : [];
+
+  if (parish && !parish.pageParoisse) return <Navigate to="/horaires" replace />;
 
   return (
     <div className="site-width page page--narrow">

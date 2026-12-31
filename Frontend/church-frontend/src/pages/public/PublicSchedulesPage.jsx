@@ -73,15 +73,15 @@ export default function PublicSchedulesPage() {
         <>
           <p className="muted" role="status">
             {parishes.length
-              ? `${parishes.length} paroisse${parishes.length > 1 ? 's' : ''}, ${formatJour(iso)}`
+              ? `${parishes.length} paroisse${parishes.length > 1 ? 's' : ''}, ${formatJour(iso)}.`
               : `Aucune messe annoncée ${formatJour(iso)}${query.trim() ? ` pour « ${query.trim()} »` : ''}.`}
-            {getUserTimeZone() !== PARISH_TIME_ZONE ? '. Heures de Lomé.' : ''}
+            {getUserTimeZone() !== PARISH_TIME_ZONE ? ' Heures de Lomé.' : ''}
           </p>
           <ul className="parish-list">
             {parishes.slice(0, count).map((parish) => (
                 <li key={parish.paroissePublicId}>
                   <div>
-                    <h2><Link className="linkish" to={`/paroisse/${parish.paroissePublicId}`}>{parish.paroisseNom}</Link></h2>
+                    <h2>{parish.pageParoisse ? <Link className="linkish" to={`/paroisse/${parish.paroissePublicId}`}>{parish.paroisseNom}</Link> : parish.paroisseNom}</h2>
                     {parish.doyenneNom ? <p className="muted">{parish.doyenneNom}</p> : null}
                   </div>
                   <DaySlots parish={parish} day={day} />

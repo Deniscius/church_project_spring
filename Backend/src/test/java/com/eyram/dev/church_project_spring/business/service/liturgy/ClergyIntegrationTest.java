@@ -9,6 +9,7 @@ import com.eyram.dev.church_project_spring.business.entities.Paroisse;
 import com.eyram.dev.church_project_spring.business.security.Permission;
 import com.eyram.dev.church_project_spring.business.security.TenantAccessService;
 import com.eyram.dev.church_project_spring.business.service.liturgy.LiturgyModels.*;
+import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
 import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,12 +43,13 @@ class ClergyIntegrationTest {
         parish = UUID.randomUUID();
         other = UUID.randomUUID();
         for (var id : List.of(parish, other)) {
-            jdbc.update("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active) SELECT ?,?,'Fictif',id,'ACTIVE',true FROM doyenne ORDER BY id LIMIT 1", id, "Clergé " + id);
+            jdbc.update("INSERT INTO paroisse(public_id,nom,adresse,doyenne_id,statut_tenant,is_active,liturgy_follow_up) SELECT ?,?,'Fictif',id,'ACTIVE',true,true FROM doyenne ORDER BY id LIMIT 1", id, "Clergé " + id);
         }
         doAnswer(call -> {
             if (!((Paroisse) call.getArgument(0)).getPublicId().equals(parish)) throw new AccessDeniedException("Autre paroisse");
             return null;
         }).when(access).checkParoisseAccess(any());
+        when(access.hasPermission(Permission.LITURGY_MANAGE)).thenReturn(true);
     }
 
     UUID add(String name, Duty duty, LocalDate from, LocalDate to, UUID user) {
@@ -142,5 +144,22 @@ class ClergyIntegrationTest {
     @Test @WithMockUser(authorities = "schedule:read") void readersCannotChangeTheClergy() {
         assertThatThrownBy(() -> add("Père X", Duty.CURE, null, null, null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> service.visibility(parish, false)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test void aClosedParishShowsNothingAndKeepsItsData() {
+        add("Père Paul Fictif", Duty.CURE, today.minusYears(3), null, null);
+        open(false);
+        assertThat(service.publicList(parish)).isEmpty();
+        assertThatThrownBy(() -> service.list(parish)).isInstanceOf(ResourceNotFoundException.class).hasMessageContaining("pas encore ouverte");
+        assertThatThrownBy(() -> add("Marc Fictif", Duty.DIACRE, null, null, null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.visibility(parish, true)).isInstanceOf(ResourceNotFoundException.class);
+        open(true);
+        assertThat(service.list(parish).members()).hasSize(1);
+    }
+
+    void open(boolean open) {
+        entities.flush();
+        entities.clear();
+        jdbc.update("UPDATE paroisse SET liturgy_follow_up=? WHERE public_id=?", open, parish);
     }
 }

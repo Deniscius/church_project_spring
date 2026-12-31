@@ -1474,7 +1474,6 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, category, label, secretary)).isEqualTo(200);
         // Fiche inexistante : la requête atteint le service, qui répond autre chose qu'un refus d'accès.
         assertThat(write(HttpMethod.DELETE, own, absence, null, admin)).isEqualTo(404);
-        assertThat(write(HttpMethod.DELETE, own, absence, null, secretary)).isEqualTo(404);
         assertThat(write(HttpMethod.PUT, own, activity, transition, admin)).isIn(400, 404, 409, 422);
         assertThat(write(HttpMethod.PUT, own, activity, transition, priest)).isIn(400, 404, 409, 422);
 
@@ -1482,6 +1481,7 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, role, label, secretary)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, role, label, priest)).isEqualTo(403);
         assertThat(write(HttpMethod.DELETE, own, absence, null, accountant)).isEqualTo(403);
+        assertThat(write(HttpMethod.DELETE, own, absence, null, secretary)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, activity, transition, secretary)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, category, label, priest)).isEqualTo(403);
         for (String path : java.util.List.of(role, category, activity)) {
@@ -1499,6 +1499,54 @@ class ApplicationStartupSmokeTest {
         assertThat(write(HttpMethod.PUT, own, "", Map.of("nom", "Interdit"), admin)).isEqualTo(403);
         assertThat(write(HttpMethod.DELETE, own, "", null, admin)).isEqualTo(403);
         assertThat(write(HttpMethod.PUT, own, role, label, new HttpHeaders())).isIn(401, 403);
+    }
+
+    /** Le suivi des équipes et le clergé : fermés par défaut, ouverts par la plateforme, une paroisse à la fois. */
+    @Test
+    void thePlatformOpensTheLiturgyFollowUpParishByParish() {
+        var pilot = isolatedParish("CI follow-up pilot");
+        var closed = isolatedParish("CI follow-up closed");
+        var admin = parishSession("ci-follow-admin", UserRole.ADMIN, pilot);
+        var secretary = parishSession("ci-follow-secretary", UserRole.SECRETAIRE, pilot);
+        var priest = parishSession("ci-follow-priest", UserRole.CURE, pilot);
+        var elsewhere = parishSession("ci-follow-elsewhere", UserRole.SECRETAIRE, closed);
+        var platform = parishSession("ci-follow-platform", UserRole.SUPER_ADMIN, pilot, true);
+        var accountant = parishSession("ci-follow-accountant", UserRole.COMPTABLE, pilot, true);
+        String absence = "/liturgie/indisponibilites/" + java.util.UUID.randomUUID();
+
+        assertThat(session(secretary)).contains("\"liturgyFollowUp\":false").doesNotContain("liturgy:manage");
+        assertThat(session(priest)).doesNotContain("liturgy:validate").doesNotContain("liturgy:manage");
+        assertThat(session(admin)).contains("liturgy:manage").doesNotContain("liturgy:validate");
+        assertThat(write(HttpMethod.GET, pilot, "/clerge", null, admin)).isEqualTo(404);
+        assertThat(write(HttpMethod.DELETE, pilot, absence, null, secretary)).isEqualTo(403);
+
+        for (var refused : java.util.List.of(admin, secretary, priest, accountant)) {
+            assertThat(followUp(pilot, true, refused)).isEqualTo(403);
+        }
+        assertThat(followUp(pilot, true, platform)).isEqualTo(204);
+
+        assertThat(session(secretary)).contains("\"liturgyFollowUp\":true").contains("liturgy:manage").doesNotContain("liturgy:validate");
+        assertThat(session(priest)).contains("liturgy:validate");
+        assertThat(write(HttpMethod.GET, pilot, "/clerge", null, admin)).isEqualTo(200);
+        assertThat(write(HttpMethod.DELETE, pilot, absence, null, secretary)).isEqualTo(404);
+        // L'autre paroisse n'a rien vu changer.
+        assertThat(session(elsewhere)).contains("\"liturgyFollowUp\":false").doesNotContain("liturgy:manage");
+        assertThat(write(HttpMethod.GET, closed, "/clerge", null, elsewhere)).isEqualTo(404);
+
+        assertThat(followUp(pilot, false, platform)).isEqualTo(204);
+        assertThat(write(HttpMethod.GET, pilot, "/clerge", null, admin)).isEqualTo(404);
+        assertThat(session(secretary)).doesNotContain("liturgy:manage");
+        assertThat(jdbc.queryForList("SELECT details FROM administrative_audit_event WHERE action='PARISH_LITURGY_FOLLOW_UP' AND paroisse_public_id=? ORDER BY occurred_at", String.class, pilot.getPublicId()))
+                .hasSize(2);
+    }
+
+    private String session(HttpHeaders headers) {
+        return restTemplate.exchange("/auth/me", HttpMethod.GET, new HttpEntity<>(headers), String.class).getBody();
+    }
+
+    private int followUp(Paroisse parish, boolean open, HttpHeaders headers) {
+        return restTemplate.exchange("/admin/paroisses/" + parish.getPublicId() + "/suivi-liturgique", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("open", open), headers), String.class).getStatusCode().value();
     }
 
     @Test
@@ -1656,6 +1704,10 @@ class ApplicationStartupSmokeTest {
     }
 
     private HttpHeaders parishSession(String username, UserRole role, Paroisse parish) {
+        return parishSession(username, role, parish, false);
+    }
+
+    private HttpHeaders parishSession(String username, UserRole role, Paroisse parish, boolean global) {
         var user = new User();
         user.setNom("Local");
         user.setPrenom("CI");
@@ -1663,11 +1715,11 @@ class ApplicationStartupSmokeTest {
         user.setEmail(username + "@example.test");
         user.setPassword(passwordEncoder.encode(PASSWORD));
         user.setRole(role);
-        user.setIsGlobal(false);
+        user.setIsGlobal(global);
         user.setIsActive(true);
         user.setStatusDel(false);
         user = userRepository.save(user);
-        jdbc.update("INSERT INTO paroisse_access(public_id,user_id,paroisse_id,role_paroisse,active,status_del)"
+        if (!global) jdbc.update("INSERT INTO paroisse_access(public_id,user_id,paroisse_id,role_paroisse,active,status_del)"
                 + " VALUES (?,?,?,?,true,false)", java.util.UUID.randomUUID(), user.getId(), parish.getId(),
                 role == UserRole.ADMIN || role == UserRole.SECRETAIRE ? role.name() : "CONSULTATION");
         var json = new HttpHeaders();

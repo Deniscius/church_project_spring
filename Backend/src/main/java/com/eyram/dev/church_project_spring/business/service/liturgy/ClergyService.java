@@ -55,6 +55,7 @@ public class ClergyService {
     private Paroisse parish(UUID id, boolean write) {
         var parish = parishes.findByPublicIdAndStatusDelFalse(id).orElseThrow(() -> new ResourceNotFoundException("Paroisse introuvable"));
         access.checkParoisseAccess(parish);
+        if (!parish.isLiturgyFollowUp()) throw new ResourceNotFoundException(LiturgyService.CLOSED);
         // Même verrou que les équipes : une nomination et une équipe ne se contredisent jamais.
         if (write) jdbc.queryForList("SELECT pg_advisory_xact_lock(?)", parish.getId());
         return parish;
@@ -247,7 +248,7 @@ public class ClergyService {
     @PlatformDatabaseScope
     public List<PublicMember> publicList(UUID parishId) {
         var today = LocalDate.now(ZONE);
-        return jdbc.query("SELECT m.name,m.duty FROM clergy_member m JOIN paroisse p ON p.id=m.paroisse_id WHERE p.public_id=? AND p.clergy_visible AND p.is_active AND NOT p.status_del AND NOT p.is_system AND p.statut_tenant='ACTIVE'"
+        return jdbc.query("SELECT m.name,m.duty FROM clergy_member m JOIN paroisse p ON p.id=m.paroisse_id WHERE p.public_id=? AND p.liturgy_follow_up AND p.clergy_visible AND p.is_active AND NOT p.status_del AND NOT p.is_system AND p.statut_tenant='ACTIVE'"
                         + " AND (m.started_on IS NULL OR m.started_on<=?) AND (m.ended_on IS NULL OR m.ended_on>=?) ORDER BY m.started_on NULLS LAST,m.name LIMIT 50",
                 (r, n) -> new PublicMember(r.getString(1), Duty.valueOf(r.getString(2))), parishId, today, today).stream()
                 .sorted(Comparator.comparing(PublicMember::duty)).toList();

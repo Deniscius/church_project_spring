@@ -24,6 +24,7 @@ public interface ParoisseMapper {
     @Mapping(target = "email", ignore = true)
     @Mapping(target = "emailVerifiedAt", ignore = true)
     @Mapping(target = "logoPath", ignore = true)
+    @Mapping(target = "liturgyFollowUp", ignore = true)
     Paroisse dtoToModel(ParoisseRequest request);
 
     @Mapping(target = "id", ignore = true)
@@ -39,6 +40,7 @@ public interface ParoisseMapper {
     @Mapping(target = "email", ignore = true)
     @Mapping(target = "emailVerifiedAt", ignore = true)
     @Mapping(target = "logoPath", ignore = true)
+    @Mapping(target = "liturgyFollowUp", ignore = true)
     void updateEntityFromDto(ParoisseRequest request, @MappingTarget Paroisse entity);
 
     @Mapping(target = "doyennePublicId", source = "doyenne.publicId")

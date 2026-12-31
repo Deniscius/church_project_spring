@@ -76,7 +76,7 @@ public class MultiTenantAuthService {
 
             return MultiTenantLoginResponse.builder()
                     .token(token)
-                    .user(mapUser(user))
+                    .user(mapUser(user, responseAccesses))
                     .paroisses(paroissesDtos)
                     .selectedParoisse(selectedParoisse)
                     .build();
@@ -114,23 +114,37 @@ public class MultiTenantAuthService {
 
         return MultiTenantLoginResponse.builder()
                 .token(null)
-                .user(mapUser(user))
+                .user(mapUser(user, responseAccesses))
                 .paroisses(paroissesDtos)
                 .selectedParoisse(selectedParoisse)
                 .build();
     }
 
-    private MultiTenantLoginResponse.UserInfoDto mapUser(User user) {
+    private MultiTenantLoginResponse.UserInfoDto mapUser(User user, List<ParoisseAccess> accesses) {
         return MultiTenantLoginResponse.UserInfoDto.builder()
                 .publicId(user.getPublicId())
                 .nom(user.getNom())
                 .prenom(user.getPrenom())
                 .username(user.getUsername())
                 .role(user.getRole().name())
-                .permissions(RolePermissions.authoritiesFor(user.getRole()).stream().sorted().toList())
+                .permissions(effectivePermissions(user, accesses))
                 .isGlobal(user.getIsGlobal())
                 .stageFin(user.getStageFin())
                 .build();
+    }
+
+    /** Tant que le suivi des équipes n'est pas ouvert, seuls ceux qui règlent les horaires tiennent le planning. */
+    private static List<String> effectivePermissions(User user, List<ParoisseAccess> accesses) {
+        var permissions = new java.util.TreeSet<>(RolePermissions.authoritiesFor(user.getRole()));
+        boolean followUp = Boolean.TRUE.equals(user.getIsGlobal())
+                || accesses.stream().anyMatch(access -> access.getParoisse().isLiturgyFollowUp());
+        if (!followUp) {
+            permissions.remove(Permission.LITURGY_VALIDATE.authority());
+            if (!permissions.contains(Permission.SCHEDULE_MANAGE.authority())) {
+                permissions.remove(Permission.LITURGY_MANAGE.authority());
+            }
+        }
+        return List.copyOf(permissions);
     }
 
     private void validateAuthenticatedUser(User user) {
@@ -204,6 +218,7 @@ public class MultiTenantAuthService {
                 .paroisseId(access.getParoisse().getPublicId())
                 .paroisseNom(access.getParoisse().getNom())
                 .adresse(access.getParoisse().getAdresse())
+                .liturgyFollowUp(access.getParoisse().isLiturgyFollowUp())
                 .roleParoisse(access.getRoleParoisse().name())
                 .active(access.getActive())
                 .subscriptionExpiresAt(access.getParoisse().getSubscriptionExpiresAt())

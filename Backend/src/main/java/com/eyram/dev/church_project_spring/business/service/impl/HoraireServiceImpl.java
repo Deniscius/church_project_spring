@@ -214,6 +214,7 @@ public class HoraireServiceImpl implements HoraireService {
                     bucket.paroisse.getPublicId(),
                     bucket.paroisse.getNom(),
                     doyenneNom,
+                    bucket.paroisse.isLiturgyFollowUp(),
                     slots
             ));
         }

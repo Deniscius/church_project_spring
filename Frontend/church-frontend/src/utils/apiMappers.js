@@ -11,6 +11,7 @@ export function mapParoisseToTenant(p) {
     subscriptionExpiresAt: p.subscriptionExpiresAt || null,
     isSystem: Boolean(p.isSystem),
     statutTenant: p.statutTenant || null,
+    liturgyFollowUp: Boolean(p.liturgyFollowUp),
     raw: p,
   };
 }

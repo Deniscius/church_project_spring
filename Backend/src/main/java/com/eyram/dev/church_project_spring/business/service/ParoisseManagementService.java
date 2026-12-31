@@ -1,14 +1,18 @@
 package com.eyram.dev.church_project_spring.business.service;
 
+import com.eyram.dev.church_project_spring.audit.AdministrativeAuditService;
 import com.eyram.dev.church_project_spring.business.DTO.request.ParoisseAssignmentRequest;
 import com.eyram.dev.church_project_spring.business.DTO.request.UserRequest;
 import com.eyram.dev.church_project_spring.business.DTO.response.UserResponse;
+import com.eyram.dev.church_project_spring.business.config.CacheConfig;
 import com.eyram.dev.church_project_spring.business.entities.Paroisse;
 import com.eyram.dev.church_project_spring.business.enums.UserRole;
 import com.eyram.dev.church_project_spring.business.repositories.ParoisseRepository;
 import com.eyram.dev.church_project_spring.business.utils.exception.ResourceNotFoundException;
+import com.eyram.dev.church_project_spring.shared.BusinessRuleException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +31,7 @@ public class ParoisseManagementService {
 
     private final ParoisseRepository paroisseRepository;
     private final EnhancedUserService userService;
+    private final AdministrativeAuditService auditService;
 
     public UserResponse assignAdminToParoisse(
             UUID paroissePublicId,
@@ -61,6 +66,20 @@ public class ParoisseManagementService {
                 paroisse.getPublicId()
         );
         return createdUser;
+    }
+
+    /** Ouvre ou referme le suivi des équipes et le clergé ; refermer ne supprime rien. */
+    @CacheEvict(cacheNames = CacheConfig.HORAIRES_PUBLIC_ACTIVES, allEntries = true)
+    public void setLiturgyFollowUp(UUID paroissePublicId, boolean open) {
+        Paroisse paroisse = findActiveParoisse(paroissePublicId);
+        if (Boolean.TRUE.equals(paroisse.getIsSystem())) {
+            throw new BusinessRuleException("Le modèle de la plateforme n’a pas d’équipes liturgiques.");
+        }
+        if (paroisse.isLiturgyFollowUp() == open) return;
+        paroisse.setLiturgyFollowUp(open);
+        paroisseRepository.save(paroisse);
+        auditService.record(AdministrativeAuditService.PARISH_LITURGY_FOLLOW_UP, "PAROISSE",
+                paroissePublicId, paroissePublicId, open ? "Ouvert à la paroisse" : "Fermé à la paroisse");
     }
 
     @Transactional(readOnly = true)

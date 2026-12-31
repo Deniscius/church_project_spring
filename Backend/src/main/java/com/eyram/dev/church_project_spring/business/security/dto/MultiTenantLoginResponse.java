@@ -88,6 +88,10 @@ public class MultiTenantLoginResponse implements Serializable {
         @JsonProperty("adresse")
         private String adresse;
 
+        /** Suivi des équipes et clergé ouverts par la plateforme. */
+        @JsonProperty("liturgyFollowUp")
+        private boolean liturgyFollowUp;
+
         @JsonProperty("roleParoisse")
         private String roleParoisse;
 

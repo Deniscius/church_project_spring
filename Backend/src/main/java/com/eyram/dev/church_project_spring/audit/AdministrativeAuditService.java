@@ -34,6 +34,7 @@ public class AdministrativeAuditService {
     public static final String PARISH_ACCESS_UPDATED = "PARISH_ACCESS_UPDATED";
     public static final String PARISH_ACCESS_REVOKED = "PARISH_ACCESS_REVOKED";
     public static final String PARISH_BANK_ACCOUNT_CHANGED = "PARISH_BANK_ACCOUNT_CHANGED";
+    public static final String PARISH_LITURGY_FOLLOW_UP = "PARISH_LITURGY_FOLLOW_UP";
     public static final String PAYOUT_REQUESTED = "PAYOUT_REQUESTED";
     public static final String PAYOUT_PAID = "PAYOUT_PAID";
     public static final String PAYOUT_REJECTED = "PAYOUT_REJECTED";

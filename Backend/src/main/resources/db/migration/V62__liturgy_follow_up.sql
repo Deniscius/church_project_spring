@@ -1,3 +1,6 @@
+-- La plateforme ouvre le suivi des équipes et le clergé paroisse par paroisse ; fermé, le planning reste celui d'avant.
+ALTER TABLE paroisse ADD COLUMN liturgy_follow_up boolean NOT NULL DEFAULT false;
+
 -- Suivi des équipes liturgiques : réponse de chacun, déroulement réel, groupes réunis et services attendus.
 ALTER TABLE liturgy_assignment ADD COLUMN answer varchar(12) NOT NULL DEFAULT 'PENDING' CHECK(answer IN ('PENDING','CONFIRMED','UNAVAILABLE'));
 ALTER TABLE liturgy_assignment ADD COLUMN answered_at timestamptz;

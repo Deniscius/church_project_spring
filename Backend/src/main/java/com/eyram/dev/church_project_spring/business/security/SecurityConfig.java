@@ -188,9 +188,9 @@ public class SecurityConfig {
                         // Écrans de la paroisse sous /paroisses/{id} : à déclarer avant la règle globale
                         // /paroisses/**. Le service vérifie ensuite l'appartenance à la paroisse.
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/liturgie/**")
-                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
+                        .hasAnyAuthority(Permission.LITURGY_MANAGE.authority(), Permission.SCHEDULE_MANAGE.authority())
                         .requestMatchers(HttpMethod.DELETE, "/paroisses/*/liturgie/indisponibilites/*")
-                        .hasAuthority(Permission.LITURGY_MANAGE.authority())
+                        .hasAnyAuthority(Permission.LITURGY_MANAGE.authority(), Permission.SCHEDULE_MANAGE.authority())
                         .requestMatchers(HttpMethod.PUT, "/paroisses/*/clerge/**")
                         .hasAuthority(Permission.LITURGY_MANAGE.authority())
                         .requestMatchers(HttpMethod.DELETE, "/paroisses/*/clerge/*")

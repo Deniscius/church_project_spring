@@ -119,7 +119,8 @@ export function TenantProvider({ children }) {
         if (cancelled) return;
 
         setParishOptions(mapped);
-        setActiveParishState((prev) => (prev?.id === pick?.id ? prev : pick));
+        // La session gardée par le navigateur peut dater d’avant l’ouverture du suivi.
+        setActiveParishState((prev) => (prev?.id === pick?.id && prev?.liturgyFollowUp === pick?.liturgyFollowUp ? prev : pick));
         setActiveParishId(pick?.id || null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Paroisse indisponible');
@@ -151,6 +152,13 @@ export function TenantProvider({ children }) {
     setSelectedParoisse(raw);
   }, [setSelectedParoisse]);
 
+  /** Reporte un réglage que la plateforme vient de changer, sans tout relire. */
+  const patchParish = useCallback((id, values) => {
+    const apply = (parish) => (parish?.id === id ? { ...parish, ...values } : parish);
+    setParishOptions((list) => list.map(apply));
+    setActiveParishState(apply);
+  }, []);
+
   const intervening = Boolean(
     isPlatformStaff && activeParish?.id && !activeParish?.isSystem
   );
@@ -160,6 +168,7 @@ export function TenantProvider({ children }) {
       activeParish,
       parishOptions,
       setActiveParish,
+      patchParish,
       loading: loading || awaitingBootstrap,
       error,
       /**
@@ -170,7 +179,7 @@ export function TenantProvider({ children }) {
       /** @deprecated préférer isIntervening */
       isOperatingParish: intervening,
     }),
-    [activeParish, parishOptions, setActiveParish, loading, awaitingBootstrap, error, intervening]
+    [activeParish, parishOptions, setActiveParish, patchParish, loading, awaitingBootstrap, error, intervening]
   );
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>;

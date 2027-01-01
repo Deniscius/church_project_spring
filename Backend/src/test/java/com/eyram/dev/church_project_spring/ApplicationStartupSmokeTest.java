@@ -1686,6 +1686,15 @@ class ApplicationStartupSmokeTest {
     }
 
     @Test
+    void anAdministratorOpensAnAccountOverHttp() {
+        var parish = isolatedParish("CI account");
+        var admin = parishSession("ci-account-admin", UserRole.ADMIN, parish);
+        var body = Map.of("nom", "Lawson", "prenom", "Esi", "username", "ci-new-secretary", "password", PASSWORD, "role", "SECRETAIRE", "isActive", true, "isGlobal", false,
+                "paroisses", java.util.List.of(Map.of("paroisseId", parish.getPublicId(), "roleParoisse", "SECRETAIRE")));
+        assertThat(restTemplate.exchange("/users", HttpMethod.POST, new HttpEntity<>(body, admin), String.class).getStatusCode().is2xxSuccessful()).isTrue();
+    }
+
+    @Test
     void applicationStartsAndExposesHealthyReadinessEndpoint() {
         ResponseEntity<String> response =
                 restTemplate.getForEntity("/actuator/health/readiness", String.class);

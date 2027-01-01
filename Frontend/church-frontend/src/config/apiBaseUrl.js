@@ -22,7 +22,7 @@ function looksLikeLocalOrTunnelHost(hostname) {
 export function getApiBaseUrl() {
   const raw = import.meta.env.VITE_API_BASE_URL;
   if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
-    return String(raw).replace(/\/$/, '');
+    return String(raw).trim().replace(/\/$/, '');
   }
 
   // Modes locaux (dev Vite, npm run prod:share)

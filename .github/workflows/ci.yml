@@ -126,6 +126,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Lint
         run: npm run lint
+      - name: Test the catalogue copy
+        run: npm test
       - name: Build
         env:
           VITE_API_BASE_URL: https://api.example.com

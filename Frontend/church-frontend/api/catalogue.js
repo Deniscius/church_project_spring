@@ -20,7 +20,7 @@ export const config = { maxDuration: 60 };
 
 export default async function handler(request, response) {
   const path = String(request.query.chemin || '');
-  const base = String(process.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+  const base = String(process.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
   response.setHeader('Cache-Control', 'no-store');
   if (request.method !== 'GET' || !ALLOWED.test(path)) return response.status(404).json({ message: 'Introuvable' });
   if (!/^https:\/\//.test(base)) return response.status(503).json({ message: 'Copie indisponible' });
